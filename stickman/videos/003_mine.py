@@ -30,7 +30,7 @@ from lib.ui import GOLD, draw_label, draw_thoughts, make_title  # noqa: E402
 S.set_scale(1.2)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "mine_v2"
+VER = "mine_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2     # drop no segundo 20,97 -> começar aos 3,97 s
@@ -603,6 +603,7 @@ def main():
                 c.translate(0, top)
                 c.rectangle(0, 0, W, LH)
                 c.clip()
+            lp = pulse if (t < DROP or name == "OBSESSION") else 0.0   # pulsação desta faixa
             shake = (0.0, 0.0)
             k = 0.0
             if name == "OBSESSION" and DROP <= t < OBS_THROUGH + 0.6:
@@ -613,9 +614,7 @@ def main():
                 k = max(k, 10 * (1 - ramp(t, THROUGH[name], THROUGH[name] + 0.5)))
             if k:
                 shake = (trnd.uniform(-k, k), trnd.uniform(-k * 0.7, k * 0.7))
-            lz = 1.0
-            if name == "OBSESSION":                       # pulsação extra na faixa da Obsession
-                lz = 1 + (0.035 if t < DROP else 0.08) * pulse
+            lz = 1 + (0.03 if t < DROP else 0.09) * lp    # todas até ao drop; depois só a Obsession
             for c in (ctx, gctx):
                 c.save()
                 c.translate(*shake)
@@ -636,13 +635,13 @@ def main():
             for j, gm in enumerate(gems[i]):
                 tw = 0.5 + 0.5 * math.sin(t * 2.4 + gm["ph"])
                 a = 0.42 + 0.22 * tw + 0.35 * irony + 0.6 * lit
-                gl = 0.20 + 0.25 * tw + 0.25 * pulse + 0.4 * irony + 0.8 * lit
+                gl = 0.20 + 0.25 * tw + 0.25 * lp + 0.4 * irony + 0.8 * lit
                 fy = -4 * lit * math.sin(t * 2 + gm["ph"])
                 draw_gem(ctx, gctx, gm["x"], gm["y"] + fy, gm["s"] * (1 + 0.15 * lit), gm["a"], min(1, a), min(1, gl))
                 if math.sin(t * 1.7 + gm["ph"] * 3) > 0.93 - 0.3 * irony:
                     twinkle(ctx, gm["x"] + gm["s"] * 0.4, gm["y"] - gm["s"] * 0.3, gm["s"] * 0.7,
                             (0.85, 0.95, 1.0, 0.9))
-            draw_tunnel(ctx, gctx, name, s["face"], max(0, s["hits"]), col, pulse, t)
+            draw_tunnel(ctx, gctx, name, s["face"], max(0, s["hits"]), col, lp, t)
             if lit > 0:                                           # diamantes à vista por cima do túnel aberto
                 for gm in gems[i]:
                     if s["face"] - 18 > gm["x"] - gm["s"]:
@@ -706,7 +705,7 @@ def main():
                 wc = tuple(lerp(a, 1.0, 0.55) for a in col)
                 S.draw_figure(ctx, s["pose"], color=wc, glow=(*col, 1.0 * Lt), gctx=gctx, alpha=Lt, width=4.4 * S.K)
 
-            draw_thoughts(ctx, gctx, THOUGHTS[name], t, f, heads[name], g, trnd, FPS, col=col, pulse=pulse)
+            draw_thoughts(ctx, gctx, THOUGHTS[name], t, f, heads[name], g, trnd, FPS, col=col, pulse=lp)
             for c in (ctx, gctx):
                 c.restore()
 
@@ -737,8 +736,8 @@ def main():
                 gctx.paint()
                 gctx.set_operator(cairo.OPERATOR_OVER)
 
-            if name == "OBSESSION":                       # halo da cor a bater em cada batida
-                a = (0.10 if t < DROP else 0.22) * pulse
+            if lp > 0:                                    # halo da cor a bater em cada batida
+                a = (0.09 if t < DROP else 0.24) * lp
                 for c, al in ((ctx, a), (gctx, a * 2.2)):
                     lg = cairo.LinearGradient(0, 0, 0, LH)
                     lg.add_color_stop_rgba(0, *col, al)
@@ -751,25 +750,26 @@ def main():
             for c in (ctx, gctx):
                 c.restore()
 
-        add_glow(surf, glow, scale=2, radius=5, gain=1.1 + 0.9 * pulse)
+        add_glow(surf, glow, scale=2, radius=5, gain=1.1 + (0.7 if t < DROP else 0.3) * pulse)
 
         for i in range(5):                                       # divisórias vermelhas
             y = LANE_TOP + i * LH
             obs = i in (1, 2)
-            hot = (0.6 + 0.4 * pulse) if (obs and DROP <= t < OBS_THROUGH + 1) else 0
-            if obs:                                       # bordas da Obsession acendem na cor dela
-                oc = COL["OBSESSION"]
-                k = 0.35 + 0.65 * pulse
+            if t >= DROP and obs:                         # depois do drop: só as bordas da Obsession, fortes
+                oc, k = COL["OBSESSION"], 0.35 + 0.65 * pulse
                 ctx.set_source_rgba(lerp(0.42, oc[0], k), lerp(0.07, oc[1], k), lerp(0.07, oc[2], k), 0.95)
-                ctx.set_line_width(2 + 3 * pulse)
+                ctx.set_line_width(2 + 3.5 * pulse)
+            elif t < DROP:                                # até ao drop: todas a pulsar, mais suave
+                ctx.set_source_rgba(min(1, 0.42 + 0.35 * pulse), 0.07 + 0.04 * pulse, 0.07, 0.95)
+                ctx.set_line_width(2 + 1.5 * pulse)
             else:
-                ctx.set_source_rgba(min(1, 0.42 + 0.4 * hot + 0.25 * pulse), 0.07 + 0.05 * pulse, 0.07, 0.95)
+                ctx.set_source_rgba(0.42, 0.07, 0.07, 0.95)
                 ctx.set_line_width(2)
             ctx.move_to(0, y)
             ctx.line_to(W, y)
             ctx.stroke()
 
-        z = 1 + (0.010 if t < DROP else 0.024) * pulse
+        z = 1 + (0.006 if t < DROP else 0.0) * pulse    # depois do drop a pulsação é só da Obsession
         fctx.set_source_rgb(0, 0, 0)
         fctx.paint()
         fctx.save()
