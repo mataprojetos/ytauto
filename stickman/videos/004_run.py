@@ -6,8 +6,8 @@ marcador de tempo grande por baixo do título: DAY 1 -> WEEK 1 -> MONTH 1 -> ...
 História: Motivation dispara e senta-se no MONTH 1 ("NEXT WEEK..."); no drop (17,0 s) o tempo voa;
 Anger cai três vezes e fica KO (X nos olhos); o joelho da Obsession cede; Discipline, sempre ao mesmo
 ritmo (um passo por batida), cruza a meta no YEAR 1 com 1,095 milhas (3 por dia).
-Sem áudio no ficheiro final. Pré-visualização com music_testes/hardtechno_drop30.mp3 (pedido do dono:
-drop no segundo 30,99 -> começa aos 13,99 s; BPM real ~155).
+Sem áudio no ficheiro final. Pré-visualização com a faixa do Stakillaz (music/stakillaz.mp3):
+drop no segundo 20,97 -> começa aos 3,97 s; 129,2 BPM).
 
     python3 stickman/videos/004_run.py                       # -> out/run_v1.mp4 + preview + folha
     python3 stickman/videos/004_run.py --frames 0,17 --dump /tmp/f
@@ -34,8 +34,8 @@ S.set_scale(1.5)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 VER = "run_v1"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
-MUSIC = os.path.join(ROOT, "music_testes", "hardtechno_drop30.mp3")   # pedido explícito do dono p/ este vídeo
-MUSIC_DROP, MUSIC_BPM = 30.99, 155.0      # drop no segundo 30,99 -> começar aos 13,99 s
+MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
+MUSIC_DROP, MUSIC_BPM = 20.97, 129.2      # drop no segundo 20,97 -> começar aos 3,97 s
 HANDLE = "@ThePsychArena"
 
 DURATION = 30.0
@@ -62,9 +62,9 @@ def ground(x):
 
 
 # ---------- tempo: etapas e dias ----------
-_cum = [0, 2, 5, 7, 10, 12, 15, 17, 20, 22, 25]           # batidas (alternando 2 e 3) a partir do drop
-MONTH_T = {k: DROP + _cum[k - 2] * P for k in range(2, 13)}   # MONTH 2 aos 17,0 ... MONTH 12 aos 26,69
-YEAR_T = DROP + 26 * P                                       # 27,06 s: YEAR 1 (Discipline cruza a meta)
+_cum = [0, 2, 4, 6, 8, 10, 12, 14, 16, 18, 20]            # um mês a cada 2 batidas a partir do drop
+MONTH_T = {k: DROP + _cum[k - 2] * P for k in range(2, 13)}   # MONTH 2 aos 17,0 ... MONTH 12 aos 26,29
+YEAR_T = DROP + 22 * P                                       # 27,22 s: YEAR 1 (Discipline cruza a meta)
 _dk = [(0, 0), (4, 1), (9, 7), (DROP, 30)] + [(MONTH_T[k], 30 * (k - 1)) for k in range(3, 13)] + [(YEAR_T, 365)]
 _dt_, _dv_ = np.array([k[0] for k in _dk]), np.array([k[1] for k in _dk], float)
 
@@ -107,6 +107,7 @@ class Runner:
         self.running = True
         self.frozen = False
         self.slide = 0.0
+        self.bg = 0.0               # deslocamento do fundo (acelera com os meses a voar)
 
 
 def anger_cadence_pre(t, rnd_segs):
@@ -293,23 +294,27 @@ THOUGHTS = {
 SKY_TW = 1500
 
 
-def make_skyline(seed):
-    """Faixa de prédios escuros (repete-se horizontalmente) para o fundo distante."""
+def make_skyline(seed, near=False):
+    """Faixa de prédios (repete-se horizontalmente). near=False: camada distante, mais alta e escura;
+    near=True: camada próxima, mais baixa, um pouco mais clara (cinza azulado)."""
     r = random.Random(seed)
     h = int(GY) + 2
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, SKY_TW, h)
     c = cairo.Context(surf)
     x = 0
     while x < SKY_TW:
-        w = r.uniform(40, 110)
-        bh = r.uniform(25, 0.42 * LH)
-        c.set_source_rgba(0.065, 0.065, 0.09, 1)
+        w = r.uniform(70, 150) if near else r.uniform(40, 110)
+        bh = r.uniform(20, 0.30 * LH) if near else r.uniform(40, 0.50 * LH)
+        if near and r.random() < 0.3:
+            x += r.uniform(30, 90)                          # ruas entre prédios
+        c.set_source_rgba(*((0.095, 0.105, 0.14) if near else (0.05, 0.055, 0.08)), 1)
         c.rectangle(x, GY - bh, w - 4, bh)
         c.fill()
         for _ in range(int(w * bh / 900)):                 # janelinhas acesas
             if r.random() < 0.5:
-                c.set_source_rgba(0.9, 0.8, 0.55, r.uniform(0.08, 0.22))
-                c.rectangle(x + r.uniform(4, w - 10), GY - r.uniform(8, bh - 6), 3, 4)
+                c.set_source_rgba(0.9, 0.8, 0.55, r.uniform(0.10, 0.26) if near else r.uniform(0.06, 0.16))
+                ww = 5 if near else 3
+                c.rectangle(x + r.uniform(4, w - 10), GY - r.uniform(8, bh - 6), ww, ww + 1)
                 c.fill()
         x += w
     return surf
@@ -317,6 +322,8 @@ def make_skyline(seed):
 
 def draw_scene(ctx, gctx, R, col, pulse, t, sky, speedlines, intensity):
     sc = R.scroll
+    bg = R.bg
+    sky, sky_near = sky
     # céu: gradiente muito escuro com um toque da cor da personagem junto ao horizonte
     lg = cairo.LinearGradient(0, 0, 0, GY)
     lg.add_color_stop_rgba(0, 0.0, 0.0, 0.0, 1)
@@ -324,14 +331,15 @@ def draw_scene(ctx, gctx, R, col, pulse, t, sky, speedlines, intensity):
     ctx.set_source(lg)
     ctx.rectangle(0, 0, W, GY)
     ctx.fill()
-    # prédios ao longe (parallax 0,12)
-    ox = -((sc * 0.12) % SKY_TW)
-    for k in range(2):
-        ctx.set_source_surface(sky, ox + k * SKY_TW, 0)
-        ctx.paint()
-    # candeeiros (parallax 0,45)
+    # prédios ao longe (parallax 0,10) e mais perto (0,28)
+    for layer, fac in ((sky, 0.10), (sky_near, 0.28)):
+        ox = -((bg * fac) % SKY_TW)
+        for k in range(2):
+            ctx.set_source_surface(layer, ox + k * SKY_TW, 0)
+            ctx.paint()
+    # candeeiros de rua (parallax 0,6)
     sp = 330
-    ox = -((sc * 0.45) % sp)
+    ox = -((bg * 0.6) % sp)
     for k in range(-1, int(W / sp) + 2):
         x = ox + k * sp
         top = GY - 0.55 * LH
@@ -481,7 +489,7 @@ def main():
     t1a = make_title([("WHO RUNS THE MOST", grey, False)], LANE_TOP, size=78, base=128)
     t1b = make_title([("MILES", GOLD, True), (" IN A YEAR?", grey, False)], LANE_TOP, size=78, base=212)
     title2 = make_title([("WHICH ONE ARE ", grey, False), ("YOU?", GOLD, True)], LANE_TOP, size=86, base=200)
-    skies = [make_skyline(70 + i) for i in range(4)]
+    skies = [(make_skyline(70 + i), make_skyline(170 + i, near=True)) for i in range(4)]
     sr = random.Random(9)
     speedlines = [[dict(x0=sr.uniform(0, W + 500), y=sr.uniform(18, GY - 8), len=sr.uniform(70, 230),
                         m=sr.uniform(2.2, 3.6)) for _ in range(16)] for _ in range(4)]
@@ -510,6 +518,7 @@ def main():
         for R, st in zip(runners, states):
             heads[R.name].append(st["pose"]["head"])
             R.scroll_hist.append(R.scroll)
+            R.bg += st["v"] * (1 + 0.9 * ramp(t, DROP, DROP + 0.4)) * dt
         pulse = sync.pulse(t)
         tense = ramp(t, TENSION[0], TENSION[0] + 0.4) * (1 - ramp(t, DROP - 0.03, DROP))
         pulse *= 1 - 0.85 * tense
