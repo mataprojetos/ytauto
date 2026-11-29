@@ -477,3 +477,100 @@ def mirror(p, x0):
 
 def lerp_(a, b, t):
     return a + (b - a) * t
+
+
+# ---------- corrida (vista de lado, virado para +x) ----------
+RUN_DUTY = 0.30      # fração do ciclo com o pé no chão
+RUN_HIP = 44         # altura da anca (x K)
+RUN_STRIDE = 25      # meia passada (x K)
+
+
+def run_speed(f, stride=RUN_STRIDE, duty=RUN_DUTY):
+    """Velocidade do chão (px/s) que faz o pé de apoio ficar parado no chão, para cadência f (ciclos/s)."""
+    return 2 * stride * K * f / duty
+
+
+def _run_leg(gy, xh, c, A, lift, duty):
+    c = c % 1.0
+    if c < duty:                                   # apoio: o pé recua à velocidade do chão
+        return (xh + A - 2 * A * (c / duty), gy)
+    s = (c - duty) / (1 - duty)                    # balanço: calcanhar atrás e em cima, joelho à frente
+    x = xh - A + 2 * A * (s * s * (3 - 2 * s))
+    y = gy - lift * math.sin(math.pi * s ** 0.75)
+    return (x, y)
+
+
+def run_pose(gy, xh, ph, lean=14.0, stride=RUN_STRIDE, lift=24, arm=42, duty=RUN_DUTY, hurt=0.0, bob=2.5):
+    """Ciclo de corrida limpo. ph em radianos (2π = um ciclo = 2 passos). hurt 0..1: perna direita
+    com passada curta e a anca a afundar quando apoia nela (coxear)."""
+    cL = (ph / (2 * math.pi)) % 1.0
+    cR = (cL + 0.5) % 1.0
+    dip = hurt * 6 * K * max(0.0, math.sin(math.pi * clamp01(cR / duty))) if cR < duty else 0.0
+    hip = (xh, gy - RUN_HIP * K + bob * K * math.cos(4 * math.pi * (cL - duty / 2)) + dip)
+    neck = v_add(hip, v_mul(dirv(lean + 6 * hurt), TORSO))
+    head = v_add(neck, v_mul(dirv(lean - 6), HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    for name, c, k in (("L", cL, 1.0), ("R", cR, 1.0 - 0.6 * hurt)):
+        foot = _run_leg(gy, xh + 3 * K, c, stride * K * k, lift * K * k, duty)
+        knee, foot = ik2(hip, foot, THIGH, SHIN, bend=-1)
+        p["knee" + name], p["foot" + name] = knee, foot
+    for name, c in (("L", cL), ("R", cR)):
+        a = -arm * math.cos(2 * math.pi * c)       # braço contrário à perna
+        elb = v_add(neck, v_mul(dirv(180 - a), UPPER))
+        hand = v_add(elb, v_mul(dirv(180 - a - 80), FORE))
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
+
+
+def prone_pose(gy, xh):
+    """Estatelado de barriga para baixo, cabeça para +x, braços à frente."""
+    hip = (xh, gy - 6 * K)
+    neck = (xh + TORSO, gy - 8 * K)
+    head = (neck[0] + HEAD_R + 3 * K, gy - HEAD_R - 1 * K)
+    return {"hip": hip, "neck": neck, "head": head,
+            "kneeL": (xh - 26 * K, gy - 4 * K), "footL": (xh - 50 * K, gy - 12 * K),
+            "kneeR": (xh - 25 * K, gy - 3 * K), "footR": (xh - 49 * K, gy - 3 * K),
+            "elbL": (neck[0] + 19 * K, gy - 5 * K), "handL": (neck[0] + 39 * K, gy - 3 * K),
+            "elbR": (neck[0] + 14 * K, gy - 3 * K), "handR": (neck[0] + 33 * K, gy - 2 * K)}
+
+
+def supine_pose(gy, xh):
+    """Estendido de costas, imóvel (KO de desenho animado), cabeça para +x."""
+    hip = (xh, gy - 5 * K)
+    neck = (xh + TORSO, gy - 6 * K)
+    head = (neck[0] + HEAD_R + 3 * K, gy - HEAD_R - 1 * K)
+    return {"hip": hip, "neck": neck, "head": head,
+            "kneeL": (xh - 26 * K, gy - 4 * K), "footL": (xh - 51 * K, gy - 4 * K),
+            "kneeR": (xh - 24 * K, gy - 10 * K), "footR": (xh - 48 * K, gy - 16 * K),
+            "elbL": (neck[0] - 4 * K, gy - 25 * K), "handL": (neck[0] + 10 * K, gy - 40 * K),
+            "elbR": (neck[0] - 14 * K, gy - 4 * K), "handR": (neck[0] - 34 * K, gy - 3 * K)}
+
+
+def knee_hold_pose(gy, xh, t=0.0):
+    """Parado, dobrado, as duas mãos no joelho direito (lesão)."""
+    b = 1.2 * K * math.sin(t * 9)
+    hip = (xh, gy - 40 * K + b)
+    neck = v_add(hip, v_mul(dirv(58), TORSO))
+    head = v_add(neck, v_mul(dirv(95), HEAD_R + 3 * K))
+    kR, fR = ik2(hip, (xh + 20 * K, gy), THIGH, SHIN, bend=-1)
+    kL, fL = ik2(hip, (xh - 16 * K, gy), THIGH, SHIN, bend=-1)
+    p = {"hip": hip, "neck": neck, "head": head, "kneeL": kL, "footL": fL, "kneeR": kR, "footR": fR}
+    for name, dy in (("L", -3 * K), ("R", 3 * K)):
+        elb, hand = ik2(neck, (kR[0] + 1 * K, kR[1] + dy), UPPER, FORE, bend=1)
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
+
+
+def draw_x_eyes(ctx, head, size=None, alpha=1.0):
+    """Olhos em X (KO de desenho animado) na cabeça."""
+    s = size or HEAD_R * 0.32
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_source_rgba(0.02, 0.02, 0.03, alpha)
+    ctx.set_line_width(max(1.6, HEAD_R * 0.2))
+    for dx in (-HEAD_R * 0.46, HEAD_R * 0.46):
+        cx, cy = head[0] + dx, head[1] - HEAD_R * 0.12
+        ctx.move_to(cx - s, cy - s)
+        ctx.line_to(cx + s, cy + s)
+        ctx.move_to(cx + s, cy - s)
+        ctx.line_to(cx - s, cy + s)
+    ctx.stroke()

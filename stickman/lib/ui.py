@@ -62,11 +62,12 @@ def t_hold(txt):
     return 1.45 + 0.03 * len(txt)
 
 
-def draw_thoughts(ctx, gctx, thoughts, t, f, heads, g, rnd, fps, back=130, rise=44, col=None, pulse=0.0):
+def draw_thoughts(ctx, gctx, thoughts, t, f, heads, g, rnd, fps, back=130, rise=44, col=None, pulse=0.0, drift=None):
     """thoughts: [(início, texto[, estilo])], estilo 'w' branco, 'r' vermelho, 'R' vermelho a tremer
     com brilho. heads: lista de posições da cabeça por frame. g(x): altura do chão.
     col: cor da personagem -> texto néon nessa cor (núcleo claro + halo em gctx); pulse (0..1, da
-    batida) faz o texto vibrar e crescer ao BPM ('R' vibra mais)."""
+    batida) faz o texto vibrar e crescer ao BPM ('R' vibra mais).
+    drift(t): deslocamento do chão (px) — o texto que cai acompanha o chão a deslizar (corrida)."""
     for item in thoughts:
         t0, txt = item[0], item[1]
         style = item[2] if len(item) > 2 else "w"
@@ -99,6 +100,8 @@ def draw_thoughts(ctx, gctx, thoughts, t, f, heads, g, rnd, fps, back=130, rise=
                 x, y = lx, ly - 6 * abs(math.sin(r * 18)) * math.exp(-r * 9)
                 ang, sc = land_ang, 0.85
                 alpha = 1 - clamp((r - T_REST * 0.4) / (T_REST * 0.6))
+            if drift is not None:
+                x -= drift(t) - drift(t0 + T_GROW + hold)
         if col is not None:
             _neon_thought(ctx, gctx, txt, x, y, ang, sc, size, col, alpha, pulse, rnd, style == "R")
             continue
