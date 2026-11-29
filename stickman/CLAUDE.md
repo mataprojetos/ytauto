@@ -35,7 +35,7 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 
 ## Entrega final (pedido do dono, 28/11/2026)
 Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separados e prontos a copiar:
-1. **Título** (personagens "A vs B vs C…: <prova>" + emoji + 2–3 hashtags).
+1. **Título** (personagens "A vs B vs C…: <prova>" + emoji + hashtags), **máximo 100 caracteres** (limite do YouTube; o dono pediu ≤110).
 2. **Descrição** (uma linha curta por personagem com o que lhe aconteceu, "Only one…", pergunta final "Which one are you? 👇", hashtags).
 3. **Etiquetas** (separadas por vírgulas, incluir "ThePsychArena").
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).

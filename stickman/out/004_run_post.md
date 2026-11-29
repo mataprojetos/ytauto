@@ -3,7 +3,7 @@
 Vídeo: `out/run_v1.mp4` (sem áudio) · pré-visualização: `out/run_v1_preview_STAKILLAZ.mp4` · capa: `out/004_thumb.jpg`
 
 ## Título
-Motivation vs Discipline vs Obsession vs Anger: Who Runs the Most Miles in a Year? 🏃 #motivation #discipline #animation
+Motivation vs Discipline vs Obsession vs Anger: Who Runs the Most Miles in a Year? 🏃 #discipline
 
 ## Descrição
 Motivation sprinted out first… and sat down in month one: "next week."
