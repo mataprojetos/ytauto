@@ -795,7 +795,7 @@ def main():
     if writer:
         writer.close()
         if args.music and sync.offset is not None:
-            prev = args.out.replace(".mp4", "_preview_musica.mp4")
+            prev = args.out.replace(".mp4", "_preview_STAKILLAZ.mp4")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", args.out, "-ss", f"{sync.offset:.3f}",
                             "-i", args.music, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
                             "-b:a", "192k", "-shortest", prev], check=True)
