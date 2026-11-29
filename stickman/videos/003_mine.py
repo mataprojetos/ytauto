@@ -6,7 +6,7 @@ túnel negro com contorno claro, luz quente na frente de escavação, nomes a ve
 História: Motivation dispara e desiste A UM GOLPE dos diamantes ("I QUIT."); Anger parte a picareta
 e senta-se a gritar; a picareta da Obsession parte; no drop (17,0 s) a Obsession cava com as mãos
 e rompe a rocha aos 22 s (luz branca/azulada + diamantes); Discipline chega ~27 s no seu ritmo.
-Sem áudio no ficheiro final. Pré-visualização com a faixa de teste (drop aos 30,99 s -> começa aos 13,99 s).
+Sem áudio no ficheiro final. Pré-visualização com a faixa do Stakillaz (drop aos 20,97 s -> começa aos 3,97 s).
 
     python3 stickman/videos/003_mine.py                         # -> out/mine_v1.mp4 + preview + folha
     python3 stickman/videos/003_mine.py --frames 0,17 --dump /tmp/f
@@ -32,8 +32,8 @@ S.set_scale(1.2)
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 VER = "mine_v1"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
-MUSIC = os.path.join(ROOT, "music_testes", "hardtechno_drop30.mp3")
-MUSIC_DROP, MUSIC_BPM = 30.99, 152.0     # drop da faixa de teste (indicado pelo dono) e BPM medido
+MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
+MUSIC_DROP, MUSIC_BPM = 20.97, 129.2     # drop no segundo 20,97 -> começar aos 3,97 s
 HANDLE = "@ThePsychArena"
 
 DURATION = 30.0
@@ -74,8 +74,8 @@ def beat(k):
 
 
 STRIKES = {
-    "DISCIPLINE": [beat(2 * m + 1) for m in range(-21, 13)],                 # 2 em 2 batidas, até 26,87 s
-    "OBSESSION": [beat(k) for k in range(-42, -5)],                          # todas as batidas, até 14,63 s
+    "DISCIPLINE": [beat(k) for k in range(-60, 40) if k % 2 and 0.2 <= beat(k) <= 27.1],   # 2 em 2 batidas, até ~27 s
+    "OBSESSION": [beat(k) for k in range(-60, 0) if 0.2 <= beat(k) <= 14.7],             # todas as batidas, até ~14,5 s
 }
 _t, _mot = 0.15, []
 while _t <= 9.9:
