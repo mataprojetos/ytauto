@@ -30,7 +30,7 @@ from lib.ui import GOLD, draw_label, draw_thoughts, make_title  # noqa: E402
 S.set_scale(1.2)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "mine_v1"
+VER = "mine_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2     # drop no segundo 20,97 -> começar aos 3,97 s
@@ -613,9 +613,16 @@ def main():
                 k = max(k, 10 * (1 - ramp(t, THROUGH[name], THROUGH[name] + 0.5)))
             if k:
                 shake = (trnd.uniform(-k, k), trnd.uniform(-k * 0.7, k * 0.7))
+            lz = 1.0
+            if name == "OBSESSION":                       # pulsação extra na faixa da Obsession
+                lz = 1 + (0.035 if t < DROP else 0.08) * pulse
             for c in (ctx, gctx):
                 c.save()
                 c.translate(*shake)
+                if lz != 1.0:
+                    c.translate(W * 0.55, LH * 0.55)
+                    c.scale(lz, lz)
+                    c.translate(-W * 0.55, -LH * 0.55)
 
             ctx.set_source_surface(bgs[i], 0, 0)
             ctx.paint()
@@ -699,7 +706,7 @@ def main():
                 wc = tuple(lerp(a, 1.0, 0.55) for a in col)
                 S.draw_figure(ctx, s["pose"], color=wc, glow=(*col, 1.0 * Lt), gctx=gctx, alpha=Lt, width=4.4 * S.K)
 
-            draw_thoughts(ctx, gctx, THOUGHTS[name], t, f, heads[name], g, trnd, FPS)
+            draw_thoughts(ctx, gctx, THOUGHTS[name], t, f, heads[name], g, trnd, FPS, col=col, pulse=pulse)
             for c in (ctx, gctx):
                 c.restore()
 
@@ -730,6 +737,16 @@ def main():
                 gctx.paint()
                 gctx.set_operator(cairo.OPERATOR_OVER)
 
+            if name == "OBSESSION":                       # halo da cor a bater em cada batida
+                a = (0.10 if t < DROP else 0.22) * pulse
+                for c, al in ((ctx, a), (gctx, a * 2.2)):
+                    lg = cairo.LinearGradient(0, 0, 0, LH)
+                    lg.add_color_stop_rgba(0, *col, al)
+                    lg.add_color_stop_rgba(0.25, *col, 0)
+                    lg.add_color_stop_rgba(0.75, *col, 0)
+                    lg.add_color_stop_rgba(1, *col, al)
+                    c.set_source(lg)
+                    c.paint()
             draw_label(ctx, name)
             for c in (ctx, gctx):
                 c.restore()
@@ -738,9 +755,16 @@ def main():
 
         for i in range(5):                                       # divisórias vermelhas
             y = LANE_TOP + i * LH
-            hot = (0.6 + 0.4 * pulse) if (i in (1, 2) and DROP <= t < OBS_THROUGH + 1) else 0
-            ctx.set_source_rgba(min(1, 0.42 + 0.4 * hot + 0.25 * pulse), 0.07 + 0.05 * pulse, 0.07, 0.95)
-            ctx.set_line_width(2)
+            obs = i in (1, 2)
+            hot = (0.6 + 0.4 * pulse) if (obs and DROP <= t < OBS_THROUGH + 1) else 0
+            if obs:                                       # bordas da Obsession acendem na cor dela
+                oc = COL["OBSESSION"]
+                k = 0.35 + 0.65 * pulse
+                ctx.set_source_rgba(lerp(0.42, oc[0], k), lerp(0.07, oc[1], k), lerp(0.07, oc[2], k), 0.95)
+                ctx.set_line_width(2 + 3 * pulse)
+            else:
+                ctx.set_source_rgba(min(1, 0.42 + 0.4 * hot + 0.25 * pulse), 0.07 + 0.05 * pulse, 0.07, 0.95)
+                ctx.set_line_width(2)
             ctx.move_to(0, y)
             ctx.line_to(W, y)
             ctx.stroke()
