@@ -358,3 +358,122 @@ def kneel_pose(gy, x, pound=0.0):
     lift = 22 * K * clamp01(pound)
     p["elbR"], p["handR"] = (x + 22 * K, gy - 28 * K - lift * 0.4), (x + 36 * K, gy - 2 * K - lift)
     return p
+
+
+# ---------- mina: picareta, socos e andar (vista de lado, virado para +x) ----------
+PICK_HANDLE = 46   # comprimento do cabo (x K)
+PICK_HEAD = 22     # meia largura da cabeça da picareta (x K)
+SWING_UP, SWING_HIT = -25.0, 72.0   # ângulo dos braços: atrás da cabeça / golpe na rocha
+
+
+def _rot90(u):
+    return (-u[1], u[0])
+
+
+def pick_geom(neck, arm_ang):
+    """Mãos, fim do cabo e ponta da picareta para um ângulo dos braços (graus a partir da vertical)."""
+    reach = (UPPER + FORE) * 0.86
+    s = clamp01((arm_ang - SWING_UP) / (SWING_HIT - SWING_UP))
+    hand = v_add(neck, v_mul(dirv(arm_ang), reach))
+    hdir = arm_ang - (40 - 28 * s)
+    u = dirv(hdir)
+    end = v_add(hand, v_mul(u, PICK_HANDLE * K))
+    n = _rot90(u)
+    tip = v_add(end, v_mul(n, PICK_HEAD * K))
+    return dict(hand=hand, u=u, end=end, n=n, tip=tip, hdir=hdir)
+
+
+def mine_pose(gy, xh, arm_ang, lean=22.0, bob=0.0, spread=1.0):
+    """A cavar com picareta. arm_ang: SWING_UP (levantada) .. SWING_HIT (golpe)."""
+    hip = (xh, gy - 46 * K + bob)
+    neck = v_add(hip, v_mul(dirv(lean), TORSO))
+    head = v_add(neck, v_mul(dirv(lean - 12), HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    for name, fx in (("L", xh - 20 * K * spread), ("R", xh + 19 * K * spread)):
+        knee, foot = ik2(hip, (fx, gy), THIGH, SHIN, bend=-1)
+        p["knee" + name], p["foot" + name] = knee, foot
+    g = pick_geom(neck, arm_ang)
+    hR = g["hand"]
+    hL = v_add(hR, v_mul(g["u"], 9 * K))
+    for name, hnd, bend in (("R", hR, 1), ("L", hL, 1)):
+        elb, hand = ik2(neck, hnd, UPPER, FORE, bend=bend)
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p, g
+
+
+def draw_pickaxe(ctx, g, alpha=1.0, broken=None, col=(0.86, 0.84, 0.80)):
+    """Cabo + cabeça em crescente. broken: fração do cabo que sobra (sem cabeça)."""
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    hand, u, end, n = g["hand"], g["u"], g["end"], g["n"]
+    back = v_sub(hand, v_mul(u, 10 * K))
+    if broken is not None:
+        end = v_add(hand, v_mul(u, PICK_HANDLE * K * broken))
+    ctx.set_source_rgba(0.62, 0.45, 0.30, alpha)
+    ctx.set_line_width(3.2 * K)
+    ctx.move_to(*back)
+    ctx.line_to(*end)
+    ctx.stroke()
+    if broken is None:
+        draw_pick_head(ctx, end, u, n, alpha, col)
+
+
+def draw_pick_head(ctx, end, u, n, alpha=1.0, col=(0.86, 0.84, 0.80)):
+    h = PICK_HEAD * K
+    a = v_add(end, v_mul(n, h))
+    b = v_sub(end, v_mul(n, h * 0.85))
+    c1 = v_add(v_add(end, v_mul(n, h * 0.5)), v_mul(u, 7 * K))
+    c2 = v_add(v_sub(end, v_mul(n, h * 0.45)), v_mul(u, 6 * K))
+    ctx.move_to(*a)
+    ctx.curve_to(*c1, *c2, *b)
+    c3 = v_add(end, v_mul(u, 1.5 * K))
+    ctx.curve_to(*c3, *c3, *a)
+    ctx.set_source_rgba(*col, alpha)
+    ctx.fill_preserve()
+    ctx.set_line_width(1.6 * K)
+    ctx.stroke()
+
+
+def punch_pose(gy, xh, ph, target, lean=30.0):
+    """Socos alternados contra a rocha em `target` (x da parede, y do peito). ph em ciclos."""
+    bob = 2.5 * K * math.sin(ph * 2 * math.pi * 2)
+    hip = (xh, gy - 44 * K + bob)
+    neck = v_add(hip, v_mul(dirv(lean), TORSO))
+    head = v_add(neck, v_mul(dirv(lean - 10), HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    for name, fx in (("L", xh - 22 * K), ("R", xh + 20 * K)):
+        knee, foot = ik2(hip, (fx, gy), THIGH, SHIN, bend=-1)
+        p["knee" + name], p["foot" + name] = knee, foot
+    for name, off, dy in (("R", 0.0, -6 * K), ("L", 0.5, 8 * K)):
+        e = 0.5 - 0.5 * math.cos(2 * math.pi * (ph + off))   # 1 = braço esticado na rocha
+        e = e ** 0.6
+        pulled = (neck[0] + 4 * K, neck[1] + 14 * K + dy * 0.5)
+        hit = (target[0], target[1] + dy)
+        hnd = (lerp_(pulled[0], hit[0], e), lerp_(pulled[1], hit[1], e))
+        elb, hand = ik2(neck, hnd, UPPER, FORE, bend=1)
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
+
+
+def walk_pose(gy, xh, ph, slump=0.0):
+    """A andar para +x (espelhar com mirror() para ir para a esquerda). slump: cabeça em baixo."""
+    flat = lambda x: gy
+    bob = 2.0 * K * abs(math.sin(ph))
+    hip = (xh, gy - 48 * K + bob)
+    neck = v_add(hip, v_mul(dirv(6 + 10 * slump), TORSO))
+    head = v_add(neck, v_mul(dirv(20 + 50 * slump), HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    p.update(_legs(flat, hip, xh, ph, 13, 7, back=0))
+    for name, s in (("L", 1), ("R", -1)):
+        sw = 16 * s * math.sin(ph)
+        elb = v_add(neck, v_mul(dirv(180 - sw * 0.6), UPPER))
+        hand = v_add(elb, v_mul(dirv(180 - sw * 1.1), FORE))
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
+
+
+def mirror(p, x0):
+    return {k: (2 * x0 - v[0], v[1]) for k, v in p.items()}
+
+
+def lerp_(a, b, t):
+    return a + (b - a) * t

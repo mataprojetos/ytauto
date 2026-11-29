@@ -55,11 +55,16 @@ class BeatSync:
         self.drop = drop_video
 
     @classmethod
-    def from_audio(cls, path, drop_at=17.0, duration=31.0):
+    def from_audio(cls, path, drop_at=17.0, duration=31.0, bpm=None, music_drop=None):
         """Grelha de batidas ao BPM detetado, com fase presa ao drop (o beat tracker falha muitas
-        vezes nas intros). A força de cada batida segue a energia dos graves da música."""
+        vezes nas intros). A força de cada batida segue a energia dos graves da música.
+        bpm / music_drop: impor o BPM e o segundo do drop na música quando a deteção falha."""
         import librosa
         a = analyze(path)
+        if bpm:
+            a["bpm"] = bpm
+        if music_drop is not None:
+            a["drop"] = music_drop
         offset = a["drop"] - drop_at
         s = cls.grid(a["bpm"], drop_at, duration)
         s.offset, s.info = offset, a
