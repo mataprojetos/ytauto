@@ -20,3 +20,6 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   ou só com efeitos sonoros mínimos, cronometrado para o drop cair aos 17 s. Indicar ao dono o segundo da música a usar.
 - Nada de automatismos nem envio para o YouTube: o vídeo é entregue ao dono como ficheiro (pasta `stickman/out/`, não versionar mp4 grandes se não for preciso).
 - Código partilhado em `stickman/lib/`, um script por vídeo em `stickman/videos/NNN_nome.py`.
+
+## Música
+- Faixa do dono: `stickman/music/stakillaz.mp3` (Stakillaz). Usar SEMPRE esta na versão de pré-visualização (alinhada para o drop cair aos 17 s). A versão final continua sem música (o dono junta o som na app).
