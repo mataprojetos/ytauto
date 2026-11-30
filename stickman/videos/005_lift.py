@@ -32,7 +32,7 @@ from lib.ui import GOLD, RED, ease_back, make_title  # noqa: E402
 S.set_scale(2.8)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "lift_v3"
+VER = "lift_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 HANDLE = "@ThePsychArena"
@@ -57,6 +57,7 @@ NAME_Y = 790
 KG_Y = 870
 STATUS_Y = 920
 R_PLATE = S.PLATE_R * S.K
+MARGIN = 340        # cena prolongada para os lados: o zoom centrado nunca mostra faixas pretas
 
 
 def ground(x):
@@ -416,8 +417,8 @@ def draw_floor(ctx, gctx, pulse):
                          (ctx, 2.2 + 1.0 * pulse, (0.80, 0.80, 0.84, 0.5 + 0.35 * pulse))):
         c.set_line_width(wdt)
         c.set_source_rgba(*rgba)
-        c.move_to(0, FLOOR_Y)
-        c.line_to(W, FLOOR_Y)
+        c.move_to(-MARGIN, FLOOR_Y)
+        c.line_to(W + MARGIN, FLOOR_Y)
         c.stroke()
 
 
@@ -613,12 +614,14 @@ def main():
     rnd = random.Random(5)
     parts = [Particles(200 + i) for i in range(4)]
     sr = random.Random(11)
-    dust = [dict(x=sr.uniform(0, W), y=sr.uniform(TOP, FLOOR_Y), s=sr.uniform(3, 7), ph=sr.uniform(0, 6.28),
-                 v=sr.uniform(10, 30)) for _ in range(46)]
+    dust = [dict(x=sr.uniform(-MARGIN, W + MARGIN), y=sr.uniform(TOP, FLOOR_Y), s=sr.uniform(3, 7), ph=sr.uniform(0, 6.28),
+                 v=sr.uniform(10, 30)) for _ in range(76)]
 
-    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
-    glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W + 2 * MARGIN, H)
+    glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W + 2 * MARGIN, H)
     ctx, gctx = cairo.Context(surf), cairo.Context(glow)
+    for c in (ctx, gctx):
+        c.translate(MARGIN, 0)   # coordenadas da cena iguais às do ecrã; margem dos dois lados
     final = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     fctx = cairo.Context(final)
     writer = None if only else Writer(args.out, silent_audio=False)
@@ -787,7 +790,7 @@ def main():
         if t >= DROP:  # clarão do drop
             fl = math.exp(-(t - DROP) / 0.12) * 0.6
             if fl > 0.01:
-                ctx.rectangle(0, TOP, W, H - TOP)
+                ctx.rectangle(-MARGIN, TOP, W + 2 * MARGIN, H - TOP)
                 ctx.set_source_rgba(0.9, 0.8, 1.0, fl)
                 ctx.fill()
 
@@ -812,13 +815,13 @@ def main():
         fctx.clip()
         fctx.translate(tx, ty)
         fctx.scale(z, z)
-        fctx.set_source_surface(surf, 0, 0)
+        fctx.set_source_surface(surf, -MARGIN, 0)
         fctx.paint()
         fctx.restore()
         fctx.save()
         fctx.rectangle(0, 0, W, TOP + 1)
         fctx.clip()
-        fctx.set_source_surface(surf, 0, 0)
+        fctx.set_source_surface(surf, -MARGIN, 0)
         fctx.paint()
         fctx.restore()
         draw_final_text(fctx, t, pulse)   # por cima da câmara (ecrã fixo)
