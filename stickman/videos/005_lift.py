@@ -32,7 +32,7 @@ from lib.ui import GOLD, RED, ease_back, make_title  # noqa: E402
 S.set_scale(2.8)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "lift_v1"
+VER = "lift_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 HANDLE = "@ThePsychArena"
@@ -42,7 +42,8 @@ DROP = 17.0
 NF = int(DURATION * FPS)
 BPM = 129.2
 PERIOD = 60.0 / BPM
-END_TXT = 28.0      # frase final + "YES or NO??"
+END_TXT = 24.3      # frase final (quando a Discipline cumpre o objetivo)
+YES_T = 26.5        # "YES or NO?? 👇"
 
 # ---------- layout ----------
 TOP = 262
@@ -144,15 +145,15 @@ def st_motivation(t, rnd):
     return st
 
 
-DIS_LAST, DIS_GOAL, DIS_LOWER, DIS_REL, DIS_STAND = 14.3, 14.8, 15.45, 15.85, 16.35
+DIS_LAST, DIS_GOAL, DIS_LOWER, DIS_REL, DIS_STAND = 23.5, 24.0, 24.7, 25.1, 25.6
 
 
 def st_discipline(t, rnd):
     x = XS["DISCIPLINE"]
-    w = min(200.0, q(60 + 140 * clamp(t / DIS_GOAL), 2.5))
+    w = min(250.0, q(60 + 190 * clamp(t / DIS_GOAL), 2.5))
     st = dict(w=w, status=None, embers=0.9, alpha=1.0, gripping=True)
     if t < DIS_LAST:
-        u, _ = rep_u(t, DIS_LAST - 14.0, 1.0)   # termina em baixo em DIS_LAST
+        u, _ = rep_u(t, DIS_LAST - 23.0, 1.0)   # termina em baixo em DIS_LAST
     elif t < DIS_GOAL:
         u = ramp(t, DIS_LAST, DIS_GOAL)
     elif t < DIS_LOWER:
@@ -223,7 +224,7 @@ def st_obsession(t, rnd):
 THOUGHTS = {
     "EGO": [(2.45, "WATCH THIS."), (5.0, "THE BAR|IS BENT.")],
     "MOTIVATION": [(0.25, "LET'S GO!"), (5.45, "+20 EVERY|DAY!"), (9.6, "I'M DONE.")],
-    "DISCIPLINE": [(6.2, "SMALL|PLATES."), (14.95, "GOAL|REACHED.")],
+    "DISCIPLINE": [(6.2, "SMALL|PLATES."), (12.6, "STEADY."), (DIS_GOAL + 0.1, "GOAL|REACHED.")],
     "OBSESSION": [(10.4, "MORE."), (14.75, "NOT|ENOUGH."), (17.75, "I WANT TO COMPETE.|I WANT TO BE THE BEST.", "B")],
 }
 T_GROW, T_FALL, T_REST = 0.35, 0.6, 1.1
@@ -460,10 +461,10 @@ def draw_point_down(ctx, x, y, s):
 # ---------- câmara ----------
 CAM = [(0, 1.0, None), (2.4, 1.0, "EGO"), (3.0, 1.34, "EGO"), (5.3, 1.34, "EGO"), (5.9, 1.0, None),
        (8.0, 1.0, "MOTIVATION"), (8.5, 1.34, "MOTIVATION"), (10.3, 1.34, "MOTIVATION"), (10.9, 1.0, None),
-       (14.25, 1.0, "DISCIPLINE"), (14.75, 1.3, "DISCIPLINE"), (15.6, 1.3, "DISCIPLINE"),
-       (16.0, 1.36, "OBSESSION"), (16.95, 1.72, "OBSESSION"), (DROP, 1.75, "OBSESSION"), (17.85, 1.0, None),
-       (18.3, 1.0, "OBSESSION"), (19.0, 1.28, "OBSESSION"), (22.6, 1.28, "OBSESSION"), (23.5, 1.0, None),
-       (27.6, 1.0, None), (30.0, 1.1, "OBSESSION")]
+       (15.4, 1.0, "OBSESSION"), (16.0, 1.36, "OBSESSION"), (16.95, 1.72, "OBSESSION"), (DROP, 1.75, "OBSESSION"), (17.85, 1.0, None),
+       (18.3, 1.0, "OBSESSION"), (19.0, 1.28, "OBSESSION"), (22.4, 1.28, "OBSESSION"), (23.1, 1.0, None),
+       (23.5, 1.0, "DISCIPLINE"), (24.0, 1.24, "DISCIPLINE"), (25.3, 1.24, "DISCIPLINE"), (26.0, 1.0, None),
+       (27.8, 1.0, None), (30.0, 1.1, "OBSESSION")]
 SCENE_C = (W / 2, (TOP + H) / 2)
 
 
@@ -491,11 +492,42 @@ CAPTIONS = [
     (2.3, [("EGO ", COL["EGO"], True), ("LOADS 200 KG.", GREY, False)]),
     (5.2, [("MOTIVATION: ", COL["MOTIVATION"], True), ("+20 KG A DAY.", GREY, False)]),
     (10.0, [("DISCIPLINE: ", COL["DISCIPLINE"], True), ("+2.5 KG A WEEK.", GREY, False)]),
-    (14.6, [("DISCIPLINE HITS ", GREY, False), ("200.", COL["DISCIPLINE"], True)]),
     (15.9, [("OBSESSION LOADS ", GREY, False), ("300.", COL["OBSESSION"], True)]),
     (DROP, [("OBSESSION ", COL["OBSESSION"], True), ("KEEPS GOING.", GREY, False)]),
 ]
 DAY = pchip([(0, 1), (2.3, 2), (5.2, 30), (10.0, 200), (14.6, 365), (DROP, 380), (30, 720)])
+
+
+DAY_STAGES = [(0.0, (0.80, 0.80, 0.84)), (2.3, COL["EGO"]), (5.2, COL["MOTIVATION"]),
+              (10.0, COL["DISCIPLINE"]), (15.9, COL["OBSESSION"])]
+
+
+def draw_day(ctx, gctx, t, pulse):
+    """Contador "DAY N" grande, na cor da etapa, com salto e brilho em cada mudança de etapa."""
+    i = max(k for k, s in enumerate(DAY_STAGES) if s[0] <= t)
+    t0, col = DAY_STAGES[i]
+    if i > 0:
+        col = tuple(lerp(a, b, ramp(t, t0, t0 + 0.3)) for a, b in zip(DAY_STAGES[i - 1][1], col))
+    since = t - t0 if i > 0 else 9.0
+    pop = 1 + 0.35 * math.exp(-since / 0.15) + (0.06 * pulse if t >= DROP else 0.02 * pulse)
+    day = int(DAY(t))
+    size = 74
+    txt, num = "DAY ", str(day)
+    w1 = text_width(ctx, txt, size * 0.62, 5)
+    w2 = text_width(ctx, num, size, 3)
+    x0 = -(w1 + w2) / 2
+    for c, glow in ((gctx, True), (ctx, False)):
+        c.save()
+        c.translate(W / 2, 222)
+        c.scale(pop, pop)
+        if glow:
+            draw_text(c, num, x0 + w1, 0, size, (*col, 0.75), 3)
+        else:
+            draw_text(c, txt, x0 + 2, 3, size * 0.62, (0, 0, 0, 0.7), 5)
+            draw_text(c, txt, x0, 0, size * 0.62, (0.75, 0.75, 0.78, 0.95), 5)
+            draw_text(c, num, x0 + w1 + 3, 4, size, (0, 0, 0, 0.7), 3)
+            draw_text(c, num, x0 + w1, 0, size, (*col, 1.0), 3)
+        c.restore()
 
 
 def build_captions():
@@ -504,7 +536,7 @@ def build_captions():
     for t0, parts in CAPTIONS:
         wtot = sum(text_width(tmp, p[0], 70, 3.0) for p in parts) * 0.94
         size = min(70, 70 * 990 / wtot)
-        out.append((t0, make_title(parts, TOP, size=size, spacing=3.0, base=172)))
+        out.append((t0, make_title(parts, TOP, size=size, spacing=3.0, base=138)))
     return out
 
 
@@ -535,14 +567,14 @@ def draw_final_text(ctx, t, pulse):
             draw_text(ctx, txt, x + 3, 4, size, (0, 0, 0, 0.8 * a), 2.2)
             x += draw_text(ctx, txt, x, 0, size, (*col, a), 2.2) + 2.2
         ctx.restore()
-    b = ramp(t, END_TXT + 0.45, END_TXT + 0.7)
+    b = ramp(t, YES_T, YES_T + 0.25)
     if b > 0:
         size = 78
         txt = "YES or NO??"
         tw = text_width(ctx, txt, size, 3)
         hand = 70
         total = tw + 22 + hand
-        bs = (0.6 + 0.4 * ease_back((t - END_TXT - 0.45) / 0.3)) * (1 + 0.05 * pulse)
+        bs = (0.6 + 0.4 * ease_back((t - YES_T) / 0.3)) * (1 + 0.05 * pulse)
         ctx.save()
         ctx.translate(W / 2, 640)
         ctx.scale(bs, bs)
@@ -569,7 +601,7 @@ def main():
     ensure_font()
 
     only = {int(round(float(s) * FPS)) for s in args.frames.split(",")} if args.frames else None
-    sheet_f = {int(round(s * FPS)): s for s in [1, 3.8, 9.6, 15.2, 17.1, 21, 29.5]}
+    sheet_f = {int(round(s * FPS)): s for s in [1, 3.8, 9.6, 15.2, 17.1, 21, 24.6, 27.5, 29.8]}
     sheet_imgs = {}
 
     sync = BeatSync.from_audio(args.music, DROP, bpm=BPM, music_drop=20.968) if args.music else BeatSync.grid(BPM, DROP)
@@ -669,19 +701,13 @@ def main():
                 continue
             pop = 1 + 0.06 * (1 - ramp(t, caps[i][0], caps[i][0] + 0.3)) if i == ci and ci > 0 else 1.0
             ctx.save()
-            ctx.translate(W / 2, 150)
+            ctx.translate(W / 2, 115)
             ctx.scale(pop, pop)
-            ctx.translate(-W / 2, -150)
+            ctx.translate(-W / 2, -115)
             ctx.set_source_surface(caps[i][1], 0, 0)
             ctx.paint_with_alpha(a)
             ctx.restore()
-        day = int(DAY(t))
-        dpop = 1 + 0.08 * pulse * (t >= DROP)
-        ctx.save()
-        ctx.translate(W / 2, 226)
-        ctx.scale(dpop, dpop)
-        draw_text(ctx, f"DAY {day}", 0, 0, 28, (0.62, 0.62, 0.66, 0.95), 6, "center")
-        ctx.restore()
+        draw_day(ctx, gctx, t, pulse)
         draw_text(ctx, HANDLE, 30, 247, 20, (0.88, 0.88, 0.9, 0.55), 1.5)
 
         draw_floor(ctx, gctx, pulse)
@@ -705,7 +731,7 @@ def main():
             ctx.set_source(rg)
             ctx.paint()
         dis = states[2]
-        gl = window_k = ramp(t, DIS_GOAL, DIS_GOAL + 0.3) * (1 - ramp(t, 16.6, 17.4)) + 0.35 * ramp(t, 17.4, 18.5)
+        gl = ramp(t, DIS_GOAL, DIS_GOAL + 0.3) * (1 - 0.5 * ramp(t, 25.5, 26.5))
         if gl > 0:  # luz calma à volta da Discipline (objetivo cumprido)
             hx, hy = dis["pose"]["hip"]
             rg = cairo.RadialGradient(hx, hy - 50, 10, hx, hy - 50, 300)
