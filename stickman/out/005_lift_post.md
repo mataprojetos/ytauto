@@ -1,6 +1,6 @@
 # Stickman #005 · Who Lifts the Most in 1 Year?: texto para publicar
 
-Vídeo: `out/lift_v3.mp4` (sem áudio) · pré-visualização: `out/lift_v3_preview_musica.mp4` · sem capa (pedido do dono)
+Vídeo: `out/lift_v4.mp4` (sem áudio) · pré-visualização: `out/lift_v4_preview_musica.mp4` · sem capa (pedido do dono)
 
 ## Título
 Ego vs Motivation vs Discipline vs Obsession: Who Lifts the Most in 1 Year? 🏋️ #discipline #motivation #gym
