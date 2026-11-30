@@ -32,7 +32,7 @@ from lib.ui import GOLD, RED, ease_back, make_title  # noqa: E402
 S.set_scale(2.8)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "lift_v2"
+VER = "lift_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 HANDLE = "@ThePsychArena"
@@ -174,7 +174,7 @@ def st_discipline(t, rnd):
     return st
 
 
-OBS_STOP, OBS_STAND, OBS_P1, OBS_P2, OBS_BEND, OBS_GRIND = 14.45, 14.9, 15.15, 15.65, 15.95, 16.3
+OBS_GRIND = 16.3      # tremor e aura a crescer até ao drop
 
 
 def obs_count(t):
@@ -182,36 +182,32 @@ def obs_count(t):
     return 0.5 + (t - DROP) / (2 * PERIOD)
 
 
+OBS_TOP = 400.0
+
+
 def st_obsession(t, rnd):
+    """Até ao drop: igual à Discipline (mesmo ritmo, mesmo peso). No drop dispara até aos 400 kg."""
     x = XS["OBSESSION"]
     st = dict(status=None, embers=1.4, alpha=1.0, gripping=True)
-    if t < OBS_STOP:
-        u, _ = rep_u(t, OBS_STOP - 15 * 0.93, 0.93)
-        w = q(60 + 220 * clamp(t / OBS_STOP), 5)
+    if t < DROP:
+        u, _ = rep_u(t, DIS_LAST - 23.0, 1.0)            # mesma fase da Discipline (bloqueio aos 17,0 s)
+        w = q(60 + 190 * clamp(t / DIS_GOAL), 2.5)
         pose = S.deadlift_pose(FLOOR_Y, x, u)
-    elif t < OBS_BEND:
-        u = 0.0
-        w = 280.0 if t < OBS_P1 else (290.0 if t < OBS_P2 else 300.0)
-        stand = S.stand_pose(ground, x - 4)
-        pose = S.blend(S.deadlift_pose(FLOOR_Y, x, 0.0), stand, ramp(t, OBS_STOP, OBS_STAND))
-        st["gripping"] = False
-    elif t < DROP:
-        w = 300.0
-        if t < OBS_GRIND:
-            u = 0.0
-            pose = S.blend(S.stand_pose(ground, x - 4), S.deadlift_pose(FLOOR_Y, x, 0.0), ramp(t, OBS_BEND, OBS_GRIND))
-            st["gripping"] = t > OBS_GRIND - 0.1
-        else:
-            g = (t - OBS_GRIND) / (DROP - OBS_GRIND)
-            u = g ** 2.2
-            pose = S.deadlift_pose(FLOOR_Y, x, u)
-            k = 0.6 + 2.6 * g
+        if t > OBS_GRIND:                                 # tensão antes do drop
+            k = 0.4 + 1.8 * ramp(t, OBS_GRIND, DROP)
             pose = S.offset(pose, rnd.uniform(-k, k), rnd.uniform(-k, k))
-        st["embers"] = 2.2
+            st["embers"] = 2.4
     else:
         c = obs_count(t)
         u = 0.5 - 0.5 * math.cos(2 * math.pi * c)
-        w = 300.0 + 10 * max(0, math.floor(c))
+        w0 = q(60 + 190 * DROP / DIS_GOAL, 2.5)
+        n = math.floor(obs_count(NF / FPS - 1e-3))
+        if math.floor(c) < 1:   # até à 1.ª descida depois do drop: ainda igual à Discipline
+            w = q(60 + 190 * clamp(t / DIS_GOAL), 2.5)
+        elif math.floor(c) < n:
+            w = min(OBS_TOP, q(w0 + (OBS_TOP - w0) * math.floor(c) / n, 5))
+        else:
+            w = OBS_TOP
         pose = S.deadlift_pose(FLOOR_Y, x, u)
         st["embers"] = 3.2
         st["power"] = True
@@ -461,7 +457,7 @@ def draw_point_down(ctx, x, y, s):
 # ---------- câmara ----------
 CAM = [(0, 1.0, None), (2.4, 1.0, "EGO"), (3.0, 1.34, "EGO"), (5.3, 1.34, "EGO"), (5.9, 1.0, None),
        (8.0, 1.0, "MOTIVATION"), (8.5, 1.34, "MOTIVATION"), (10.3, 1.34, "MOTIVATION"), (10.9, 1.0, None),
-       (15.4, 1.0, "OBSESSION"), (16.0, 1.36, "OBSESSION"), (16.95, 1.72, "OBSESSION"), (DROP, 1.75, "OBSESSION"), (17.85, 1.0, None),
+       (14.4, 1.0, None), (15.0, 1.3, "PAIR"), (16.95, 1.45, "PAIR"), (DROP, 1.5, "PAIR"), (17.85, 1.0, None),
        (18.3, 1.0, "OBSESSION"), (19.0, 1.28, "OBSESSION"), (22.4, 1.28, "OBSESSION"), (23.1, 1.0, None),
        (23.5, 1.0, "DISCIPLINE"), (24.0, 1.24, "DISCIPLINE"), (25.3, 1.24, "DISCIPLINE"), (26.0, 1.0, None),
        (27.8, 1.0, None), (30.0, 1.1, "OBSESSION")]
@@ -471,6 +467,8 @@ SCENE_C = (W / 2, (TOP + H) / 2)
 def cam_focus(key):
     if key is None:
         return SCENE_C
+    if key == "PAIR":   # Discipline e Obsession juntas
+        return ((XS["DISCIPLINE"] + XS["OBSESSION"]) / 2, (NAME_Y - 40 + FLOOR_Y + 15) / 2)
     return (XS[key], (NAME_Y - 40 + FLOOR_Y + 15) / 2)
 
 
@@ -492,14 +490,14 @@ CAPTIONS = [
     (2.3, [("EGO ", COL["EGO"], True), ("LOADS 200 KG.", GREY, False)]),
     (5.2, [("MOTIVATION: ", COL["MOTIVATION"], True), ("+20 KG A DAY.", GREY, False)]),
     (10.0, [("DISCIPLINE: ", COL["DISCIPLINE"], True), ("+2.5 KG A WEEK.", GREY, False)]),
-    (15.9, [("OBSESSION LOADS ", GREY, False), ("300.", COL["OBSESSION"], True)]),
+    (14.5, [("SAME WEIGHT. ", GREY, False), ("SAME PACE.", GOLD, True)]),
     (DROP, [("OBSESSION ", COL["OBSESSION"], True), ("KEEPS GOING.", GREY, False)]),
 ]
 DAY = pchip([(0, 1), (2.3, 2), (5.2, 30), (10.0, 200), (14.6, 365), (DROP, 380), (30, 720)])
 
 
 DAY_STAGES = [(0.0, (0.80, 0.80, 0.84)), (2.3, COL["EGO"]), (5.2, COL["MOTIVATION"]),
-              (10.0, COL["DISCIPLINE"]), (15.9, COL["OBSESSION"])]
+              (10.0, COL["DISCIPLINE"]), (14.5, GOLD), (DROP, COL["OBSESSION"])]
 
 
 def draw_day(ctx, gctx, t, pulse):
@@ -651,7 +649,7 @@ def main():
                        size=(1.3, 2.6), color=col, g=-30, kind="ember")
             if abs(t - w_since[name]) < dt / 2 and t > 0.1:   # disco novo: faíscas no disco
                 bar = S.deadlift_bar(FLOOR_Y, XS[name], s["u"])
-                big = name in ("EGO", "MOTIVATION") or (name == "OBSESSION" and (t < DROP + 0.1 or t > OBS_P1 - 0.1 and t < DROP))
+                big = name in ("EGO", "MOTIVATION")
                 if big or name == "OBSESSION":
                     P.emit(bar[0], bar[1], 18 if big else 8, vx=(-200, 200), vy=(-220, 40), life=(0.25, 0.6),
                            size=(1.3, 2.6), color=col, g=500, kind="spark")
