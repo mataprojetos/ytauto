@@ -252,7 +252,7 @@ def draw_thoughts(ctx, gctx, name, t, f, heads, rnd, pulse, alpha_mul=1.0):
         t0, txt = item[0], item[1]
         style = item[2] if len(item) > 2 else "w"
         big = style == "B"
-        hold = 3.3 if big else 1.35 + 0.03 * len(txt)
+        hold = 4.2 if big else 1.35 + 0.03 * len(txt)
         age = t - t0
         if age < 0 or age > T_GROW + hold + T_FALL + T_REST:
             continue
