@@ -32,7 +32,7 @@ from lib.ui import GOLD, RED, ease_back, make_title  # noqa: E402
 S.set_scale(2.8)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "lift_v4"
+VER = "lift_v5"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 HANDLE = "@ThePsychArena"
@@ -43,7 +43,7 @@ NF = int(DURATION * FPS)
 BPM = 129.2
 PERIOD = 60.0 / BPM
 END_TXT = 24.3      # frase final (quando a Discipline cumpre o objetivo)
-YES_T = 26.5        # "YES or NO?? 👇"
+YES_T = 27.0        # "YES or NO?? 👇"
 
 # ---------- layout ----------
 TOP = 262
@@ -175,36 +175,40 @@ def st_discipline(t, rnd):
     return st
 
 
-OBS_GRIND = 16.3      # tremor e aura a crescer até ao drop
+OBS_BURST = DROP + 15 * PERIOD   # ≈23,97 s: a Discipline cumpre o objetivo e a Obsession explode (numa batida)
+OBS_GRIND = OBS_BURST - 0.9      # tremor e aura a crescer até à explosão
 
 
 def obs_count(t):
-    """Depois do drop: uma repetição a cada 2 batidas, bloqueio em cada batida par (c = k + 0.5)."""
-    return 0.5 + (t - DROP) / (2 * PERIOD)
+    """Depois da explosão: uma repetição por batida, bloqueio em cada batida (c = k + 0.5)."""
+    return 0.5 + (t - OBS_BURST) / PERIOD
 
 
 OBS_TOP = 400.0
 
 
 def st_obsession(t, rnd):
-    """Até ao drop: igual à Discipline (mesmo ritmo, mesmo peso). No drop dispara até aos 400 kg."""
+    """Igual à Discipline (ritmo e peso) até ela cumprir o objetivo (250 kg); aí explode até aos 400 kg."""
     x = XS["OBSESSION"]
     st = dict(status=None, embers=1.4, alpha=1.0, gripping=True)
-    if t < DROP:
-        u, _ = rep_u(t, DIS_LAST - 23.0, 1.0)            # mesma fase da Discipline (bloqueio aos 17,0 s)
+    if t < OBS_BURST:
+        if t < DIS_LAST:
+            u, _ = rep_u(t, DIS_LAST - 23.0, 1.0)        # mesma fase da Discipline
+        else:
+            u = ramp(t, DIS_LAST, OBS_BURST)
         w = q(60 + 190 * clamp(t / DIS_GOAL), 2.5)
         pose = S.deadlift_pose(FLOOR_Y, x, u)
         if t > OBS_GRIND:                                 # tensão antes do drop
-            k = 0.4 + 1.8 * ramp(t, OBS_GRIND, DROP)
+            k = 0.4 + 1.8 * ramp(t, OBS_GRIND, OBS_BURST)
             pose = S.offset(pose, rnd.uniform(-k, k), rnd.uniform(-k, k))
             st["embers"] = 2.4
     else:
         c = obs_count(t)
         u = 0.5 - 0.5 * math.cos(2 * math.pi * c)
-        w0 = q(60 + 190 * DROP / DIS_GOAL, 2.5)
+        w0 = 250.0
         n = math.floor(obs_count(NF / FPS - 1e-3))
-        if math.floor(c) < 1:   # até à 1.ª descida depois do drop: ainda igual à Discipline
-            w = q(60 + 190 * clamp(t / DIS_GOAL), 2.5)
+        if math.floor(c) < 1:
+            w = w0
         elif math.floor(c) < n:
             w = min(OBS_TOP, q(w0 + (OBS_TOP - w0) * math.floor(c) / n, 5))
         else:
@@ -222,7 +226,7 @@ THOUGHTS = {
     "EGO": [(2.45, "WATCH THIS."), (5.0, "THE BAR|IS BENT.")],
     "MOTIVATION": [(0.25, "LET'S GO!"), (5.45, "+20 EVERY|DAY!"), (9.6, "I'M DONE.")],
     "DISCIPLINE": [(6.2, "SMALL|PLATES."), (12.6, "STEADY."), (DIS_GOAL + 0.1, "GOAL|REACHED.")],
-    "OBSESSION": [(10.4, "MORE."), (14.75, "NOT|ENOUGH."), (17.75, "I WANT TO COMPETE.|I WANT TO BE THE BEST.", "B")],
+    "OBSESSION": [(10.4, "MORE."), (20.9, "NOT|ENOUGH."), (26.0, "I WANT TO COMPETE.|I WANT TO BE THE BEST.", "B")],
 }
 T_GROW, T_FALL, T_REST = 0.35, 0.6, 1.1
 
@@ -340,8 +344,8 @@ def fmt_kg(w):
 def draw_kg(ctx, gctx, name, w, since, t, pulse, dim):
     cx = XS[name]
     col = COL[name]
-    power = name == "OBSESSION" and t >= DROP
-    size = 56 if not power else lerp(60, 66, ramp(t, DROP, 20.0))
+    power = name == "OBSESSION" and t >= OBS_BURST
+    size = 56 if not power else lerp(60, 66, ramp(t, OBS_BURST, OBS_BURST + 2.5))
     pop = 1 + (0.22 if power else 0.14) * math.exp(-max(0.0, since) / 0.1)
     if power:
         pop += 0.04 * pulse
@@ -459,9 +463,9 @@ def draw_point_down(ctx, x, y, s):
 CAM = [(0, 1.0, None), (2.4, 1.0, "EGO"), (3.0, 1.34, "EGO"), (5.3, 1.34, "EGO"), (5.9, 1.0, None),
        (8.0, 1.0, "MOTIVATION"), (8.5, 1.34, "MOTIVATION"), (10.3, 1.34, "MOTIVATION"), (10.9, 1.0, None),
        (14.4, 1.0, None), (15.0, 1.3, "PAIR"), (16.95, 1.45, "PAIR"), (DROP, 1.5, "PAIR"), (17.85, 1.0, None),
-       (18.3, 1.0, "OBSESSION"), (19.0, 1.28, "OBSESSION"), (22.4, 1.28, "OBSESSION"), (23.1, 1.0, None),
-       (23.5, 1.0, "DISCIPLINE"), (24.0, 1.24, "DISCIPLINE"), (25.3, 1.24, "DISCIPLINE"), (26.0, 1.0, None),
-       (27.8, 1.0, None), (30.0, 1.1, "OBSESSION")]
+       (18.4, 1.0, "PAIR"), (19.2, 1.22, "PAIR"), (22.6, 1.25, "PAIR"), (OBS_BURST - 0.05, 1.36, "PAIR"),
+       (OBS_BURST + 0.6, 1.0, None), (25.0, 1.0, "OBSESSION"), (25.6, 1.26, "OBSESSION"), (27.4, 1.26, "OBSESSION"),
+       (28.1, 1.0, None), (30.0, 1.1, "OBSESSION")]
 SCENE_C = (W / 2, (TOP + H) / 2)
 
 
@@ -492,13 +496,14 @@ CAPTIONS = [
     (5.2, [("MOTIVATION: ", COL["MOTIVATION"], True), ("+20 KG A DAY.", GREY, False)]),
     (10.0, [("DISCIPLINE: ", COL["DISCIPLINE"], True), ("+2.5 KG A WEEK.", GREY, False)]),
     (14.5, [("SAME WEIGHT. ", GREY, False), ("SAME PACE.", GOLD, True)]),
-    (DROP, [("OBSESSION ", COL["OBSESSION"], True), ("KEEPS GOING.", GREY, False)]),
+    (20.5, [("WHO BREAKS ", GREY, False), ("FIRST?", GOLD, True)]),
+    (OBS_BURST, [("OBSESSION ", COL["OBSESSION"], True), ("KEEPS GOING.", GREY, False)]),
 ]
 DAY = pchip([(0, 1), (2.3, 2), (5.2, 30), (10.0, 200), (14.6, 365), (DROP, 380), (30, 720)])
 
 
 DAY_STAGES = [(0.0, (0.80, 0.80, 0.84)), (2.3, COL["EGO"]), (5.2, COL["MOTIVATION"]),
-              (10.0, COL["DISCIPLINE"]), (14.5, GOLD), (DROP, COL["OBSESSION"])]
+              (10.0, COL["DISCIPLINE"]), (14.5, GOLD), (OBS_BURST, COL["OBSESSION"])]
 
 
 def draw_day(ctx, gctx, t, pulse):
@@ -658,16 +663,20 @@ def main():
                            size=(1.3, 2.6), color=col, g=500, kind="spark")
             if s.get("landed"):
                 P.emit(XS[name] - 60, FLOOR_Y - 2, 14, vx=(-200, 200), vy=(-140, -20), size=(1.4, 3.2))
-            if name == "OBSESSION" and abs(t - DROP) < dt / 2:
+            if name in ("DISCIPLINE", "OBSESSION") and abs(t - DROP) < dt / 2:   # drop: as duas no bloqueio
+                bar = S.deadlift_bar(FLOOR_Y, XS[name], 1.0)
+                P.emit(bar[0], bar[1], 45, vx=(-380, 380), vy=(-380, 120), life=(0.3, 0.8),
+                       size=(1.5, 3.0), color=col, g=420, kind="spark")
+            if name == "OBSESSION" and abs(t - OBS_BURST) < dt / 2:
                 bar = S.deadlift_bar(FLOOR_Y, XS[name], 1.0)
                 P.emit(bar[0], bar[1], 110, vx=(-520, 520), vy=(-520, 160), life=(0.35, 1.0),
                        size=(1.6, 3.4), color=(0.85, 0.55, 1.0), g=420, kind="spark")
                 P.emit(XS[name], FLOOR_Y - 3, 40, vx=(-320, 320), vy=(-200, -30), size=(2, 4.5))
-            if name == "OBSESSION" and t >= DROP:
+            if name == "OBSESSION" and t >= OBS_BURST:
                 c = obs_count(t)
                 if math.floor(c) != math.floor(prev_c):          # cada bloqueio no chão: pó
                     P.emit(XS[name] + 4, FLOOR_Y - 2, 10, vx=(-220, 220), vy=(-110, -10), size=(1.4, 3.0))
-                if abs((c % 1.0) - 0.5) < 0.5 / (2 * PERIOD * FPS) + 1e-9:   # bloqueio: faíscas
+                if abs((c % 1.0) - 0.5) < 0.5 / (PERIOD * FPS) + 1e-9:   # bloqueio: faíscas
                     bar = S.deadlift_bar(FLOOR_Y, XS[name], 1.0)
                     P.emit(bar[0], bar[1], 16, vx=(-260, 260), vy=(-260, 60), life=(0.2, 0.55),
                            size=(1.3, 2.6), color=(0.85, 0.55, 1.0), g=500, kind="spark")
@@ -725,7 +734,7 @@ def main():
         obs = states[3]
         if t >= OBS_GRIND:  # aura roxa à volta da Obsession
             hx, hy = obs["pose"]["hip"]
-            a = (0.18 + 0.32 * ramp(t, OBS_GRIND, DROP) + 0.14 * pulse * (t >= DROP))
+            a = (0.18 + 0.32 * ramp(t, OBS_GRIND, OBS_BURST) + 0.14 * pulse * (t >= OBS_BURST))
             rg = cairo.RadialGradient(hx, hy - 60, 10, hx, hy - 60, 460)
             rg.add_color_stop_rgba(0, 0.55, 0.15, 0.95, a)
             rg.add_color_stop_rgba(1, 0.55, 0.15, 0.95, 0)
@@ -787,12 +796,13 @@ def main():
             draw_kg(ctx, gctx, name, s["w"], t - w_since[name], t, pulse, dim)
             draw_status(ctx, gctx, name, s["status"], t)
 
-        if t >= DROP:  # clarão do drop
-            fl = math.exp(-(t - DROP) / 0.12) * 0.6
-            if fl > 0.01:
-                ctx.rectangle(-MARGIN, TOP, W + 2 * MARGIN, H - TOP)
-                ctx.set_source_rgba(0.9, 0.8, 1.0, fl)
-                ctx.fill()
+        for t_fl, rgb, k in ((DROP, (0.85, 0.9, 1.0), 0.5), (OBS_BURST, (0.9, 0.7, 1.0), 0.65)):  # clarões: drop e explosão
+            if t >= t_fl:
+                fl = math.exp(-(t - t_fl) / 0.12) * k
+                if fl > 0.01:
+                    ctx.rectangle(-MARGIN, TOP, W + 2 * MARGIN, H - TOP)
+                    ctx.set_source_rgba(*rgb, fl)
+                    ctx.fill()
 
         add_glow(surf, glow, scale=2, radius=5, gain=1.15 + (1.0 if t >= DROP else 0.6) * pulse)
 
