@@ -32,6 +32,8 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   ou só com efeitos sonoros mínimos, cronometrado para o drop cair aos 17 s. Indicar ao dono o segundo da música a usar.
 - Nada de automatismos nem envio para o YouTube: o vídeo é entregue ao dono como ficheiro (pasta `stickman/out/`, não versionar mp4 grandes se não for preciso).
 - Código partilhado em `stickman/lib/`, um script por vídeo em `stickman/videos/NNN_nome.py`.
+- Poses em `lib/stick.py`: subida/pedra, flexões, elevações, picareta, corrida, socos e **peso morto** (`deadlift_pose`/`deadlift_bar`, #005).
+  O #005 (`videos/005_lift.py`) tem também títulos que mudam com a história, contador "DAY N", kg por cima de cada um e frase final por cima da ação (sem parar o vídeo, a pedido do dono).
 
 ## Entrega final (pedido do dono, 28/11/2026)
 Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separados e prontos a copiar:
