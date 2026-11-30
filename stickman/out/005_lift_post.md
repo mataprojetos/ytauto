@@ -3,7 +3,7 @@
 Vídeo: `out/lift_v5.mp4` (sem áudio) · pré-visualização: `out/lift_v5_preview_musica.mp4` · sem capa (pedido do dono)
 
 ## Título
-Ego vs Motivation vs Discipline vs Obsession: Who Lifts the Most in 1 Year? 🏋️ #discipline #motivation #gym
+Ego vs Motivation vs Discipline vs Obsession: Who Lifts the Most in 1 Year? 🏋️ #discipline #gym
 
 ## Descrição
 Ego loaded 200 kg on day 2… and didn't lift it once.
