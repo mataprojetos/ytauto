@@ -574,3 +574,32 @@ def draw_x_eyes(ctx, head, size=None, alpha=1.0):
         ctx.move_to(cx + s, cy - s)
         ctx.line_to(cx - s, cy + s)
     ctx.stroke()
+
+
+# ---------- peso morto (vista de lado, virado para +x) ----------
+PLATE_R = 18     # raio do disco (x K)
+
+
+def deadlift_bar(gy, x, u):
+    """Centro da barra (ponta vista de lado) para a subida u (0 = disco no chão, 1 = bloqueio em pé)."""
+    return (x + 1 * K, lerp_(gy - PLATE_R * K, gy - 49 * K, clamp01(u)))
+
+
+def deadlift_pose(gy, x, u, grip=True):
+    """Peso morto: u=0 em baixo (anca atrás, tronco inclinado), u=1 em pé com a barra nas coxas.
+    x = pés/barra. grip=False deixa as mãos a ~ meio caminho (sem barra)."""
+    u = clamp01(u)
+    e = u * u * (3 - 2 * u)
+    hip = (x + lerp_(-22, -1, e) * K, gy - lerp_(31, 50, u) * K)
+    ang = lerp_(58, -2, e)
+    neck = v_add(hip, v_mul(dirv(ang), TORSO))
+    head = v_add(neck, v_mul(dirv(ang * 0.55 + 8), HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    for name, dx in (("L", -3), ("R", 3)):
+        knee, foot = ik2(hip, (x + dx * K, gy), THIGH, SHIN, bend=-1)
+        p["knee" + name], p["foot" + name] = knee, foot
+    bar = deadlift_bar(gy, x, u)
+    for name, dx in (("L", -1.5), ("R", 1.5)):
+        elb, hand = ik2(neck, (bar[0] + dx * K, bar[1]), UPPER, FORE, bend=1)
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
