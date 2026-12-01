@@ -41,6 +41,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Com grão, recomprimir no fim (x264 slow, crf 21, `-tune grain`) para o mp4 ficar ~25 MB.
 - Drop vistoso (v2): aliado cai do céu num relâmpago, aterra de joelho, onda de choque no chão, riscos radiais,
   tremor, zoom-murro; antes do drop o letreiro apaga-se. Efeitos em `neon.lightning/shockwave/speed_lines`.
+- Zooms de câmara (v6, pedido do dono): aproximar devagar na crise (porta quase fechada, ~1,5x na frincha e no YOU
+  de joelhos), recuar de golpe para o plano geral ~0,15 s antes do impacto do drop, avançar um pouco em cada solavanco
+  do clímax e entrar na luz no fim. Títulos, contador e marca ficam fixos no ecrã (desenhados depois do zoom).
 - O drop pode ser mais tarde (ex.: 20,97 s = drop da música → música a começar no 0,00 s), se o dono pedir.
 - Frase final introspetiva, validada pelo dono antes (dar-lhe opções), na letra do canal (Oswald Bold).
   Fica AO CENTRO, escrita dentro da luz (`neon.phrase_line`: letras escuras + palavra-chave a cor forte), com a câmara a

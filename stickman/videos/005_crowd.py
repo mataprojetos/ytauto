@@ -6,6 +6,7 @@ indicador de quem está a ganhar. Motivation ajuda e desiste; YOU fica de joelho
 apaga-se; no DROP (20,97 s) Discipline cai como um relâmpago (onda de choque, a porta salta), depois
 Obsession; PUSH empurra a porta batida a batida; no DAY 365 a porta abre de golpe e a multidão cai.
 Fecha com uma frase introspetiva na letra do canal (Oswald, cinzento + dourado).
+v6: zooms de câmara (crise apertada na frincha, recuo antes do drop, avanços no PUSH); títulos fixos.
 v5: bloom em vírgula flutuante (halo apertado + largo, sem bandas), grão fino, crf 16.
 v4: sonho atrás da porta mais escuro, raios mais suaves, nomes com contorno escuro.
 v3: porta em contraluz com o "sonho" visível pela frincha e raios de luz; frase final ao centro,
@@ -37,7 +38,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.85)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "crowd_v5"
+VER = "crowd_v6"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -100,6 +101,33 @@ THOUGHTS = [  # (início, quem, texto)
     (19.0, "FEAR", "just quit."), (DROP + 0.35, "DISCIPLINE", "get up."), (DROP + 0.75, "FEAR", "what?!"),
     (T_OBS + 0.4, "OBSESSION", "we don't stop."), (T_PUSH + 0.9, "FEAR", "no... no!")]
 TH_DUR = 1.7
+TH_DX = {"just quit.": -110}      # com o zoom da crise, puxar para dentro do ecrã
+
+
+def camera(t, e):
+    """Câmara: (zoom, foco no mundo, ponto do ecrã onde o foco fica, peso do zoom final).
+    - crise (porta quase fechada): aproxima devagar até à frincha e ao YOU de joelhos;
+    - mesmo antes do relâmpago do drop: recua de golpe para o plano geral;
+    - PUSH: avança um bocadinho em cada solavanco, colado à borda da porta;
+    - fim: entra na luz da porta aberta (frase ao centro)."""
+    f, a, z = [W / 2, FLOOR - 200], [W / 2, FLOOR - 200], 1.0
+    c = smooth(ramp(t, T_NGE + 0.4, DROP - 0.2)) * (1 - smooth(ramp(t, DROP - FALL - 0.07, DROP - FALL + 0.03)))
+    if c > 0:
+        f = [lerp(f[0], PX + 70, c), lerp(f[1], FLOOR - 160, c)]
+        a = [lerp(a[0], W / 2, c), lerp(a[1], H * 0.645, c)]
+        z *= 1 + 0.5 * c
+    if T_PUSH <= t < T_WIN + 0.4:
+        v = (min(t, T_WIN) - T_PUSH) / P
+        k = int(v)
+        pw = 1 - smooth(ramp(t, T_WIN, T_WIN + 0.4))
+        z *= 1 + (0.035 * min(N_PUSH, k + smooth((v - k) / 0.15))) * pw
+        pt = (min(e, PX + PUSH_TO), FLOOR - 260)
+        f = [lerp(f[0], pt[0], pw), lerp(f[1], pt[1], pw)]
+        a = [lerp(a[0], pt[0], pw), lerp(a[1], pt[1], pw)]
+    cam = smooth(ramp(t, T_WIN + 0.35, T_END + 0.7))    # entra na porta aberta
+    f = [lerp(f[0], (PX + W) / 2 + 20, cam), lerp(f[1], 1010, cam)]
+    a = [lerp(a[0], W / 2, cam), lerp(a[1], H / 2, cam)]
+    return z * (1 + 0.42 * cam), f, a, cam
 
 # impactos: (instante, cor, força) -> relâmpago + onda de choque + riscos
 IMPACTS = [(DROP, N.DISC_RED, 1.0), (T_OBS, N.OBS_MAGENTA, 0.75)]
@@ -608,23 +636,10 @@ def main():
             size = 44 if big else 34
             y = hy - {"DOUBT": 170, "WHAT WILL\nTHEY THINK": 200, "NOT GOOD\nENOUGH": 150, "DISCIPLINE": 170}.get(who, 130)
             wtxt = len(txt) * size * 0.42
-            x = clamp(hx, 50 + wtxt / 2, TEXT_MAX_X - wtxt / 2)
+            x = clamp(hx + TH_DX.get(txt, 0), 50 + wtxt / 2, TEXT_MAX_X - wtxt / 2)
             a = min(1, age / 0.15) * (1 - ramp(age, TH_DUR - 0.35, TH_DUR)) * fig[2]
             N.thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), col, a, size, N.pop(age),
                       shake=1.6 if big or (who == "FEAR" and t > DROP) else 0, rnd=rnd)
-
-        k = max(i for i, s in enumerate(STAGES) if s[0] <= t)
-        t0, title, day = STAGES[k]
-        age = t - t0
-        prev_day = STAGES[k - 1][2] if k else 1
-        shown_day = int(round(lerp(prev_day, day, smooth(age / 0.4))))
-        ta = (1.0 if k == 0 else min(1, 0.35 + age / 0.12)) * txt_a
-        ty = TITLE_Y + (0 if k == 0 else 14 * (1 - smooth(age / 0.25)))
-        size = 64 if title == "PUSH." else 44
-        if title == "PUSH.":                          # PUSH. bate com cada solavanco
-            size *= 1 + 0.12 * math.exp(-((t - T_PUSH) / P % 1) * P * 10)
-        N.neon_title(ctx, gctx, title, ty, size, N.WHITE, ta, pulse)
-        N.day_counter(ctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
 
         add_glow_hq(surf, glow, gain=1.1 + 0.5 * pulse, seed=f)
 
@@ -639,11 +654,10 @@ def main():
             punch = max(punch, 0.06 * math.exp(-(t - T_WIN) * 5))
         fctx.set_source_rgb(0, 0, 0)
         fctx.paint()
-        cam = smooth(ramp(t, T_WIN + 0.35, T_END + 0.7))    # câmara avança para dentro da porta aberta
-        z = (1 + 0.008 * pulse + punch) * (1 + 0.42 * cam)
-        fxw, fyw = lerp(W / 2, (PX + W) / 2 + 20, cam), lerp(FLOOR - 200, 1010, cam)
+        z, (fxw, fyw), (axs, ays), cam = camera(t, e)
+        z *= 1 + 0.008 * pulse + punch
         fctx.save()
-        fctx.translate(W / 2, lerp(FLOOR - 200, H / 2, cam))
+        fctx.translate(axs, ays)
         fctx.scale(z, z)
         fctx.translate(-fxw, -fyw)
         fctx.set_source_surface(surf, 0, 0)
@@ -654,6 +668,19 @@ def main():
             fctx.set_source_rgba(1, 0.80, 0.55, fl)
             fctx.paint()
             fctx.set_operator(cairo.OPERATOR_OVER)
+
+        k = max(i for i, s in enumerate(STAGES) if s[0] <= t)
+        t0, title, day = STAGES[k]
+        age = t - t0
+        prev_day = STAGES[k - 1][2] if k else 1
+        shown_day = int(round(lerp(prev_day, day, smooth(age / 0.4))))
+        ta = (1.0 if k == 0 else min(1, 0.35 + age / 0.12)) * txt_a
+        ty = TITLE_Y + (0 if k == 0 else 14 * (1 - smooth(age / 0.25)))
+        size = 64 if title == "PUSH." else 44
+        if title == "PUSH.":                          # PUSH. bate com cada solavanco
+            size *= 1 + 0.12 * math.exp(-((t - T_PUSH) / P % 1) * P * 10)
+        N.neon_title(fctx, None, title, ty, size, N.WHITE, ta, pulse)
+        N.day_counter(fctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
 
         draw_text(fctx, HANDLE, 36, 236, 22, (0.85, 0.85, 0.9, 0.5 * (1 - 0.6 * cam)), 1.5)
         # frase final ao centro, escrita DENTRO da luz da porta (a cena continua por trás)
