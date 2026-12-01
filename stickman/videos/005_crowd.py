@@ -6,6 +6,7 @@ indicador de quem está a ganhar. Motivation ajuda e desiste; YOU fica de joelho
 apaga-se; no DROP (20,97 s) Discipline cai como um relâmpago (onda de choque, a porta salta), depois
 Obsession; PUSH empurra a porta batida a batida; no DAY 365 a porta abre de golpe e a multidão cai.
 Fecha com uma frase introspetiva na letra do canal (Oswald, cinzento + dourado).
+v4: sonho atrás da porta mais escuro, raios mais suaves, nomes com contorno escuro.
 v3: porta em contraluz com o "sonho" visível pela frincha e raios de luz; frase final ao centro,
 escrita dentro da luz da porta aberta ("THE LOUDEST VOICES / WERE IN YOUR HEAD.").
 v2 (pedido do dono): cores próprias (diferentes da referência), luz da porta que não tapa os bonecos,
@@ -35,7 +36,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.85)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "crowd_v3"
+VER = "crowd_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -291,9 +292,11 @@ def draw_dream(ctx, t, light):
         ctx.set_source_rgba(1, 1, 0.92, 0.75)
         ctx.arc(x, y, r, 0, 2 * math.pi)
         ctx.fill()
+    dim = 0.52                                    # v4: o sonho mais suave (o dono achou-o brilhante demais)
     if T_DARK <= t < DROP:                        # antes do drop até o sonho escurece
-        ctx.set_source_rgba(0, 0, 0, 0.55)
-        ctx.paint()
+        dim = 0.78
+    ctx.set_source_rgba(0, 0, 0, dim)
+    ctx.paint()
 
 
 def god_rays(ctx, gctx, e, t, k):
@@ -337,7 +340,7 @@ def draw_door(ctx, gctx, e, t, light, dx=0.0):
             ctx.move_to(xx, DOOR_TOP)
             ctx.line_to(xx, FLOOR)
             ctx.stroke()
-        gctx.set_source_rgba(*LIGHT, (0.22 + 0.18 * light) * (0.45 if T_DARK <= t < DROP else 1))
+        gctx.set_source_rgba(*LIGHT, (0.10 + 0.08 * light) * (0.45 if T_DARK <= t < DROP else 1))
         gctx.rectangle(PX - 16, DOOR_TOP - 10, max(gap, 8) + 32, FLOOR - DOOR_TOP + 10)
         gctx.fill()
         cx, cy = PX + gap / 2, DOOR_TOP + 120
@@ -412,7 +415,7 @@ def draw_name(ctx, gctx, name, p, col, alpha, row=0):
     y = hy - S.HEAD_R - 18 - 36 * row
     lines = name.split("\n")
     for k, ln in enumerate(lines):
-        N.name_tag(ctx, gctx, ln, clamp(hx, 70, TEXT_MAX_X - 60), y - 22 * (len(lines) - 1 - k), col, alpha, 18)
+        N.name_tag(ctx, gctx, ln, clamp(hx, 70, TEXT_MAX_X - 60), y - 24 * (len(lines) - 1 - k), col, alpha, 20)
 
 
 def main():
@@ -549,12 +552,12 @@ def main():
         for c in (ctx, gctx):
             c.save()
             c.translate(dx, dy)
-        rays = 0.5 * light * (0.3 if T_DARK <= t < DROP else 1)
+        rays = 0.25 * light * (0.3 if T_DARK <= t < DROP else 1)
         for t0, _, s_ in IMPACTS:
             if t >= t0:
-                rays += 2.2 * s_ * math.exp(-(t - t0) * 2.2)
+                rays += 1.4 * s_ * math.exp(-(t - t0) * 2.2)
         if t >= T_WIN:
-            rays += 1.6 * math.exp(-(t - T_WIN) * 1.5)
+            rays += 0.9 * math.exp(-(t - T_WIN) * 1.5)
         god_rays(ctx, gctx, e + dx, t, rays)
         draw_door(ctx, gctx, e, t, light)
         draw_sign(ctx, gctx, t, light, pulse, trnd)
@@ -585,7 +588,7 @@ def main():
         floor_spill(ctx, e + dx, light if t < T_WIN else 0.8)
 
         # --- texto (sem reflexo)
-        rows = {"DOUBT": 1, "WHAT WILL\nTHEY THINK": 2, "DISCIPLINE": 1}
+        rows = {"DOUBT": 1, "WHAT WILL\nTHEY THINK": 2, "DISCIPLINE": 1, "MOTIVATION": 1}
         txt_a = 1 - ramp(t, T_END - 0.3, T_END + 0.1)
         name_a = 1 - ramp(t, T_WIN + 0.2, T_WIN + 0.6)
         for name, p, a, g in figs:
