@@ -26,6 +26,17 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   não usar as faixas de `music_testes/` salvo pedido explícito.
   Música do dono em `music/` (`music/stakillaz.mp3` está no repositório, a pedido do dono: drop no segundo 20,97 → começar aos 3,97 s); o render gera pré-visualização com música e indica o segundo de início.
 
+## Estilo NÉON (opção, pedido do dono, 01/12/2026; #005 crowd)
+- Alternativa ao estilo das faixas: uma cena só, fundo preto profundo, chão subtil com **reflexo** dos bonecos,
+  bonecos néon com brilho e contorno escuro (leem-se sobre luz), uma cor por personagem
+  (YOU branco; Fear vermelho; Doubt roxo; What Will They Think rosa; Not Good Enough laranja; Motivation azul;
+  Discipline amarelo-dourado; Obsession dourado intenso).
+- Nome pequeno por cima de cada um (em linhas alternadas se houver fila); títulos de narração no topo em letra fina
+  espaçada (Inter Light, `core.THIN`), ex.: "FEAR JOINS.", com contador "DAY N" pequeno por baixo; pensamentos curtos em itálico.
+- Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,
+  `kneel_push`, `fall_back_right`); `draw_text(..., font=THIN, italic=True)`. Exemplo: `videos/005_crowd.py`
+  (porta "YOUR DREAM": a frincha de luz é o placar). Texto fora da coluna dos botões (x ≤ ~905) e acima dos 18% de baixo.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
