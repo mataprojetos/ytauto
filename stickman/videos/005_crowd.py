@@ -678,6 +678,11 @@ def main():
 
     if writer:
         writer.close()
+        tmp = args.out.replace(".mp4", "_tmp.mp4")         # recompressão (o grão pesa: 87 MB -> ~25 MB)
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", args.out, "-c:v", "libx264", "-preset", "slow",
+                        "-crf", "21", "-tune", "grain", "-pix_fmt", "yuv420p", "-c:a", "copy", "-movflags",
+                        "+faststart", tmp], check=True)
+        os.replace(tmp, args.out)
         if args.music and sync.offset is not None:
             prev = args.out.replace(".mp4", "_preview_musica.mp4")
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", args.out, "-ss", f"{max(0.0, sync.offset):.3f}",
