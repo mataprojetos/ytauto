@@ -236,3 +236,16 @@ def speed_lines(ctx, gctx, x, y, u, col, rnd_seed, n=26):
             c.move_to(x + ca * r0, y + sa * r0)
             c.line_to(x + ca * r1, y + sa * r1)
             c.stroke()
+
+
+def phrase_line(ctx, parts, cx, y, size, alpha=1.0, spacing=None):
+    """Linha da frase final na letra do canal (Oswald Bold), centrada, para escrever SOBRE luz:
+    parts = [(texto, cor)], letras escuras com halo claro suave por trás (lê-se sempre)."""
+    from .core import FONT
+    spacing = size * 0.04 if spacing is None else spacing
+    total = sum(text_width(ctx, tx, size, spacing, FONT) for tx, _ in parts) + spacing * (len(parts) - 1)
+    x = cx - total / 2
+    for tx, col in parts:
+        for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
+            draw_text(ctx, tx, x + ox, y + oy, size, (1, 0.97, 0.88, 0.35 * alpha), spacing, font=FONT)
+        x += draw_text(ctx, tx, x, y, size, (*col, alpha), spacing, font=FONT) + spacing
