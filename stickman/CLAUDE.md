@@ -36,6 +36,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Os bonecos leem-se por terem silhueta escura em degradê e por apagarem o brilho à sua volta.
   **Brilho moderado** (v4, pedido do dono): o sonho fica escurecido (~50 % de preto por cima), raios suaves;
   nomes com contorno escuro para se lerem sobre a luz.
+- Brilho: usar `fx.add_glow_hq` (vírgula flutuante, halo apertado + largo, com dithering) e `fx.add_grain` no frame
+  final; o `add_glow` antigo de 8 bits faz manchas/bandas nas zonas grandes de luz (queixa do dono, v4).
+  Com grão, recomprimir no fim (x264 slow, crf 21, `-tune grain`) para o mp4 ficar ~25 MB.
 - Drop vistoso (v2): aliado cai do céu num relâmpago, aterra de joelho, onda de choque no chão, riscos radiais,
   tremor, zoom-murro; antes do drop o letreiro apaga-se. Efeitos em `neon.lightning/shockwave/speed_lines`.
 - O drop pode ser mais tarde (ex.: 20,97 s = drop da música → música a começar no 0,00 s), se o dono pedir.
