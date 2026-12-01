@@ -34,6 +34,8 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Luz da porta (v3, aprovado pelo dono): contraluz completo, sem cortes; pela frincha vê-se o "sonho" (céu dourado,
   sol no horizonte, colinas, poeira a subir) e saem raios em leque por trás dos bonecos (explodem no drop).
   Os bonecos leem-se por terem silhueta escura em degradê e por apagarem o brilho à sua volta.
+  **Brilho moderado** (v4, pedido do dono): o sonho fica escurecido (~50 % de preto por cima), raios suaves;
+  nomes com contorno escuro para se lerem sobre a luz.
 - Drop vistoso (v2): aliado cai do céu num relâmpago, aterra de joelho, onda de choque no chão, riscos radiais,
   tremor, zoom-murro; antes do drop o letreiro apaga-se. Efeitos em `neon.lightning/shockwave/speed_lines`.
 - O drop pode ser mais tarde (ex.: 20,97 s = drop da música → música a começar no 0,00 s), se o dono pedir.

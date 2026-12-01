@@ -104,8 +104,11 @@ def day_counter(ctx, txt, y, alpha=1.0, size=22):
 
 
 def name_tag(ctx, gctx, name, x, y, col, alpha=1.0, size=22):
-    """Nome pequeno por cima da personagem (x = centro, y = linha de base)."""
-    _glow_text(ctx, gctx, name, x, y, size, col, alpha, size * 0.18, "center", 0.25)
+    """Nome pequeno por cima da personagem (x = centro, y = linha de base), com contorno escuro (lê-se sobre luz)."""
+    sp = size * 0.18
+    for ox, oy in ((-2, 0), (2, 0), (0, -2), (0, 2), (-1.5, -1.5), (1.5, 1.5), (1.5, -1.5), (-1.5, 1.5)):
+        draw_text(ctx, name, x + ox, y + oy, size, (0, 0, 0, 0.75 * alpha), sp, "center", font=THIN)
+    _glow_text(ctx, gctx, name, x, y, size, col, alpha, sp, "center", 0.25, lite=0.25)
 
 
 def thought(ctx, gctx, txt, x, y, col, alpha=1.0, size=34, scale=1.0, align="center", shake=0.0, rnd=None):
