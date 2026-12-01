@@ -10,15 +10,30 @@ import numpy as np
 W, H, FPS = 1080, 1920, 30
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = "Oswald"
+THIN = "Inter Light"          # letra fina (estilo néon: títulos espaçados, nomes, pensamentos em itálico)
+FONT_FILES = ["Oswald-Bold.ttf", "Inter-Light.otf", "Inter-LightItalic.otf"]
 
 
 def ensure_font():
-    """Instala a Oswald Bold (OFL) do repositório em ~/.fonts para o cairo a encontrar."""
-    dst = os.path.expanduser("~/.fonts/Oswald-Bold.ttf")
-    if not os.path.exists(dst):
-        os.makedirs(os.path.dirname(dst), exist_ok=True)
-        shutil.copy(os.path.join(HERE, "fonts", "Oswald-Bold.ttf"), dst)
+    """Instala as fontes (OFL) do repositório em ~/.fonts para o cairo as encontrar."""
+    new = False
+    for name in FONT_FILES:
+        dst = os.path.expanduser("~/.fonts/" + name)
+        if not os.path.exists(dst):
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copy(os.path.join(HERE, "fonts", name), dst)
+            new = True
+    if new:
         subprocess.run(["fc-cache", "-f"], check=False)
+
+
+def _face(ctx, font, italic):
+    if font == THIN:
+        ctx.select_font_face(THIN, cairo.FONT_SLANT_ITALIC if italic else cairo.FONT_SLANT_NORMAL,
+                             cairo.FONT_WEIGHT_NORMAL)
+    else:
+        ctx.select_font_face(font, cairo.FONT_SLANT_ITALIC if italic else cairo.FONT_SLANT_NORMAL,
+                             cairo.FONT_WEIGHT_BOLD)
 
 
 # ---------- matemática ----------
@@ -82,8 +97,8 @@ def pchip(keys):
 
 
 # ---------- texto ----------
-def text_width(ctx, text, size, spacing=0.0):
-    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+def text_width(ctx, text, size, spacing=0.0, font=FONT, italic=False):
+    _face(ctx, font, italic)
     ctx.set_font_size(size)
     w = 0.0
     for ch in text:
@@ -91,12 +106,12 @@ def text_width(ctx, text, size, spacing=0.0):
     return w - spacing if text else 0.0
 
 
-def draw_text(ctx, text, x, y, size, rgba, spacing=0.0, align="left", jitter=None):
-    """Texto Oswald Bold com espaçamento entre letras. y = linha de base.
-    jitter: função(i) -> (dx, dy) para letras a tremer."""
-    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+def draw_text(ctx, text, x, y, size, rgba, spacing=0.0, align="left", jitter=None, font=FONT, italic=False):
+    """Texto (Oswald Bold por omissão; font=THIN para a Inter Light) com espaçamento entre letras.
+    y = linha de base. jitter: função(i) -> (dx, dy) para letras a tremer."""
+    w = text_width(ctx, text, size, spacing, font, italic)
+    _face(ctx, font, italic)
     ctx.set_font_size(size)
-    w = text_width(ctx, text, size, spacing)
     if align == "center":
         x -= w / 2
     elif align == "right":

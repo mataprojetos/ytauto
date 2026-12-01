@@ -1,1 +1,2 @@
 Oswald Bold (subconjunto latin, via @fontsource/oswald 5.0.0). Licença: SIL Open Font License 1.1 (https://openfontlicense.org).
+Inter Light e Inter Light Italic (The Inter Project Authors, https://github.com/rsms/inter), para o estilo néon. Licença: SIL Open Font License 1.1.
