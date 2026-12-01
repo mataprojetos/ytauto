@@ -31,12 +31,15 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   bonecos néon com brilho e sombra escura à volta (leem-se sobre luz), uma cor por personagem, **diferente das
   referências** (pedido do dono, v2): YOU verde néon; multidão fria (Fear azul gelo, Doubt índigo, What Will They Think
   prata, Not Good Enough verde-água); aliados quentes (Motivation laranja, Discipline vermelho elétrico, Obsession magenta).
-- Luz forte só no topo da porta/fonte; à altura dos bonecos fica baixa, para não os apagar.
+- Luz da porta (v3, aprovado pelo dono): contraluz completo, sem cortes; pela frincha vê-se o "sonho" (céu dourado,
+  sol no horizonte, colinas, poeira a subir) e saem raios em leque por trás dos bonecos (explodem no drop).
+  Os bonecos leem-se por terem silhueta escura em degradê e por apagarem o brilho à sua volta.
 - Drop vistoso (v2): aliado cai do céu num relâmpago, aterra de joelho, onda de choque no chão, riscos radiais,
   tremor, zoom-murro; antes do drop o letreiro apaga-se. Efeitos em `neon.lightning/shockwave/speed_lines`.
 - O drop pode ser mais tarde (ex.: 20,97 s = drop da música → música a começar no 0,00 s), se o dono pedir.
-- Frase final introspetiva na letra do canal (`ui.make_title`, Oswald cinzento + palavra a dourado), por cima da
-  ação; nada de frases ao estilo do vídeo de referência.
+- Frase final introspetiva, validada pelo dono antes (dar-lhe opções), na letra do canal (Oswald Bold).
+  Fica AO CENTRO, escrita dentro da luz (`neon.phrase_line`: letras escuras + palavra-chave a cor forte), com a câmara a
+  avançar para a porta aberta e a cena viva por trás; nunca sozinha num fundo preto. #005: "THE LOUDEST VOICES / WERE IN YOUR HEAD."
 - Nome pequeno por cima de cada um (em linhas alternadas se houver fila); títulos de narração no topo em letra fina
   espaçada (Inter Light, `core.THIN`), ex.: "FEAR JOINS.", com contador "DAY N" pequeno por baixo; pensamentos curtos em itálico.
 - Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,

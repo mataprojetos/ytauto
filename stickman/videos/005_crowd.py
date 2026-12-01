@@ -6,6 +6,8 @@ indicador de quem está a ganhar. Motivation ajuda e desiste; YOU fica de joelho
 apaga-se; no DROP (20,97 s) Discipline cai como um relâmpago (onda de choque, a porta salta), depois
 Obsession; PUSH empurra a porta batida a batida; no DAY 365 a porta abre de golpe e a multidão cai.
 Fecha com uma frase introspetiva na letra do canal (Oswald, cinzento + dourado).
+v3: porta em contraluz com o "sonho" visível pela frincha e raios de luz; frase final ao centro,
+escrita dentro da luz da porta aberta ("THE LOUDEST VOICES / WERE IN YOUR HEAD.").
 v2 (pedido do dono): cores próprias (diferentes da referência), luz da porta que não tapa os bonecos,
 drop mais vistoso e mais tarde, frase final nossa.
 Sem áudio no ficheiro final. Pré-visualização com a faixa do Stakillaz (music/stakillaz.mp3): o drop do
@@ -29,12 +31,11 @@ from lib.fx import Particles, add_glow  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
-from lib.ui import GOLD, make_title  # noqa: E402
 
 S.set_scale(1.85)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "crowd_v2"
+VER = "crowd_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -64,7 +65,7 @@ TEXT_MAX_X = 905         # nada de texto na coluna dos botões do YouTube
 
 T_FEAR, T_MOT, T_DOUBT, T_MOTGO = snap(2.8), snap(5.2), snap(7.6), snap(10.0)
 T_WWTT, T_NGE, T_QUIT = snap(12.4), snap(14.8), snap(16.8)
-T_OBS, T_PUSH, T_WIN, T_END = snap(23.3), snap(25.4), snap(27.3), snap(28.2)
+T_OBS, T_PUSH, T_WIN, T_END = snap(23.3), snap(25.4), snap(27.3), snap(27.95)
 T_DARK = DROP - 0.45     # o letreiro apaga-se mesmo antes do drop
 
 COL = {"YOU": N.YOU_GREEN, "FEAR": N.FEAR, "DOUBT": N.DOUBT, "WHAT WILL\nTHEY THINK": N.SILVER,
@@ -237,7 +238,7 @@ def draw_figure(ctx, gctx, p, col, glow=0.9, alpha=1.0):
     gctx.restore()
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    for wd, a in ((w * 6.5, 0.35), (w * 4.2, 0.6), (w * 2.8, 0.95)):    # sombra em degradê
+    for wd, a in ((w * 7.5, 0.4), (w * 5.0, 0.7), (w * 3.2, 1.0)):     # silhueta escura em degradê (contraluz)
         ctx.set_source_rgba(0, 0, 0, a * alpha)
         ctx.set_line_width(wd)
         S._path(ctx, p)
@@ -247,30 +248,97 @@ def draw_figure(ctx, gctx, p, col, glow=0.9, alpha=1.0):
     S.draw_figure(ctx, p, color=col, glow=(*col, glow), gctx=gctx, alpha=alpha, width=w)
 
 
+HORIZON = FLOOR - 200
+SUN_X = PX + 250
+
+
+def _hills(seed, base, amp, n=9):
+    r = random.Random(seed)
+    xs = [PX - 40 + i * (W + 80 - PX) / n for i in range(n + 1)]
+    return [(x, base - r.uniform(0.3, 1.0) * amp) for x in xs]
+
+
+HILLS = [(_hills(31, HORIZON + 10, 80), (0.86, 0.52, 0.24)), (_hills(32, HORIZON + 60, 60), (0.62, 0.30, 0.12))]
+MOTES = [(random.Random(40 + i).uniform(PX, W), random.Random(80 + i).uniform(0, 1),
+          random.Random(120 + i).uniform(18, 50), random.Random(160 + i).uniform(1.5, 3.5)) for i in range(70)]
+
+
+def draw_dream(ctx, t, light):
+    """O mundo do outro lado da porta (fixo no ecrã; a porta só o vai destapando)."""
+    sky = cairo.LinearGradient(0, DOOR_TOP, 0, FLOOR)
+    sky.add_color_stop_rgb(0, 1.0, 0.86, 0.62)
+    sky.add_color_stop_rgb((HORIZON - DOOR_TOP) / (FLOOR - DOOR_TOP), 1.0, 0.74, 0.40)
+    sky.add_color_stop_rgb(1, 0.70, 0.36, 0.14)
+    ctx.set_source(sky)
+    ctx.paint()
+    sun = cairo.RadialGradient(SUN_X, HORIZON, 0, SUN_X, HORIZON, 230)
+    sun.add_color_stop_rgba(0, 1, 1, 0.97, 1)
+    sun.add_color_stop_rgba(0.28, 1, 0.96, 0.80, 0.95)
+    sun.add_color_stop_rgba(0.32, 1, 0.88, 0.55, 0.55)
+    sun.add_color_stop_rgba(1, 1, 0.9, 0.6, 0)
+    ctx.set_source(sun)
+    ctx.paint()
+    for pts, col in HILLS:
+        ctx.move_to(PX - 40, FLOOR)
+        for x, y in pts:
+            ctx.line_to(x, y)
+        ctx.line_to(W + 40, FLOOR)
+        ctx.close_path()
+        ctx.set_source_rgba(*col, 0.85)
+        ctx.fill()
+    for x, ph, v, r in MOTES:                     # poeira dourada a subir
+        y = FLOOR - ((ph * (FLOOR - DOOR_TOP) + v * t) % (FLOOR - DOOR_TOP))
+        ctx.set_source_rgba(1, 1, 0.92, 0.75)
+        ctx.arc(x, y, r, 0, 2 * math.pi)
+        ctx.fill()
+    if T_DARK <= t < DROP:                        # antes do drop até o sonho escurece
+        ctx.set_source_rgba(0, 0, 0, 0.55)
+        ctx.paint()
+
+
+def god_rays(ctx, gctx, e, t, k):
+    """Feixes em leque a sair da frincha (por trás dos bonecos); k = intensidade."""
+    gap = max(0.0, e - PX)
+    if gap < 1 or k <= 0:
+        return
+    cx, cy = PX + gap / 2, DOOR_TOP + 140
+    r = random.Random(5)
+    for i in range(11):
+        a0 = math.radians(r.uniform(15, 165) + 6 * math.sin(t * 0.7 + i))
+        wd = math.radians(r.uniform(3, 8)) * (1 + gap / 300)
+        L = 1400
+        lg = cairo.RadialGradient(cx, cy, 0, cx, cy, L)
+        lg.add_color_stop_rgba(0, *LIGHT, 0.10 * k * r.uniform(0.5, 1))
+        lg.add_color_stop_rgba(1, *LIGHT, 0)
+        for c in (ctx, gctx):
+            c.new_path()
+            c.move_to(cx - gap / 2, cy)
+            c.line_to(cx + math.cos(a0 - wd) * L, cy + math.sin(a0 - wd) * L)
+            c.line_to(cx + math.cos(a0 + wd) * L, cy + math.sin(a0 + wd) * L)
+            c.line_to(cx + gap / 2, cy)
+            c.close_path()
+            c.set_source(lg)
+            c.fill()
+
+
 def draw_door(ctx, gctx, e, t, light, dx=0.0):
     e += dx
     gap = max(0.0, e - PX)
     if gap > 0.5:
-        # luz forte em cima, mais baixa à altura dos bonecos (para não os apagar)
-        lg = cairo.LinearGradient(0, DOOR_TOP, 0, FLOOR)
-        lg.add_color_stop_rgba(0, 1, 0.96, 0.86, 0.95)
-        lg.add_color_stop_rgba(0.35, *LIGHT, 0.55)
-        lg.add_color_stop_rgba(0.62, *LIGHT, 0.16)
-        lg.add_color_stop_rgba(1, *LIGHT, 0.10)
-        ctx.set_source(lg)
+        # contraluz completo: pela frincha vê-se o "sonho" (céu dourado, sol no horizonte, colinas, poeira a subir)
+        ctx.save()
         ctx.rectangle(PX, DOOR_TOP, gap, FLOOR - DOOR_TOP)
-        ctx.fill()
+        ctx.clip()
+        draw_dream(ctx, t, light)
+        ctx.restore()
         for xx in (PX, e):                                     # arestas da frincha bem vivas
             ctx.set_source_rgba(1, 0.95, 0.8, 0.9)
             ctx.set_line_width(2.5)
             ctx.move_to(xx, DOOR_TOP)
             ctx.line_to(xx, FLOOR)
             ctx.stroke()
-        gctx.set_source_rgba(*LIGHT, 0.25 + 0.35 * light)
-        gctx.rectangle(PX - 16, DOOR_TOP - 10, max(gap, 8) + 32, (FLOOR - DOOR_TOP) * 0.45)
-        gctx.fill()
-        gctx.set_source_rgba(*LIGHT, 0.10 + 0.1 * light)
-        gctx.rectangle(PX - 10, DOOR_TOP, max(gap, 8) + 20, FLOOR - DOOR_TOP)
+        gctx.set_source_rgba(*LIGHT, (0.22 + 0.18 * light) * (0.45 if T_DARK <= t < DROP else 1))
+        gctx.rectangle(PX - 16, DOOR_TOP - 10, max(gap, 8) + 32, FLOOR - DOOR_TOP + 10)
         gctx.fill()
         cx, cy = PX + gap / 2, DOOR_TOP + 120
         rg = cairo.RadialGradient(cx, cy, 0, cx, cy, 240 + 1.4 * gap)
@@ -315,7 +383,7 @@ def draw_sign(ctx, gctx, t, light, pulse, rnd):
         flick = 0.06
     if DROP <= t < DROP + 0.5:
         flick = 1.6 - 1.2 * (t - DROP)
-    a = clamp((0.45 + 0.55 * clamp(light)) * flick, 0, 1.4)
+    a = clamp((0.45 + 0.55 * clamp(light)) * flick, 0, 1.4) * (1 - ramp(t, T_WIN + 0.3, T_WIN + 0.9))
     x, y = PX + 210, DOOR_TOP - 48
     col = (1.0, 0.80, 0.30)
     draw_text(gctx, "YOUR DREAM", x, y, 64, (*col, min(1, a * (0.9 + 0.5 * pulse))), 10, "center")
@@ -367,10 +435,8 @@ def main():
     else:
         sync = BeatSync.grid(MUSIC_BPM, DROP)
 
-    grey = (0.82, 0.82, 0.84)
-    line1 = make_title([("THE DOOR WAS NEVER ", grey, False), ("LOCKED.", GOLD, True)], 220, size=70, base=150)
-    line2 = make_title([("WHO'S HOLDING ", grey, False), ("YOURS", GOLD, True), (" SHUT?", grey, False)],
-                       220, size=70, base=150)
+    ink, accent = (0.07, 0.045, 0.02), (0.72, 0.20, 0.02)
+    phrase = [[("THE LOUDEST VOICES", ink)], [("WERE IN YOUR ", ink), ("HEAD.", accent)]]
 
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -483,6 +549,13 @@ def main():
         for c in (ctx, gctx):
             c.save()
             c.translate(dx, dy)
+        rays = 0.5 * light * (0.3 if T_DARK <= t < DROP else 1)
+        for t0, _, s_ in IMPACTS:
+            if t >= t0:
+                rays += 2.2 * s_ * math.exp(-(t - t0) * 2.2)
+        if t >= T_WIN:
+            rays += 1.6 * math.exp(-(t - T_WIN) * 1.5)
+        god_rays(ctx, gctx, e + dx, t, rays)
         draw_door(ctx, gctx, e, t, light)
         draw_sign(ctx, gctx, t, light, pulse, trnd)
         for t0, col, s in IMPACTS:                    # relâmpago + onda de choque + riscos
@@ -548,7 +621,6 @@ def main():
             size *= 1 + 0.12 * math.exp(-((t - T_PUSH) / P % 1) * P * 10)
         N.neon_title(ctx, gctx, title, ty, size, N.WHITE, ta, pulse)
         N.day_counter(ctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
-        draw_text(ctx, HANDLE, 36, 236, 22, (0.85, 0.85, 0.9, 0.5), 1.5)
 
         add_glow(surf, glow, scale=2, radius=6, gain=1.15 + 0.55 * pulse)
 
@@ -563,11 +635,13 @@ def main():
             punch = max(punch, 0.06 * math.exp(-(t - T_WIN) * 5))
         fctx.set_source_rgb(0, 0, 0)
         fctx.paint()
-        z = 1 + 0.008 * pulse + punch + 0.04 * ramp(t, T_WIN, DURATION)
+        cam = smooth(ramp(t, T_WIN + 0.35, T_END + 0.7))    # câmara avança para dentro da porta aberta
+        z = (1 + 0.008 * pulse + punch) * (1 + 0.42 * cam)
+        fxw, fyw = lerp(W / 2, (PX + W) / 2 + 20, cam), lerp(FLOOR - 200, 1010, cam)
         fctx.save()
-        fctx.translate(W / 2, FLOOR - 200)
+        fctx.translate(W / 2, lerp(FLOOR - 200, H / 2, cam))
         fctx.scale(z, z)
-        fctx.translate(-W / 2, -(FLOOR - 200))
+        fctx.translate(-fxw, -fyw)
         fctx.set_source_surface(surf, 0, 0)
         fctx.paint()
         fctx.restore()
@@ -577,18 +651,13 @@ def main():
             fctx.paint()
             fctx.set_operator(cairo.OPERATOR_OVER)
 
-        # frase final por cima da ação (sem parar o vídeo)
-        for surf_l, t_l, y_l in ((line1, T_END, 250), (line2, T_END + 0.75, 345)):
+        draw_text(fctx, HANDLE, 36, 236, 22, (0.85, 0.85, 0.9, 0.5 * (1 - 0.6 * cam)), 1.5)
+        # frase final ao centro, escrita DENTRO da luz da porta (a cena continua por trás)
+        for j, (parts_l, t_l, y_l) in enumerate(((phrase[0], T_END, 905), (phrase[1], T_END + 0.55, 1020))):
             if t >= t_l:
                 age = t - t_l
-                sc = N.pop(age, 0.35) * (1 + 0.012 * pulse)
-                fctx.save()
-                fctx.translate(W / 2, y_l + 150)
-                fctx.scale(sc, sc)
-                fctx.translate(-W / 2, -(y_l + 150))
-                fctx.set_source_surface(surf_l, 0, y_l)
-                fctx.paint_with_alpha(min(1, age / 0.2))
-                fctx.restore()
+                N.phrase_line(fctx, parts_l, W / 2, y_l, 96 * N.pop(age, 0.3) * (1 + 0.012 * pulse),
+                              min(1, age / 0.15))
 
         if writer:
             writer.write(final)
