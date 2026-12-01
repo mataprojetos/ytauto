@@ -184,3 +184,62 @@ def twinkle(ctx, x, y, size, rgba):
     ctx.curve_to(x - size * 0.12, y - size * 0.12, x - size * 0.12, y - size * 0.12, x, y - size)
     ctx.set_source_rgba(min(1, r + 0.2), min(1, g + 0.2), min(1, b + 0.2), a)
     ctx.fill()
+
+
+# ---------- brilho de alta qualidade (sem bandas) ----------
+_GRAIN = {}
+
+
+def _up2(a):
+    """Aumenta 2x (bilinear simples, rápido) uma imagem HxWxC float32."""
+    h, w, c = a.shape
+    v = np.empty((h * 2, w, c), np.float32)
+    v[0::2] = a
+    v[1:-1:2] = (a[:-1] + a[1:]) * 0.5
+    v[-1] = a[-1]
+    out = np.empty((h * 2, w * 2, c), np.float32)
+    out[:, 0::2] = v
+    out[:, 1:-1:2] = (v[:, :-1] + v[:, 1:]) * 0.5
+    out[:, -1] = v[:, -1]
+    return out
+
+
+def add_glow_hq(surf, glow, tight=2.2, wide=11.0, k_tight=0.9, k_wide=0.55, gain=1.0, seed=0):
+    """Bloom néon em vírgula flutuante: halo apertado (nítido, a 1/2) + halo largo (suave, a 1/4),
+    somados com dithering. Evita as manchas/bandas do add_glow de 8 bits nas zonas grandes de luz."""
+    from scipy.ndimage import gaussian_filter
+    w, h = surf.get_width(), surf.get_height()
+    glow.flush()
+    gb = np.ndarray((h, glow.get_stride() // 4, 4), np.uint8, glow.get_data())[:, :w, :3]
+    g16 = gb[0::2, 0::2].astype(np.uint16) + gb[1::2, 0::2] + gb[0::2, 1::2] + gb[1::2, 1::2]
+    half = g16.astype(np.float32) * 0.25
+    quarter = (half[0::2, 0::2] + half[1::2, 0::2] + half[0::2, 1::2] + half[1::2, 1::2]) * 0.25
+    t = gaussian_filter(half, sigma=(tight, tight, 0), truncate=3.0) * k_tight
+    wd = gaussian_filter(quarter, sigma=(wide / 2, wide / 2, 0), truncate=3.0) * k_wide
+    big = _up2(t + _up2(wd)) * gain
+    key = ("d", w, h)
+    if key not in _GRAIN:
+        rng = np.random.default_rng(99)
+        _GRAIN[key] = [rng.uniform(-0.5, 0.5, (h, w, 1)).astype(np.float32) for _ in range(4)]
+    big += _GRAIN[key][seed % 4]
+    surf.flush()
+    buf = np.ndarray((h, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
+    view = buf[:, :w, :3]
+    np.add(big, view, out=big)
+    view[:] = np.clip(big, 0, 255).astype(np.uint8)
+    surf.mark_dirty()
+
+
+def add_grain(surf, amount=3.0, seed=0):
+    """Grão fino monocromático (parte as bandas dos degradês escuros e da compressão)."""
+    w, h = surf.get_width(), surf.get_height()
+    key = (w, h, amount)
+    if key not in _GRAIN:
+        rng = np.random.default_rng(1234)
+        _GRAIN[key] = [rng.normal(0, amount, (h, w, 1)).astype(np.int16) for _ in range(6)]
+    g = _GRAIN[key][seed % 6]
+    surf.flush()
+    buf = np.ndarray((h, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
+    view = buf[:, :w, :3]
+    view[:] = np.clip(view.astype(np.int16) + g, 0, 255).astype(np.uint8)
+    surf.mark_dirty()

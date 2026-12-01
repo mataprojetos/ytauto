@@ -6,6 +6,7 @@ indicador de quem está a ganhar. Motivation ajuda e desiste; YOU fica de joelho
 apaga-se; no DROP (20,97 s) Discipline cai como um relâmpago (onda de choque, a porta salta), depois
 Obsession; PUSH empurra a porta batida a batida; no DAY 365 a porta abre de golpe e a multidão cai.
 Fecha com uma frase introspetiva na letra do canal (Oswald, cinzento + dourado).
+v5: bloom em vírgula flutuante (halo apertado + largo, sem bandas), grão fino, crf 16.
 v4: sonho atrás da porta mais escuro, raios mais suaves, nomes com contorno escuro.
 v3: porta em contraluz com o "sonho" visível pela frincha e raios de luz; frase final ao centro,
 escrita dentro da luz da porta aberta ("THE LOUDEST VOICES / WERE IN YOUR HEAD.").
@@ -28,7 +29,7 @@ import cairo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from lib.core import FPS, H, W, Writer, clamp, draw_text, ensure_font, lerp, pchip, ramp, smooth  # noqa: E402
-from lib.fx import Particles, add_glow  # noqa: E402
+from lib.fx import Particles, add_glow_hq, add_grain  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
@@ -36,7 +37,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.85)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "crowd_v4"
+VER = "crowd_v5"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -445,7 +446,7 @@ def main():
     glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     final = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     fctx = cairo.Context(final)
-    writer = None if only else Writer(args.out)
+    writer = None if only else Writer(args.out, crf=16)
     dt = 1 / FPS
     rnd, srnd, trnd, lrnd = random.Random(7), random.Random(8), random.Random(9), random.Random(10)
     parts = Particles(11)
@@ -584,7 +585,7 @@ def main():
             c.restore()
 
         N.reflect(surf, FLOOR)
-        N.reflect(glow, FLOOR, alpha=0.4)
+        N.reflect(glow, FLOOR, alpha=0.2)
         floor_spill(ctx, e + dx, light if t < T_WIN else 0.8)
 
         # --- texto (sem reflexo)
@@ -625,7 +626,7 @@ def main():
         N.neon_title(ctx, gctx, title, ty, size, N.WHITE, ta, pulse)
         N.day_counter(ctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
 
-        add_glow(surf, glow, scale=2, radius=6, gain=1.15 + 0.55 * pulse)
+        add_glow_hq(surf, glow, gain=1.1 + 0.5 * pulse, seed=f)
 
         # --- composição final: zoom ao ritmo + murro de zoom nos impactos + clarões
         fl, punch = 0.0, 0.0
@@ -662,6 +663,7 @@ def main():
                 N.phrase_line(fctx, parts_l, W / 2, y_l, 96 * N.pop(age, 0.3) * (1 + 0.012 * pulse),
                               min(1, age / 0.15))
 
+        add_grain(final, 2.6, f)
         if writer:
             writer.write(final)
         if args.dump and (only is None or f in only):
