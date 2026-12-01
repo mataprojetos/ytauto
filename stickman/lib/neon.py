@@ -16,15 +16,17 @@ from . import stick as S
 
 INK = (0.012, 0.012, 0.018)           # preto profundo (ligeiramente azulado)
 
-# cores por personagem (decisão do dono, #005)
 WHITE = (0.97, 0.97, 1.0)
-FEAR = (1.0, 0.17, 0.15)
-DOUBT = (0.66, 0.34, 1.0)
-PINK = (1.0, 0.36, 0.72)
-ORANGE = (1.0, 0.55, 0.12)
-BLUE = (0.25, 0.62, 1.0)
-DISC_GOLD = (1.0, 0.82, 0.28)
-OBS_GOLD = (1.0, 0.66, 0.0)
+# paleta do #005 v2 (o dono pediu cores diferentes do vídeo de referência):
+# multidão em tons frios/"doentes", aliados em tons quentes e elétricos
+YOU_GREEN = (0.30, 1.0, 0.52)
+FEAR = (0.30, 0.62, 1.0)          # azul gelo
+DOUBT = (0.46, 0.38, 1.0)         # índigo
+SILVER = (0.74, 0.76, 0.84)       # What Will They Think: cinzento prata
+TEAL = (0.0, 0.86, 0.80)          # Not Good Enough: verde-água
+MOT_ORANGE = (1.0, 0.52, 0.10)    # Motivation
+DISC_RED = (1.0, 0.16, 0.30)      # Discipline: vermelho elétrico
+OBS_MAGENTA = (1.0, 0.24, 0.80)   # Obsession: magenta
 
 
 def background(ctx, floor_y, tint=(1, 1, 1), lift=0.0):
@@ -166,3 +168,71 @@ def fall_back_right(gy, xh, u, flail=0.0):
     stand["elbL"], stand["handL"] = (xh - 18 * S.K, stand["neck"][1] - 6 * S.K), (xh - 30 * S.K, stand["neck"][1] - 26 * S.K)
     stand["elbR"], stand["handR"] = (xh - 14 * S.K, stand["neck"][1] + 4 * S.K), (xh - 32 * S.K, stand["neck"][1] - 10 * S.K)
     return S.blend(stand, lying, clamp(u))
+
+
+# ---------- efeitos de impacto (drop) ----------
+def lightning(ctx, gctx, x, y0, y1, col, alpha, rnd, width=7):
+    """Relâmpago aos ziguezagues de (x, y0) a (x, y1), com ramificações curtas."""
+    if alpha <= 0:
+        return
+    pts = [(x + rnd.uniform(-30, 30), y0)]
+    n = 14
+    for i in range(1, n + 1):
+        yy = y0 + (y1 - y0) * i / n
+        pts.append((x + rnd.uniform(-38, 38) * (1 - i / n * 0.7), yy))
+    pts[-1] = (x, y1)
+    branches = []
+    for i in range(2, n - 2, 4):
+        bx, by = pts[i]
+        d = rnd.choice((-1, 1))
+        branches.append([(bx, by), (bx + d * rnd.uniform(40, 90), by + rnd.uniform(30, 80)),
+                         (bx + d * rnd.uniform(90, 150), by + rnd.uniform(80, 140))])
+    for c, wd, rgba in ((gctx, width * 4, (*col, alpha)), (ctx, width, (*col, alpha)),
+                        (ctx, width * 0.4, (1, 1, 1, alpha))):
+        c.set_source_rgba(*rgba)
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        for path, k in [(pts, 1.0)] + [(b, 0.5) for b in branches]:
+            c.set_line_width(wd * k)
+            c.move_to(*path[0])
+            for q in path[1:]:
+                c.line_to(*q)
+            c.stroke()
+
+
+def shockwave(ctx, gctx, x, y, u, col, strength=1.0):
+    """Onda de choque no chão: elipse achatada a crescer e a desvanecer (u 0..1)."""
+    if not 0 <= u < 1:
+        return
+    rx = 40 + 1100 * strength * u ** 0.6
+    ry = rx * 0.085
+    a = (1 - u) ** 1.5
+    for c, wd, al in ((gctx, 22 * (1 - u) + 4, a), (ctx, 6 * (1 - u) + 1.5, a)):
+        c.save()
+        c.translate(x, y)
+        c.scale(1, ry / rx)
+        c.arc(0, 0, rx, 0, 2 * math.pi)
+        c.restore()
+        c.set_source_rgba(*col, al)
+        c.set_line_width(wd)
+        c.stroke()
+
+
+def speed_lines(ctx, gctx, x, y, u, col, rnd_seed, n=26):
+    """Riscos radiais a partir do ponto de impacto (u 0..1)."""
+    if not 0 <= u < 1:
+        return
+    import random as _r
+    r = _r.Random(rnd_seed)
+    a = (1 - u) ** 1.3
+    for _ in range(n):
+        ang = r.uniform(0, 2 * math.pi)
+        r0 = 70 + 700 * u * r.uniform(0.6, 1.2)
+        r1 = r0 + r.uniform(90, 260) * (1 - u * 0.5)
+        ca, sa = math.cos(ang), math.sin(ang)
+        for c, wd, al in ((gctx, 7, a * 0.8), (ctx, 2.2, a)):
+            c.set_source_rgba(*col, al)
+            c.set_line_width(wd)
+            c.move_to(x + ca * r0, y + sa * r0)
+            c.line_to(x + ca * r1, y + sa * r1)
+            c.stroke()

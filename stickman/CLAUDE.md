@@ -28,9 +28,15 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 
 ## Estilo NÉON (opção, pedido do dono, 01/12/2026; #005 crowd)
 - Alternativa ao estilo das faixas: uma cena só, fundo preto profundo, chão subtil com **reflexo** dos bonecos,
-  bonecos néon com brilho e contorno escuro (leem-se sobre luz), uma cor por personagem
-  (YOU branco; Fear vermelho; Doubt roxo; What Will They Think rosa; Not Good Enough laranja; Motivation azul;
-  Discipline amarelo-dourado; Obsession dourado intenso).
+  bonecos néon com brilho e sombra escura à volta (leem-se sobre luz), uma cor por personagem, **diferente das
+  referências** (pedido do dono, v2): YOU verde néon; multidão fria (Fear azul gelo, Doubt índigo, What Will They Think
+  prata, Not Good Enough verde-água); aliados quentes (Motivation laranja, Discipline vermelho elétrico, Obsession magenta).
+- Luz forte só no topo da porta/fonte; à altura dos bonecos fica baixa, para não os apagar.
+- Drop vistoso (v2): aliado cai do céu num relâmpago, aterra de joelho, onda de choque no chão, riscos radiais,
+  tremor, zoom-murro; antes do drop o letreiro apaga-se. Efeitos em `neon.lightning/shockwave/speed_lines`.
+- O drop pode ser mais tarde (ex.: 20,97 s = drop da música → música a começar no 0,00 s), se o dono pedir.
+- Frase final introspetiva na letra do canal (`ui.make_title`, Oswald cinzento + palavra a dourado), por cima da
+  ação; nada de frases ao estilo do vídeo de referência.
 - Nome pequeno por cima de cada um (em linhas alternadas se houver fila); títulos de narração no topo em letra fina
   espaçada (Inter Light, `core.THIN`), ex.: "FEAR JOINS.", com contador "DAY N" pequeno por baixo; pensamentos curtos em itálico.
 - Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,
