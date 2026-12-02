@@ -252,3 +252,161 @@ def phrase_line(ctx, parts, cx, y, size, alpha=1.0, spacing=None):
         for ox, oy in ((-3, 0), (3, 0), (0, -3), (0, 3)):
             draw_text(ctx, tx, x + ox, y + oy, size, (1, 0.97, 0.88, 0.35 * alpha), spacing, font=FONT)
         x += draw_text(ctx, tx, x, y, size, (*col, alpha), spacing, font=FONT) + spacing
+
+
+# ---------- #006 worstday: vista de FRENTE, barra por cima da cabeça ----------
+WD_STRESS = (1.0, 0.18, 0.22)       # vermelho
+WD_BILLS = (1.0, 0.50, 0.08)        # laranja
+WD_FAILURE = (0.62, 0.28, 1.0)      # roxo
+WD_LONELY = (1.0, 0.36, 0.72)       # rosa
+WD_DOUBT = (0.62, 0.58, 0.80)       # cinza-violeta
+WD_MOT_BLUE = (0.25, 0.62, 1.0)     # Motivation azul
+WD_GOLD = (1.0, 0.80, 0.30)         # Discipline dourado
+WD_GOLD_HOT = (1.0, 0.64, 0.10)     # Obsession dourado intenso
+
+
+def figure(ctx, gctx, p, col, glow=0.9, alpha=1.0, width=None):
+    """Boneco néon com silhueta escura em degradê à volta e sem bloom por cima (lê-se sobre luz e
+    sobre outros bonecos). Igual ao do #005, agora partilhado."""
+    w = width or 3.8 * S.K
+    gctx.save()
+    gctx.set_operator(cairo.OPERATOR_DEST_OUT)
+    gctx.set_source_rgba(0, 0, 0, 0.97 * alpha)
+    gctx.set_line_width(w * 7)
+    gctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    gctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    S._path(gctx, p)
+    gctx.stroke()
+    gctx.arc(p["head"][0], p["head"][1], S.HEAD_R + w * 3, 0, 2 * math.pi)
+    gctx.fill()
+    gctx.restore()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    for wd, a in ((w * 7.5, 0.4), (w * 5.0, 0.7), (w * 3.2, 1.0)):
+        ctx.set_source_rgba(0, 0, 0, a * alpha)
+        ctx.set_line_width(wd)
+        S._path(ctx, p)
+        ctx.stroke()
+        ctx.arc(p["head"][0], p["head"][1], S.HEAD_R + wd * 0.32, 0, 2 * math.pi)
+        ctx.fill()
+    S.draw_figure(ctx, p, color=col, glow=(*col, glow), gctx=gctx, alpha=alpha, width=w)
+
+
+def _outer_joint(a, target, l1, l2, x0):
+    """Articulação do meio (ik2) escolhendo o lado mais afastado do eixo x0 (joelhos/cotovelos para fora)."""
+    j1, e1 = S.ik2(a, target, l1, l2, 1)
+    j2, e2 = S.ik2(a, target, l1, l2, -1)
+    return (j1, e1) if abs(j1[0] - x0) >= abs(j2[0] - x0) else (j2, e2)
+
+
+def front_hold_pose(gy, x, hand_l, hand_r, squat=0.0, arm=1.15, stance=30):
+    """De FRENTE, pés afastados, a segurar algo nas mãos (barra por cima da cabeça).
+    squat 0..1 dobra os joelhos para fora; arm alonga os braços (o boneco tem braços curtos)."""
+    K = S.K
+    foot_l, foot_r = (x - stance * K, gy), (x + stance * K, gy)
+    hip = (x, gy - (50 - 16 * squat) * K)
+    neck = (x, hip[1] - S.TORSO)
+    head = (x, neck[1] - S.HEAD_R - 4 * K)
+    p = {"hip": hip, "neck": neck, "head": head}
+    for s, ft in (("L", foot_l), ("R", foot_r)):
+        p["knee" + s], p["foot" + s] = _outer_joint(hip, ft, S.THIGH, S.SHIN, x)
+    for s, hd in (("L", hand_l), ("R", hand_r)):
+        p["elb" + s], p["hand" + s] = _outer_joint(neck, hd, S.UPPER * arm, S.FORE * arm, x)
+    return p
+
+
+def front_stand(gy, x, arms="down", t=0.0):
+    """De FRENTE, de pé: braços em baixo ('down') ou em V de vitória ('up')."""
+    K = S.K
+    if arms == "up":
+        s = 3 * math.sin(t * 5)
+        hl, hr = (x - 34 * K, gy - 140 * K + s), (x + 34 * K, gy - 140 * K - s)
+    else:
+        hl, hr = (x - 16 * K, gy - 52 * K), (x + 16 * K, gy - 52 * K)
+    return front_hold_pose(gy, x, hl, hr, 0.0, 1.3, 16)
+
+
+class Barbell:
+    """Barra vista de frente: centro (cx, y), meia-largura L, flexão `bend` (px de descida nas pontas,
+    zero entre as mãos), inclinação `tilt` (px por px) e discos [(d, raio, cor, alfa)] (d = distância
+    ao centro, negativa à esquerda). Os discos são elipses (disco a 3/4) presas à curva da barra."""
+
+    def __init__(self, cx, y, L, grip, bend=0.0, tilt=0.0):
+        self.cx, self.y, self.L, self.grip, self.bend, self.tilt = cx, y, L, grip, bend, tilt
+
+    def at(self, d):
+        """Ponto da barra à distância d do centro."""
+        s = clamp((abs(d) - self.grip) / max(1.0, self.L - self.grip)) ** 2
+        return (self.cx + d, self.y + self.bend * s + self.tilt * d)
+
+    def slope(self, d):
+        a, b = self.at(d - 2), self.at(d + 2)
+        return math.atan2(b[1] - a[1], b[0] - a[0])
+
+    def draw_bar(self, ctx, gctx, col=(0.92, 0.92, 0.96), alpha=1.0, width=9, d0=None, d1=None):
+        d0 = -self.L if d0 is None else d0
+        d1 = self.L if d1 is None else d1
+        n = 40
+        pts = [self.at(d0 + (d1 - d0) * i / n) for i in range(n + 1)]
+        for c, wd, rgba in ((ctx, width + 8, (0, 0, 0, 0.8 * alpha)), (gctx, width * 2.4, (*col, 0.55 * alpha)),
+                            (ctx, width, (*col, alpha)), (ctx, width * 0.35, (1, 1, 1, 0.9 * alpha))):
+            if c is None:
+                continue
+            c.set_line_cap(cairo.LINE_CAP_ROUND)
+            c.set_source_rgba(*rgba)
+            c.set_line_width(wd)
+            c.move_to(*pts[0])
+            for q in pts[1:]:
+                c.line_to(*q)
+            c.stroke()
+
+
+def plate(ctx, gctx, x, y, r, ang, col, alpha=1.0, glow=1.0, squash=0.36):
+    """Disco de néon a 3/4 (elipse) centrado em (x, y), rodado `ang`: borda forte, aro interior e furo."""
+    if alpha <= 0:
+        return
+    for c in (ctx, gctx):
+        c.save()
+        c.translate(x, y)
+        c.rotate(ang)
+        c.scale(squash, 1)
+    ctx.arc(0, 0, r + 7, 0, 2 * math.pi)                # corpo escuro (tapa o que está atrás)
+    ctx.set_source_rgba(0.02, 0.02, 0.03, 0.92 * alpha)
+    ctx.fill()
+    rg = cairo.RadialGradient(0, 0, r * 0.2, 0, 0, r)
+    rg.add_color_stop_rgba(0, *col, 0.0)
+    rg.add_color_stop_rgba(1, *col, 0.22 * alpha)
+    ctx.arc(0, 0, r, 0, 2 * math.pi)
+    ctx.set_source(rg)
+    ctx.fill()
+    gctx.arc(0, 0, r, 0, 2 * math.pi)
+    gctx.set_source_rgba(*col, 0.8 * glow * alpha)
+    gctx.set_line_width(26)
+    gctx.stroke()
+    lite = tuple(v + (1 - v) * 0.5 for v in col)
+    for rr, wd, cc, a in ((r, 9, col, 1.0), (r, 3.2, lite, 1.0), (r * 0.62, 4, col, 0.7), (r * 0.16, 5, lite, 0.9)):
+        ctx.arc(0, 0, rr, 0, 2 * math.pi)
+        ctx.set_source_rgba(*cc, a * alpha)
+        ctx.set_line_width(wd)
+        ctx.stroke()
+    for c in (ctx, gctx):
+        c.restore()
+
+
+def god_rays(ctx, gctx, x, y, k, t, col=(1.0, 0.82, 0.45), n=18, length=1400, seed=0):
+    """Raios de luz em leque a partir de (x, y) (por trás dos bonecos), a rodar devagar."""
+    if k <= 0:
+        return
+    import random as _r
+    r = _r.Random(seed)
+    for i in range(n):
+        a0 = 2 * math.pi * i / n + 0.06 * t + r.uniform(-0.1, 0.1)
+        wdt = r.uniform(0.04, 0.09)
+        lg = cairo.RadialGradient(x, y, 0, x, y, length)
+        lg.add_color_stop_rgba(0, *col, 0.20 * k)
+        lg.add_color_stop_rgba(1, *col, 0)
+        ctx.move_to(x, y)
+        ctx.arc(x, y, length, a0, a0 + wdt)
+        ctx.close_path()
+        ctx.set_source(lg)
+        ctx.fill()
