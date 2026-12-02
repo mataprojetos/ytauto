@@ -58,7 +58,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   `neon.plate` = disco a 3/4) encaixam um a um e a barra verga; braços tremem (tremor ∝ nº de discos).
   Poses `neon.front_hold_pose` (joelhos/cotovelos para fora, braços alongados 1,35x) e `neon.front_stand`;
   `neon.figure` = boneco com silhueta escura (antes estava dentro do #005); `neon.god_rays` = raios em leque.
-  Aliados atrás do YOU, um de cada lado; drop = aliado dourado cai num relâmpago e agarra a barra.
+  Aliados atrás do YOU, um de cada lado. **v2 (pedido do dono, 02/12/2026):** letra e néons do CANAL, não os da
+  referência: títulos Oswald Bold cinzento + palavra-chave a dourado (`ui.fit_title`, '|' marca o dourado), "DAY N" e
+  nomes a vermelho com triângulo (`ui.draw_tag`), pensamentos `ui._neon_thought` (maiúsculas, a vibrar ao BPM);
+  bonecos `stick.draw_figure` (traço fino, cabeça a brilhar, sem silhueta escura) nas cores do #001
+  (Discipline ciano, Obsession roxo, Motivation laranja). **Sem relâmpago:** o aliado cai a pique com rasto
+  (`neon.fall_streak`) e parte o chão de VIDRO (`neon.glass_cracks`: rachas que aparecem e somem em ~1 s + estilhaços).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

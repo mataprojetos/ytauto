@@ -27,12 +27,13 @@ from lib.fx import Particles, add_glow_hq, add_grain  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
+from lib.ui import GOLD, RED, _neon_thought, draw_tag, fit_title  # noqa: E402
 
 S.set_scale(3.2)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "worstday_v1"
+VER = "worstday_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -62,36 +63,52 @@ TEXT_MAX_X = 905
 T_STRESS, T_BILLS, T_MOT, T_FAIL = snap(3.0), snap(5.0), snap(7.0), snap(9.0)
 T_MOTGO, T_LONE, T_DOUBT, T_REP = snap(10.5), snap(12.0), snap(13.2), snap(14.3)
 T_OBS, T_LIFT, T_WIN, T_END = snap(21.0), snap(24.0), snap(26.8), snap(28.0)
-FALL = 0.14
+FALL = 0.22
 
 WHITE = (0.97, 0.97, 1.0)
 LIGHT = (1.0, 0.84, 0.50)
-COL = {"YOU": WHITE, "STRESS": N.WD_STRESS, "BILLS": N.WD_BILLS, "FAILURE": N.WD_FAILURE,
-       "LONELINESS": N.WD_LONELY, "DOUBT": N.WD_DOUBT, "MOTIVATION": N.WD_MOT_BLUE,
-       "DISCIPLINE": N.WD_GOLD, "OBSESSION": N.WD_GOLD_HOT}
+# cores do canal (#001): Discipline ciano, Obsession roxo, Motivation laranja; discos com cores que não colidem
+CYAN, PURPLE, ORANGE = (0.12, 0.80, 1.0), (0.74, 0.34, 1.0), (1.0, 0.64, 0.10)
+COL = {"YOU": WHITE, "STRESS": N.WD_STRESS, "BILLS": (0.30, 1.0, 0.40), "FAILURE": (0.36, 0.36, 1.0),
+       "LONELINESS": N.WD_LONELY, "DOUBT": N.WD_DOUBT, "MOTIVATION": ORANGE,
+       "DISCIPLINE": CYAN, "OBSESSION": PURPLE}
 
 # discos: (instante, nome, lado onde fica o nome, linha do nome)
 PLATES = [(T_STRESS, "STRESS", -1, 0), (T_BILLS, "BILLS", 1, 0), (T_FAIL, "FAILURE", -1, 1),
           (T_LONE, "LONELINESS", 1, 1), (T_DOUBT, "DOUBT", -1, 2)]
 BEND_W = [20, 24, 30, 32, 36]
 
-STAGES = [(0.0, "YOU VS. YOUR WORST DAY.", 1), (T_STRESS, "STRESS JOINS.", 7), (T_BILLS, "BILLS JOIN.", 21),
-          (T_MOT, "MOTIVATION HELPS.", 30), (T_FAIL, "FAILURE JOINS.", 45), (T_MOTGO, "MOTIVATION LETS GO.", 60),
-          (T_LONE, "LONELINESS JOINS.", 90), (T_DOUBT, "DOUBT JOINS.", 100),
-          (T_REP, "ONE REP FROM DROPPING IT.", 120), (DROP, "THEN DISCIPLINE SHOWS UP.", 150),
-          (T_OBS, "OBSESSION JOINS.", 200), (T_LIFT, "LIFT.", 300), (T_WIN, "YOUR WORST DAY LOSES.", 365),
-          (T_END, "STRONGER.", 365)]
+STAGES = [(0.0, "YOU VS. YOUR |WORST DAY.", 1), (T_STRESS, "|STRESS| JOINS.", 7), (T_BILLS, "|BILLS| JOIN.", 21),
+          (T_MOT, "|MOTIVATION| HELPS.", 30), (T_FAIL, "|FAILURE| JOINS.", 45),
+          (T_MOTGO, "MOTIVATION |LETS GO.", 60), (T_LONE, "|LONELINESS| JOINS.", 90), (T_DOUBT, "|DOUBT| JOINS.", 100),
+          (T_REP, "ONE REP FROM |DROPPING IT.", 120), (DROP, "THEN |DISCIPLINE| SHOWS UP.", 150),
+          (T_OBS, "|OBSESSION| JOINS.", 200), (T_LIFT, "|LIFT.", 300), (T_WIN, "YOUR WORST DAY |LOSES.", 365),
+          (T_END, "|STRONGER.", 365)]
+TITLE_CACHE = {}
+
+
+def title_surf(title):
+    """Título no estilo do canal: Oswald Bold, cinzento claro + palavra-chave a dourado com brilho ('|' marca)."""
+    if title not in TITLE_CACHE:
+        parts, gold = [], False
+        for seg in title.split("|"):
+            if seg:
+                parts.append((seg, GOLD if gold else (0.80, 0.80, 0.80), gold))
+            gold = not gold
+        size = 96 if title in ("|LIFT.", "|STRONGER.") else 74
+        TITLE_CACHE[title] = fit_title(parts, 880, size)
+    return TITLE_CACHE[title]
 
 THOUGHTS = [  # (início, quem, texto)
-    (T_STRESS + 0.45, "YOU", "just breathe..."), (T_BILLS + 0.45, "BILLS", "pay me."),
-    (T_MOT + 0.45, "MOTIVATION", "we got this!"), (T_FAIL + 0.45, "FAILURE", "you'll fail again."),
-    (T_MOTGO + 0.05, "MOTIVATION", "I'm out."), (T_LONE + 0.45, "LONELINESS", "no one's coming."),
-    (T_DOUBT + 0.35, "DOUBT", "why even try?"), (T_REP + 0.45, "YOU", "I can't hold..."),
-    (DROP + 0.4, "DISCIPLINE", "I've got you."), (T_OBS + 0.4, "OBSESSION", "again."),
-    (T_LIFT + 1.2, "DOUBT", "no... no!")]
+    (T_STRESS + 0.45, "YOU", "JUST BREATHE..."), (T_BILLS + 0.45, "BILLS", "PAY ME."),
+    (T_MOT + 0.45, "MOTIVATION", "WE GOT THIS!"), (T_FAIL + 0.45, "FAILURE", "YOU'LL FAIL AGAIN."),
+    (T_MOTGO + 0.05, "MOTIVATION", "I'M OUT."), (T_LONE + 0.45, "LONELINESS", "NO ONE'S COMING."),
+    (T_DOUBT + 0.35, "DOUBT", "WHY EVEN TRY?"), (T_REP + 0.45, "YOU", "I CAN'T HOLD..."),
+    (DROP + 0.4, "DISCIPLINE", "I'VE GOT YOU."), (T_OBS + 0.4, "OBSESSION", "AGAIN."),
+    (T_LIFT + 1.2, "DOUBT", "NO... NO!")]
 TH_DUR = 1.6
 
-IMPACTS = [(DROP, N.WD_GOLD, 1.0, CX - ALLY_DX), (T_OBS, N.WD_GOLD_HOT, 0.75, CX + ALLY_DX)]
+IMPACTS = [(DROP, CYAN, 1.0, CX - ALLY_DX), (T_OBS, PURPLE, 0.75, CX + ALLY_DX)]
 
 N_LIFT = max(1, round((T_WIN - T_LIFT) / P))
 
@@ -219,13 +236,13 @@ def motivation(t, bar, rnd):
 
 
 def gold_ally(t, bar, side, t_hit, rnd):
-    """Cai do céu como um relâmpago (braços em cima) e agarra a barra ao aterrar."""
+    """Cai do céu a pique (com rasto) e parte o chão de vidro ao aterrar; agarra logo a barra."""
     if t < t_hit - FALL:
         return None
     if t < t_hit:
         u = clamp((t - (t_hit - FALL)) / FALL)
-        return S.offset(ally_hold(t, bar, side), 0, -1500 * (1 - u) ** 2)
-    return ally_hold(t, bar, side, 0.35 * math.exp(-(t - t_hit) * 6), rnd)
+        return S.offset(ally_hold(t, bar, side), 0, -1600 * (1 - u) ** 2)
+    return ally_hold(t, bar, side, 0.5 * math.exp(-(t - t_hit) * 6), rnd)
 
 
 def plate_states(t, bar):
@@ -254,8 +271,10 @@ def plate_states(t, bar):
 
 
 def draw_name(ctx, gctx, name, x, y, col, alpha):
-    w = len(name) * 20 * 0.62
-    N.name_tag(ctx, gctx, name, clamp(x, 60 + w / 2, TEXT_MAX_X - w / 2), y, col, alpha, 20)
+    if alpha <= 0:
+        return
+    w = len(name) * 22 * 0.55 + 14
+    draw_tag(ctx, name, clamp(x, 40 + w / 2, TEXT_MAX_X - w / 2), y, alpha, 22)
 
 
 def camera(t):
@@ -370,8 +389,8 @@ def main():
             if abs(t - t0) < dt / 2:
                 burst.emit(lx, FLOOR - 10, int(160 * s), vx=(-700, 700), vy=(-650, -40), life=(0.4, 1.2),
                            size=(1.6, 3.6), color=col, g=650, kind="spark")
-                burst.emit(lx, FLOOR - 4, int(60 * s), vx=(-500, 500), vy=(-120, -10), life=(0.5, 1.0),
-                           size=(2, 4), color=(1, 1, 1), g=200, kind="ember")
+                burst.emit(lx, FLOOR - 2, int(70 * s), vx=(-650, 650), vy=(-520, -80), life=(0.6, 1.1),
+                           size=(4, 9), color=(0.85, 0.95, 1.0), g=1500, kind="rock")   # estilhaços de vidro
         if abs(t - (T_WIN + 0.25)) < dt / 2:          # discos estilhaçam em luz
             for name, x, y, ang, a, i, s in plates_prev:
                 burst.emit(x, y, 70, vx=(-600, 600), vy=(-600, 400), life=(0.5, 1.3), size=(1.6, 3.6),
@@ -391,7 +410,7 @@ def main():
                         parts.emit(x, y, 1, vx=(-60, 60), vy=(-160, -40), life=(0.6, 1.2), size=(1.6, 3.2),
                                    color=COL[name], g=-40, kind="ember")
         parts.step(dt)
-        burst.step(dt)
+        burst.step(dt, ground=lambda x: FLOOR)
 
         # --- cena
         lift_bg = 0.03 * gold + 0.08 * endk
@@ -407,22 +426,22 @@ def main():
             rays += 0.12 + 0.15 * pulse
         N.god_rays(ctx, gctx, CX, you["head"][1] - 60, rays, t, LIGHT)
 
-        for t0, col, s, lx in IMPACTS:                # relâmpago + onda de choque + riscos
-            if t0 - FALL <= t < t0 + 0.2:
-                a = 1.0 if t < t0 + 0.06 else (1 - (t - t0 - 0.06) / 0.14) * (0.6 + 0.4 * lrnd.random())
-                N.lightning(ctx, gctx, lx, -20, FLOOR - 40, col, a, lrnd, width=7 * s + 3)
+        for t0, col, s, lx in IMPACTS:                # queda a pique + onda de choque + riscos
+            if t0 - FALL <= t < t0 + 0.12:
+                u = clamp((t - (t0 - FALL)) / FALL)
+                yb = FLOOR - 120 - 1600 * (1 - u) ** 2
+                N.fall_streak(ctx, gctx, lx, yb - 900, yb, col, 1 - ramp(t, t0, t0 + 0.12))
             if t >= t0:
-                N.shockwave(ctx, gctx, lx, FLOOR, (t - t0) / 0.75, col, s)
-                N.shockwave(ctx, gctx, lx, FLOOR, (t - t0 - 0.12) / 0.75, (1, 1, 1), s * 0.7)
+                N.shockwave(ctx, gctx, lx, FLOOR, (t - t0) / 0.6, col, s * 0.6)
                 N.speed_lines(ctx, gctx, lx, FLOOR - 200, (t - t0) / 0.4, col, int(t0 * 100))
         if t >= T_WIN:
             N.shockwave(ctx, gctx, CX, FLOOR, (t - T_WIN) / 0.9, LIGHT, 1.2)
             N.speed_lines(ctx, gctx, CX, bar.y, (t - T_WIN) / 0.5, (1, 0.95, 0.8), 2700, 34)
 
-        for name, p, a, g in allies:                  # aliados atrás
-            N.figure(ctx, gctx, p, COL[name], g, a)
+        for name, p, a, g in allies:                  # aliados atrás (néon do canal: traço fino + cabeça a brilhar)
+            S.draw_figure(ctx, p, color=COL[name], glow=(*COL[name], g), gctx=gctx, alpha=a)
         you_col = WHITE if t < T_WIN else tuple(lerp(c, l, 0.35 * endk) for c, l in zip(WHITE, LIGHT))
-        N.figure(ctx, gctx, you, you_col, you_glow, width=3.1 * K)
+        S.draw_figure(ctx, you, color=you_col, glow=(*you_col, you_glow), gctx=gctx)
         bar_a = 1.0 if t < T_WIN + 0.3 else 0.0
         if bar_a > 0:
             bar.draw_bar(ctx, gctx, (0.92, 0.92, 0.96) if t < DROP else (1.0, 0.95, 0.82), bar_a)
@@ -434,6 +453,9 @@ def main():
 
         N.reflect(surf, FLOOR)
         N.reflect(glow, FLOOR, alpha=0.2)
+        for t0, col, s, lx in IMPACTS:                # chão de vidro a estalar (por cima do reflexo)
+            N.glass_cracks(ctx, gctx, lx, FLOOR + 3, t - t0, tuple(0.6 + 0.4 * c for c in col), int(t0 * 10),
+                           560, s)
 
         # --- texto no mundo (sem reflexo)
         name_a = 1 - ramp(t, T_WIN, T_WIN + 0.2)
@@ -459,16 +481,16 @@ def main():
             big = who in ("YOU", "DISCIPLINE")
             size = 44 if big else 34
             if who == "YOU":
-                y = bar.y - 120
+                y = bar.y - 165
             elif who in ("DISCIPLINE", "OBSESSION", "MOTIVATION"):
                 y = bar.y - 150
             else:
                 y = hy - 110
-            wtxt = len(txt) * size * 0.42
+            wtxt = len(txt) * size * 0.5
             x = clamp(hx, 50 + wtxt / 2, TEXT_MAX_X - wtxt / 2)
             a = min(1, age / 0.15) * (1 - ramp(age, TH_DUR - 0.35, TH_DUR))
-            N.thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), COL[who], a, size, N.pop(age),
-                      shake=1.8 if big and t < DROP else 0, rnd=rnd)
+            _neon_thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), 0.0, N.pop(age), size, COL[who], a,
+                          pulse, rnd, big and t < DROP)
 
         add_glow_hq(surf, glow, gain=(1.1 + 0.5 * pulse) * (1 - 0.3 * quiet), seed=f)
 
@@ -476,7 +498,7 @@ def main():
         fl, punch = 0.0, 0.0
         for t0, col, s, _ in IMPACTS:
             if t >= t0:
-                fl = max(fl, 0.30 * s * math.exp(-(t - t0) * 11))
+                fl = max(fl, 0.22 * s * math.exp(-(t - t0) * 13))
                 punch = max(punch, 0.08 * s * math.exp(-(t - t0) * 6))
         if t >= T_WIN:
             fl = max(fl, 0.55 * math.exp(-(t - T_WIN) * 7))
@@ -514,14 +536,20 @@ def main():
         shown_day = int(round(lerp(prev_day, day, smooth(age / 0.4))))
         ta = 1.0 if k == 0 else min(1, 0.35 + age / 0.12)
         ty = TITLE_Y + (0 if k == 0 else 14 * (1 - smooth(age / 0.25)))
-        size = 44
-        if title == "LIFT.":
-            size = 66 * (1 + 0.12 * math.exp(-((t - T_LIFT) / P % 1) * P * 10))
-        elif title == "STRONGER.":
-            size = 76 * N.pop(age, 0.35)
-        N.neon_title(fctx, None, title, ty, size, LIGHT if title == "STRONGER." else N.WHITE,
-                     ta * (1 - 0.35 * quiet), pulse)
-        N.day_counter(fctx, f"DAY {shown_day}", TITLE_Y + (62 if title in ("LIFT.", "STRONGER.") else 50))
+        sc = 1 + 0.025 * pulse
+        if title == "|LIFT.":
+            sc *= 1 + 0.12 * math.exp(-((t - T_LIFT) / P % 1) * P * 10)
+        elif title == "|STRONGER.":
+            sc *= N.pop(age, 0.35)
+        ts = title_surf(title)
+        fctx.save()
+        fctx.translate(W / 2, ty - 30)
+        fctx.scale(sc, sc)
+        fctx.translate(-W / 2, -205 + 30)
+        fctx.set_source_surface(ts, 0, 0)
+        fctx.paint_with_alpha(ta * (1 - 0.35 * quiet))
+        fctx.restore()
+        draw_tag(fctx, f"DAY {shown_day}", W / 2, ty + 52, 0.95, 24)
         draw_text(fctx, HANDLE, 36, 236, 22, (0.85, 0.85, 0.9, 0.5), 1.5)
 
         add_grain(final, 2.6, f)

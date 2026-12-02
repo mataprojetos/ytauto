@@ -410,3 +410,95 @@ def god_rays(ctx, gctx, x, y, k, t, col=(1.0, 0.82, 0.45), n=18, length=1400, se
         ctx.close_path()
         ctx.set_source(lg)
         ctx.fill()
+
+
+def _crack_net(seed, n=13):
+    """Rede de rachas (coordenadas normalizadas, raio 1): raios aos ziguezagues + anéis partidos."""
+    import random as _r
+    r = _r.Random(seed)
+    rays = []
+    for i in range(n):
+        ang = 2 * math.pi * (i + r.uniform(-0.3, 0.3)) / n
+        ln = r.uniform(0.55, 1.0)
+        pts, a = [(0.0, 0.0)], ang
+        for k in range(1, 7):
+            a += r.uniform(-0.25, 0.25)
+            d = ln * k / 6
+            pts.append((math.cos(a) * d, math.sin(a) * d))
+        rays.append(pts)
+    rings = []
+    for rad in (0.22, 0.42, 0.66):
+        for i in range(n):
+            if r.random() < 0.65:
+                j = (i + 1) % n
+                k = max(1, min(6, int(round(rad * 6 / 0.8))))
+                if len(rays[i]) > k and len(rays[j]) > k:
+                    p, q = rays[i][k], rays[j][k]
+                    m = ((p[0] + q[0]) / 2 * r.uniform(0.9, 1.1), (p[1] + q[1]) / 2 * r.uniform(0.9, 1.1))
+                    rings.append([p, m, q])
+    return rays, rings
+
+
+_NETS = {}
+
+
+def glass_cracks(ctx, gctx, x, y, age, col, seed=0, size=520, strength=1.0):
+    """Chão de VIDRO a estalar no ponto de impacto (x, y = chão): rachas que crescem em ~0,08 s,
+    brilham e desaparecem até ~1,1 s. Perspetiva: elipse achatada, mais comprida para a frente (para baixo)."""
+    if not 0 <= age < 1.1:
+        return
+    if seed not in _NETS:
+        _NETS[seed] = _crack_net(seed)
+    rays, rings = _NETS[seed]
+    grow = clamp(age / 0.08)
+    a = strength * (1.0 if age < 0.35 else 1 - (age - 0.35) / 0.75)
+    sx, sy = size * strength, size * strength * 0.30
+
+    def P(q):
+        py = q[1] * sy
+        return (x + q[0] * sx, y + (py if py > 0 else py * 0.45))     # para trás (cima) mais curto
+
+    for c, wd, rgba in ((gctx, 5, (*col, 0.45 * a)), (ctx, 5, (0, 0, 0, 0.6 * a)), (ctx, 2.4, (*col, a)),
+                         (ctx, 1.0, (1, 1, 1, a))):
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_line_join(cairo.LINE_JOIN_ROUND)
+        c.set_source_rgba(*rgba)
+        for pts in rays:
+            n = max(2, int(len(pts) * grow + 0.999))
+            c.set_line_width(wd)
+            c.move_to(*P(pts[0]))
+            for q in pts[1:n]:
+                c.line_to(*P(q))
+            c.stroke()
+        if grow >= 1:
+            c.set_line_width(wd * 0.7)
+            for seg in rings:
+                c.move_to(*P(seg[0]))
+                for q in seg[1:]:
+                    c.line_to(*P(q))
+                c.stroke()
+    if age < 0.25:                                     # clarão branco no centro do impacto
+        rg = cairo.RadialGradient(x, y, 0, x, y, 160 * strength)
+        rg.add_color_stop_rgba(0, 1, 1, 1, 0.45 * (1 - age / 0.25))
+        rg.add_color_stop_rgba(1, *col, 0)
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.scale(1, 0.3)
+        ctx.translate(-x, -y)
+        ctx.set_source(rg)
+        ctx.arc(x, y, 160 * strength, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+
+
+def fall_streak(ctx, gctx, x, y_top, y_bot, col, alpha=1.0, width=46):
+    """Rasto vertical de quem cai do céu a grande velocidade (degradê da cor para transparente)."""
+    if alpha <= 0 or y_bot <= y_top:
+        return
+    for c, wd, k in ((gctx, width * 1.8, 0.8), (ctx, width * 0.5, 0.55), (ctx, width * 0.14, 0.9)):
+        lg = cairo.LinearGradient(0, y_top, 0, y_bot)
+        lg.add_color_stop_rgba(0, *col, 0)
+        lg.add_color_stop_rgba(1, *col, k * alpha)
+        c.set_source(lg)
+        c.rectangle(x - wd / 2, y_top, wd, y_bot - y_top)
+        c.fill()
