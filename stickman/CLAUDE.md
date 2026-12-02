@@ -84,5 +84,6 @@ Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separa
 2. **Descrição** (uma linha curta por personagem com o que lhe aconteceu, "Only one…", pergunta final "Which one are you? 👇", hashtags).
 3. **Etiquetas** (separadas por vírgulas, incluir "ThePsychArena").
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
-Mais: vídeo sem música + pré-visualização com música, capa (`out/NNN_thumb.jpg`) e o segundo da música a usar na app.
+Mais: vídeo sem música + pré-visualização com música e o segundo da música a usar na app.
+**Capa: só se o dono pedir** (decisão do dono, 02/12/2026); por omissão não fazer capa.
 Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post.md`.
