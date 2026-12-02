@@ -53,8 +53,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,
   `kneel_push`, `fall_back_right`); `draw_text(..., font=THIN, italic=True)`. Exemplo: `videos/005_crowd.py`
   (porta "YOUR DREAM": a frincha de luz é o placar). Texto fora da coluna dos botões (x ≤ ~905) e acima dos 18% de baixo.
-- Vista de FRENTE (#006 worstday, `videos/006_worstday.py`): YOU branco no centro (x≈470, para a ponta direita da
-  barra fugir aos botões) com barra por cima da cabeça; discos de néon com nome (`neon.Barbell` com flexão/inclinação,
+- Vista de FRENTE (#006 worstday, `videos/006_worstday.py`): YOU branco CENTRADO (v3, pedido do dono; antes x≈470) com a
+  barra por cima da cabeça; títulos mais abaixo (base y≈470); depois da Discipline a barra sobe e desce aos esticões
+  (a sobreviver) e com a Obsession sobe até cima; frases com néon extra por trás (YOU: halo azulado); discos de néon com nome (`neon.Barbell` com flexão/inclinação,
   `neon.plate` = disco a 3/4) encaixam um a um e a barra verga; braços tremem (tremor ∝ nº de discos).
   Poses `neon.front_hold_pose` (joelhos/cotovelos para fora, braços alongados 1,35x) e `neon.front_stand`;
   `neon.figure` = boneco com silhueta escura (antes estava dentro do #005); `neon.god_rays` = raios em leque.

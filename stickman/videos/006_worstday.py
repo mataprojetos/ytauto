@@ -33,7 +33,7 @@ S.set_scale(3.2)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "worstday_v2"
+VER = "worstday_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -51,13 +51,13 @@ def snap(t):
 
 # ---------- layout ----------
 FLOOR = 1420
-CX = 470                  # YOU um pouco à esquerda: a ponta direita da barra fica fora da coluna dos botões
-BAR_L = 405
+CX = W // 2               # centrado (pedido do dono, v3)
+BAR_L = 385
 GRIP = 30 * K
 PLATE_R = 85
-PLATE_D0, PLATE_PITCH = 215, 36
+PLATE_D0, PLATE_PITCH = 205, 33
 ALLY_DX = 150
-TITLE_Y = 330
+TITLE_Y = 470             # títulos mais abaixo (pedido do dono, v3)
 TEXT_MAX_X = 905
 
 T_STRESS, T_BILLS, T_MOT, T_FAIL = snap(3.0), snap(5.0), snap(7.0), snap(9.0)
@@ -116,10 +116,25 @@ U_KEYS = pchip([(2.8, 1.0), (T_STRESS, 1.0), (T_STRESS + 0.4, 0.86), (T_BILLS, 0
                 (T_MOT, 0.72), (T_MOT + 0.5, 0.84), (T_FAIL, 0.84), (T_FAIL + 0.4, 0.68), (T_MOTGO, 0.66),
                 (T_MOTGO + 0.5, 0.50), (T_LONE, 0.47), (T_LONE + 0.4, 0.36), (T_DOUBT, 0.34),
                 (T_DOUBT + 0.4, 0.24), (T_REP, 0.22), (16.0, 0.12), (16.8, 0.06), (DROP, 0.05),
-                (DROP + 0.45, 0.30), (T_OBS, 0.33), (T_OBS + 0.5, 0.44), (T_LIFT, 0.46)])
+                (DROP + 0.45, 0.25)])
+U_TOP = 0.86             # onde a Obsession deixa a barra quando começa o LIFT
 SQ_KEYS = pchip([(0, 0.0), (T_FAIL, 0.0), (T_FAIL + 0.5, 0.15), (T_LONE, 0.28), (T_DOUBT + 0.3, 0.45),
-                 (T_REP + 0.3, 0.6), (16.8, 1.0), (DROP, 1.0), (DROP + 0.5, 0.62), (T_OBS, 0.58),
-                 (T_OBS + 0.5, 0.45), (T_LIFT, 0.42)])
+                 (T_REP + 0.3, 0.6), (16.8, 1.0), (DROP, 1.0), (DROP + 0.45, 0.75)])
+STRUGGLE_H = [0.55, 1.0, 0.35, 0.85, 0.5, 1.0, 0.7, 0.9, 0.6, 1.0]
+
+
+def struggle(t):
+    """Depois da Discipline: a barra sobe e desce aos esticões (a tentar sobreviver), 0..1 por tentativa."""
+    v = (t - DROP - 0.45) / (2 * P)
+    if v < 0:
+        return 0.0
+    k = int(v)
+    ph = v - k
+    return STRUGGLE_H[k % len(STRUGGLE_H)] * math.sin(math.pi * ph) ** 1.4
+
+
+def obs_rise(t):
+    return smooth(ramp(t, T_OBS + 0.25, T_LIFT - 0.1))
 
 
 def lift_prog(t):
@@ -133,17 +148,22 @@ def bar_u(t):
     """Altura da barra: 0 = à altura do queixo, 1 = braços esticados."""
     if t < 2.8:                                   # abertura: repetições fáceis com a barra vazia
         return 0.74 + 0.26 * (0.5 + 0.5 * math.cos(2 * math.pi * t / 1.4))
-    if t < T_LIFT:
+    if t < DROP + 0.45:
         return U_KEYS(t)
+    if t < T_LIFT:                                # sobe e desce a sobreviver; com a Obsession sobe até cima
+        u = 0.25 + 0.24 * struggle(t)
+        return lerp(u, U_TOP, obs_rise(t)) + 0.015 * math.sin(t * 17) * obs_rise(t)
     if t < T_WIN:
-        return lerp(U_KEYS(T_LIFT), 0.92, lift_prog(t))
+        return lerp(U_TOP, 0.97, lift_prog(t))
     return lerp(0.92, 1.0, ramp(t, T_WIN, T_WIN + 0.12))
 
 
 def squat(t):
-    if t < T_LIFT:
+    if t < DROP + 0.45:
         return SQ_KEYS(t)
-    return lerp(SQ_KEYS(T_LIFT), 0.0, lift_prog(t)) if t < T_WIN else 0.0
+    if t < T_LIFT:
+        return lerp(0.75 - 0.3 * struggle(t), 0.2, obs_rise(t))
+    return lerp(0.2, 0.0, lift_prog(t)) if t < T_WIN else 0.0
 
 
 def spring(a):
@@ -170,7 +190,8 @@ def shake_amp(t):
         a = (0.3 + 1.0 * mounted(t)) * (1 - 0.45 * mot_help(t)) * (1 + 1.3 * crisis(t))
         return a
     if t < T_LIFT:
-        return 2.2 + 3 * math.exp(-(t - DROP) * 3)
+        a = 2.5 + 3 * math.exp(-(t - DROP) * 3) + 2.5 * struggle(t) * (1 - obs_rise(t))
+        return a + 1.5 * obs_rise(t) * (1 - ramp(t, T_LIFT - 0.4, T_LIFT))
     if t < T_WIN:
         v = (t - T_LIFT) / P
         return 2.0 + 7 * math.exp(-(v - int(v)) * P * 12)
@@ -479,7 +500,7 @@ def main():
                 continue
             hx, hy = heads[who]
             big = who in ("YOU", "DISCIPLINE")
-            size = 44 if big else 34
+            size = 52 if big else 42
             if who == "YOU":
                 y = bar.y - 165
             elif who in ("DISCIPLINE", "OBSESSION", "MOTIVATION"):
@@ -489,8 +510,17 @@ def main():
             wtxt = len(txt) * size * 0.5
             x = clamp(hx, 50 + wtxt / 2, TEXT_MAX_X - wtxt / 2)
             a = min(1, age / 0.15) * (1 - ramp(age, TH_DUR - 0.35, TH_DUR))
-            _neon_thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), 0.0, N.pop(age), size, COL[who], a,
-                          pulse, rnd, big and t < DROP)
+            yy = y - 10 * smooth(age / TH_DUR)
+            sc = N.pop(age)
+            gctx.save()                               # néon extra por trás das frases (pedido do dono, v3)
+            gctx.translate(x, yy)
+            gctx.scale(sc, sc)
+            hcol, hn = ((0.45, 0.70, 1.0), 1) if who == "YOU" else (COL[who], 2)   # branco: halo azulado
+            for k in range(hn):
+                draw_text(gctx, txt, 0, 0, size, (*hcol, a * (0.7 if who == "YOU" else 1)), 2.6, "center")
+            gctx.restore()
+            _neon_thought(ctx, gctx, txt, x, yy, 0.0, sc, size, COL[who] if who != "YOU" else (0.92, 0.96, 1.0), a,
+                          pulse * (0.5 if who == "YOU" else 1), rnd, who == "YOU" and t >= T_REP and t < DROP)
 
         add_glow_hq(surf, glow, gain=(1.1 + 0.5 * pulse) * (1 - 0.3 * quiet), seed=f)
 
