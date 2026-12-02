@@ -65,6 +65,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   bonecos `stick.draw_figure` (traço fino, cabeça a brilhar, sem silhueta escura) nas cores do #001
   (Discipline ciano, Obsession roxo, Motivation laranja). **Sem relâmpago:** o aliado cai a pique com rasto
   (`neon.fall_streak`) e parte o chão de VIDRO (`neon.glass_cracks`: rachas que aparecem e somem em ~1 s + estilhaços).
+  **Fim (v4, escolha do dono):** frase introspetiva + pedido de follow ao centro, por baixo do título, com faixa escura
+  suave por trás (cena viva): "YOU DON'T NEED MOTIVATION. / YOU NEED A REASON." + "FOLLOW IF YOU'RE STILL LIFTING."
+  (dar sempre opções ao dono antes de fazer).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

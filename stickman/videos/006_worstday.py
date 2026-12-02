@@ -33,7 +33,7 @@ S.set_scale(3.2)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "worstday_v3"
+VER = "worstday_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")    # SEMPRE a do Stakillaz (pedido do dono)
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -85,6 +85,12 @@ STAGES = [(0.0, "YOU VS. YOUR |WORST DAY.", 1), (T_STRESS, "|STRESS| JOINS.", 7)
           (T_OBS, "|OBSESSION| JOINS.", 200), (T_LIFT, "|LIFT.", 300), (T_WIN, "YOUR WORST DAY |LOSES.", 365),
           (T_END, "|STRONGER.", 365)]
 TITLE_CACHE = {}
+# frase final (escolhida pelo dono: 5 + B) — ao centro, por baixo do título, a cena viva por trás
+PHRASE = [("YOU DON'T NEED |MOTIVATION.", T_WIN + 0.55, 660, 70), ("YOU NEED A REASON.", T_WIN + 1.15, 762, 70),
+          ("FOLLOW IF YOU'RE STILL LIFTING.", T_WIN + 1.6, 850, 40)]
+
+
+PHRASE_SIZE = {txt: sz for txt, _, _, sz in PHRASE}
 
 
 def title_surf(title):
@@ -96,6 +102,7 @@ def title_surf(title):
                 parts.append((seg, GOLD if gold else (0.80, 0.80, 0.80), gold))
             gold = not gold
         size = 96 if title in ("|LIFT.", "|STRONGER.") else 74
+        size = PHRASE_SIZE.get(title, size)
         TITLE_CACHE[title] = fit_title(parts, 880, size)
     return TITLE_CACHE[title]
 
@@ -581,6 +588,26 @@ def main():
         fctx.restore()
         draw_tag(fctx, f"DAY {shown_day}", W / 2, ty + 52, 0.95, 24)
         draw_text(fctx, HANDLE, 36, 236, 22, (0.85, 0.85, 0.9, 0.5), 1.5)
+        if t >= PHRASE[0][1] - 0.2:                   # faixa escura suave atrás da frase (lê-se sobre os raios)
+            band = cairo.LinearGradient(0, 560, 0, 900)
+            k = 0.55 * ramp(t, PHRASE[0][1] - 0.2, PHRASE[0][1] + 0.1)
+            for u, a_ in ((0, 0), (0.25, k), (0.8, k), (1, 0)):
+                band.add_color_stop_rgba(u, 0, 0, 0, a_)
+            fctx.set_source(band)
+            fctx.rectangle(0, 560, W, 340)
+            fctx.fill()
+        for txt, t_l, y_l, _ in PHRASE:
+            if t >= t_l:
+                age = t - t_l
+                ps = title_surf(txt)
+                sc = N.pop(age, 0.3) * (1 + 0.015 * pulse)
+                fctx.save()
+                fctx.translate(W / 2, y_l - 25)
+                fctx.scale(sc, sc)
+                fctx.translate(-W / 2, -205 + 25)
+                fctx.set_source_surface(ps, 0, 0)
+                fctx.paint_with_alpha(min(1, age / 0.15))
+                fctx.restore()
 
         add_grain(final, 2.6, f)
         if writer:
