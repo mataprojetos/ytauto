@@ -11,9 +11,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 
 ## Formato (decisão do dono)
 - ~30 s, 1080×1920, **sem voz**. Só animação, texto curto no ecrã e música.
-- **Drop da música aos ~17 s**, a coincidir com o momento decisivo.
+- **Drop flexível** (decisão do dono, 02/12/2026): não tem de ser aos 17 s. Cada vídeo escolhe o momento do drop conforme a história (mais cedo ou mais tarde) e a música escolhida; o drop coincide sempre com o momento decisivo. ~17 s é só a referência habitual.
 - Estrutura: 0–2 s título "A vs B vs C" com a prova já a decorrer · 2–10 s alguém fraqueja · 10–16 s crise/tensão máxima ·
-  ~17 s momento decisivo (drop) · 17–28 s consequência épica · 28–30 s frase-lição curta e corte seco.
+  momento decisivo = drop (por omissão ~17 s; ajustar à história) · 17–28 s consequência épica · 28–30 s frase-lição curta e corte seco.
 
 ## Estilo aprovado (EP #001 climb, v6)
 - Fundo preto; 4 faixas com o nome a vermelho, % + barrinha na cor da personagem; percurso inteiro à vista
@@ -21,7 +21,7 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Bonecos néon, uma cor por personagem (Anger vermelho, Obsession roxo, Discipline ciano, Motivation laranja), muitas partículas.
 - Obstáculos explicam quem pára; quem pára perde o movimento da linha. Vencedor chega ~2 s antes do fim.
 - Pensamentos nascem a crescer da cabeça, ficam por cima e caem para trás para o chão.
-- Pulsação ao BPM da música (`lib/beats.py` deteta BPM/drop/batidas); drop do vídeo aos 17,0 s.
+- Pulsação ao BPM da música (`lib/beats.py` deteta BPM/drop/batidas); drop do vídeo no segundo escolhido para esse vídeo (indicar sempre ao dono o segundo do vídeo e o segundo de início da música na app).
   **Música: SEMPRE a do Stakillaz** (`music/stakillaz.mp3`) nas pré-visualizações e no cronometrar dos vídeos (pedido do dono, 29/11/2026);
   não usar as faixas de `music_testes/` salvo pedido explícito.
   Música do dono em `music/` (`music/stakillaz.mp3` está no repositório, a pedido do dono: drop no segundo 20,97 → começar aos 3,97 s); o render gera pré-visualização com música e indica o segundo de início.
@@ -57,7 +57,7 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
-  ou só com efeitos sonoros mínimos, cronometrado para o drop cair aos 17 s. Indicar ao dono o segundo da música a usar.
+  ou só com efeitos sonoros mínimos, cronometrado para o drop cair no momento escolhido para esse vídeo. Indicar ao dono o segundo da música a usar.
 - Nada de automatismos nem envio para o YouTube: o vídeo é entregue ao dono como ficheiro (pasta `stickman/out/`, não versionar mp4 grandes se não for preciso).
 - Código partilhado em `stickman/lib/`, um script por vídeo em `stickman/videos/NNN_nome.py`.
 - Poses em `lib/stick.py`: subida/pedra, flexões, elevações, picareta, corrida, socos e **peso morto** (`deadlift_pose`/`deadlift_bar`, #005).
@@ -71,3 +71,7 @@ Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separa
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
 Mais: vídeo sem música + pré-visualização com música, capa (`out/NNN_thumb.jpg`) e o segundo da música a usar na app.
 Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post.md`.
+
+## Biblioteca de músicas
+- Variar a música entre vídeos (pedido do dono). Cada faixa em `stickman/music/` com: nome/artista (para o dono procurar na app), BPM e segundo do drop.
+- `stakillaz.mp3` · Stakillaz · ~129 BPM · drop aos 20,97 s.
