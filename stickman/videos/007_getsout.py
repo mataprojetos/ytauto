@@ -34,13 +34,13 @@ from lib.fx import Particles, add_glow_hq, add_grain, twinkle  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
-from lib.ui import GOLD, fit_title  # noqa: E402
+from lib.ui import GOLD, _neon_thought, fit_title  # noqa: E402
 
 S.set_scale(1.5)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getsout_v3"
+VER = "getsout_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.698, 83.35      # medido com lib/beats.py (pausa 13,5–14,4 s)
@@ -54,9 +54,9 @@ def beat(k):
     return DROP + k * P
 
 
-T_EXIT = beat(18)                     # 27,66 s: Discipline aterra lá em cima, explosão de luz
-T_ASK = T_EXIT + 0.3                  # "WHICH ONE ARE YOU?"
-DURATION = 28.9
+T_EXIT = beat(19)                     # 28,38 s: só no último segundo a Discipline sai (explosão de luz)
+T_ASK = T_EXIT + 0.2                  # "WHICH ONE ARE YOU?"
+DURATION = 29.3
 NF = int(round(DURATION * FPS))
 
 # ---------- layout (CENTRADO em x = 540) ----------
@@ -81,12 +81,12 @@ T_TITLE = 0.9                        # a pedra do gancho bate no fundo
 T_PAUSE0 = 13.45
 T_GIANT, T_CRACK = beat(5.5), beat(7.5)      # 18,66 a pedra gigante cai-lhe em cima; 20,10 parte-a
 T_FEAR_END = beat(11.5)                      # 22,98 "WHAT IF YOU FAIL?" enterra a mão
-EGO_TOP0, EGO_SHOW, EGO_FALL = 23.2, 24.3, 25.1
+EGO_TOP0, EGO_SHOW, EGO_FALL = 26.5, 27.0, 27.75     # o Ego quase sai e cai até ao fundo
 
 # ---------- pedras ----------
 # Discipline: APANHA cada pedra no ar (DISC_CATCH), baixa-se e pousa-a à frente dos pés (DISC_T = pousada), sobe
 DISC_CATCH = ([beat(-18.5 + 3 * i) for i in range(6)] + [beat(i) for i in range(5)] +
-              [None, None] + [beat(8.5 + 1.25 * i) for i in range(7)])
+              [None, None] + [beat(8.5 + 1.5 * i) for i in range(7)])
 
 
 def carry_dur(tc):
@@ -439,7 +439,7 @@ EGO_XW, EGO_S = WC["EGO"] - HALF, -1
 EGO_STAND_X = WC["EGO"] - 34
 H0 = 34 * K                                    # altura da anca a trepar com os pés no fundo
 EGO_H_DROP = H0 + 100
-EGO_H_TOP = H0 + 735
+EGO_H_TOP = H0 + 770
 
 
 def ego_h(t):
@@ -472,15 +472,15 @@ def ego_h(t):
         return "hang", EGO_H_DROP
     if t < EGO_TOP0:
         u = (t - DROP) / (EGO_TOP0 - DROP)
-        return "climb", lerp(EGO_H_DROP, EGO_H_TOP, 1 - (1 - u) ** 1.4)
+        h = lerp(EGO_H_DROP, EGO_H_TOP, u ** 1.1)
+        h -= 70 * smooth(ramp(t, 21.0, 21.35)) * (1 - smooth(ramp(t, 21.35, 22.6)))   # escorrega a meio
+        return ("slip2" if 21.0 <= t < 21.35 else "climb"), h
     if t < EGO_SHOW:
         return "show", EGO_H_TOP
     if t < EGO_FALL:
         u = (t - EGO_SHOW) / (EGO_FALL - EGO_SHOW)
         return "fall", EGO_H_TOP - (EGO_H_TOP - 10) * u * u
-    if t < 26.1:
-        return "lie", t - EGO_FALL
-    return "sit", (t - 26.1) / 0.6
+    return "lie", t - EGO_FALL
 
 
 def ego_pose(t):
@@ -489,6 +489,10 @@ def ego_pose(t):
         p = S.stand_pose(flat(BOT), EGO_STAND_X)
         p["head"] = vadd(p["head"], (-2 * K, -2 * K))
         return p
+    if mode == "slip2":
+        p = climb2(EGO_XW, EGO_S, BOT, ego_h(21.0)[1], t)
+        dy = ego_h(21.0)[1] - v
+        return {kk: (x_, y_ + dy) for kk, (x_, y_) in p.items()}
     if mode in ("climb", "hang"):
         return climb2(EGO_XW, EGO_S, BOT, v, t, 0.6 if mode == "hang" else 0.0)
     if mode == "slip":
@@ -1070,9 +1074,9 @@ THOUGHTS = [  # (início, duração, quem, texto)
     (2.0, 2.0, "DISCIPLINE", "ONE MORE STEP."), (6.3, 1.8, "DISCIPLINE", "ONE MORE STEP."),
     (10.6, 1.8, "DISCIPLINE", "ONE MORE STEP."), (13.6, 1.0, "DISCIPLINE", "one… more…"),
     (DROP + 0.35, 2.0, "DISCIPLINE", "ONE MORE STEP."), (T_GIANT + 0.55, 1.4, "DISCIPLINE", "NOT TODAY."),
-    (25.3, 1.5, "DISCIPLINE", "ONE MORE STEP."),
-    (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.1, 1.0, "EGO", "LOOK AT ME!"),
-    (26.3, 2.6, "EGO", "I'm fine."),
+    (24.4, 1.5, "DISCIPLINE", "ONE MORE STEP."), (27.0, 1.2, "DISCIPLINE", "ONE MORE."),
+    (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.05, 0.95, "EGO", "LOOK AT ME!"),
+    (21.4, 1.4, "EGO", "WHATEVER."),
     (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (17.0, 1.8, "DRUGS", "come on…"), (D_STARS - 0.2, 2.6, "DRUGS", "so… dizzy…"),
 ]
 
@@ -1115,7 +1119,10 @@ def camera(t):
     if d > 0:                                         # zoom no Drugs tonto
         hx, hy = drugs_pose(t)[0]["head"]
         z, fx, fy = lerp(z, 1.75, d), lerp(fx, hx - 30, d), lerp(fy, hy + 60, d)
-    e = smooth(ramp(t, T_EXIT + 0.15, DURATION))
+    r = smooth(ramp(t, 25.4, 26.5)) * (1 - smooth(ramp(t, EGO_SHOW + 0.1, EGO_SHOW + 0.45)))
+    if r > 0:                                         # corrida final: câmara no topo (Ego vs Discipline)
+        z, fx, fy = lerp(z, 1.3, r), lerp(fx, 545, r), lerp(fy, 820, r)
+    e = smooth(ramp(t, T_EXIT + 0.1, DURATION))
     if e > 0:
         z, fx, fy = lerp(z, 1.1, e), lerp(fx, 540, e), lerp(fy, 900, e)
     hw, hh = W / (2 * z), H / (2 * z)                 # nunca mostrar fora do mundo
@@ -1149,7 +1156,7 @@ def main():
     ensure_font()
 
     only = {int(round(float(s) * FPS)) for s in args.frames.split(",")} if args.frames else None
-    sheet_t = [0, 0.5, 1, 8, 13.8, 14.7, 22, (NF - 1) / FPS]
+    sheet_t = [0, 0.5, 1, 8, 13.8, 14.7, 22, 27.2, (NF - 1) / FPS]
     sheet_f = {int(round(s * FPS)): s for s in sheet_t}
     sheet_imgs = {}
 
@@ -1299,7 +1306,7 @@ def main():
             parts.emit(x, y, 1, vx=(-25, 25), vy=(-80, -20), life=(0.5, 1.1), size=(1.4, 3.0),
                        color=LIGHT if endk > 0 else COL["DISCIPLINE"], g=-30, kind="ember")
         mode, _ = ego_h(t)
-        if mode == "slip" or (mode == "fall" and t < 10.15):
+        if mode in ("slip", "slip2") or (mode == "fall" and t < 10.15):
             hy = ep["handL"][1]
             parts.emit(EGO_XW + 2, hy, 3, vx=(10, 140), vy=(-160, 40), life=(0.2, 0.45), size=(1, 2.2),
                        color=COL["EGO"], g=600, kind="spark")
@@ -1347,7 +1354,7 @@ def main():
         # --- nomes por cima dos poços
         for nm in NAMES:
             a = 1.0 if nm == "DISCIPLINE" else 1 - 0.5 * ramp(t, T_EXIT, T_EXIT + 0.8)
-            N.name_tag(ctx, gctx, nm, WC[nm], TOP - 18, COL[nm], a, 22)
+            _neon_thought(ctx, gctx, nm, WC[nm], TOP - 16, 0.0, 1.0, 25, COL[nm], a, 0.0, trnd, False)
 
         # --- pensamentos
         for t0, dur, who, txt in THOUGHTS:
@@ -1363,16 +1370,17 @@ def main():
                 y = giant_hold_y(t) - 52
             a = min(1, age / 0.15) * (1 - ramp(age, dur - 0.3, dur))
             lines_t = txt.split("|")
-            size = 30 if (who == "DISCIPLINE" and t >= DROP) or txt.endswith("!") else 26
+            lines_t = [ln.upper() for ln in lines_t]
+            size = 36 if (who == "DISCIPLINE" and t >= DROP) or txt.endswith("!") else 31
             if txt.startswith("one…"):
                 a *= 0.6
             sc = N.pop(age, 0.3)
-            wmax = max(text_width(ctx, ln, size, 1.2, THIN, True) for ln in lines_t)
+            wmax = max(text_width(ctx, ln, size, 2.4) for ln in lines_t)
             x = clamp(x, 30 + wmax / 2, TEXT_MAX_X - wmax / 2)
             y = min(y, BOT - 60) - (len(lines_t) - 1) * size
             for j, ln in enumerate(lines_t):
-                N.thought(ctx, gctx, ln, x, y + j * size * 1.1, COL[who], a, size, sc,
-                          shake=1.2 if who == "FEAR" else 0.0, rnd=trnd)
+                _neon_thought(ctx, gctx, ln, x, y + j * size * 1.1, 0.0, sc, size, COL[who], a,
+                              0.5 * pulse, trnd, who == "FEAR")
 
         add_glow_hq(surf, glow, gain=(1.05 + 0.4 * pulse) * (1 - 0.3 * quiet), seed=f)
 
