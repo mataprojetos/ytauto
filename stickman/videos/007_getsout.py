@@ -40,7 +40,7 @@ S.set_scale(1.5)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getsout_v2"
+VER = "getsout_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.698, 83.35      # medido com lib/beats.py (pausa 13,5–14,4 s)
@@ -71,7 +71,7 @@ COL = {"FEAR": (0.70, 0.36, 1.0), "EGO": (0.16, 0.56, 1.0), "DISCIPLINE": (1.0, 
 GRAY = (0.50, 0.51, 0.56)
 LIGHT = (1.0, 0.84, 0.45)
 GRID = (0.85, 0.22, 0.95)            # grelha néon magenta
-SH = {"FEAR": 36, "EGO": 36, "DISCIPLINE": 36, "DRUGS": 26}
+SH = {"FEAR": 36, "EGO": 36, "DISCIPLINE": 45, "DRUGS": 26}
 PHRASES = ["YOU CAN'T", "TOO WEAK", "NOBODY CARES", "GIVE UP", "LOSER", "NEVER"]
 TEXT_MAX_X = 905
 GRAY_SC = 0.85
@@ -80,16 +80,29 @@ HORIZON = 330
 T_TITLE = 0.9                        # a pedra do gancho bate no fundo
 T_PAUSE0 = 13.45
 T_GIANT, T_CRACK = beat(5.5), beat(7.5)      # 18,66 a pedra gigante cai-lhe em cima; 20,10 parte-a
-T_FEAR_END = beat(10.5)                      # 22,26 "WHAT IF YOU FAIL?" enterra a mão
+T_FEAR_END = beat(11.5)                      # 22,98 "WHAT IF YOU FAIL?" enterra a mão
 EGO_TOP0, EGO_SHOW, EGO_FALL = 23.2, 24.3, 25.1
 
 # ---------- pedras ----------
-DISC_T = ([beat(-18.5 + 3 * i) for i in range(6)] + [DROP + i * HP for i in range(8)] +
-          [T_CRACK + 0.28, T_CRACK + 0.5] + [beat(8.5 + i) for i in range(9)])
+# Discipline: APANHA cada pedra no ar (DISC_CATCH), baixa-se e pousa-a à frente dos pés (DISC_T = pousada), sobe
+DISC_CATCH = ([beat(-18.5 + 3 * i) for i in range(6)] + [beat(i) for i in range(5)] +
+              [None, None] + [beat(8.5 + 1.25 * i) for i in range(7)])
+
+
+def carry_dur(tc):
+    return 0.55 if tc < DROP else 0.24
+
+
+def ant_dur(tc):
+    return 0.35 if tc < DROP else 0.16
+
+
+DISC_T = [tc + carry_dur(tc) if tc is not None else None for tc in DISC_CATCH]
+DISC_T[11], DISC_T[12] = T_CRACK + 0.28, T_CRACK + 0.5
 FEAR_T = [beat(-18 + 4 * i) for i in range(4)] + [T_FEAR_END]
 FEAR_SHAT = [beat(0.25 + 1.5 * i) for i in range(5)]
 EGO_SHAT = [beat(-17 + 3.5 * i) for i in range(5)] + [beat(0.75 + 2 * i) for i in range(4)]
-DRUGS_T = [T_TITLE, beat(-7), beat(0.5)]
+DRUGS_T = [T_TITLE, beat(-7)]
 DRUGS_SHAT = [beat(1.5 + 1.5 * i) for i in range(7)]
 
 
@@ -103,12 +116,12 @@ _PROBE = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4))
 
 class Stone:
     def __init__(self, well, idx, t_land, mode, slot=0, y1=None, x1=None, contact=None, txt=None, h=34,
-                 gv=None, release=None):
+                 gv=None, release=None, carry=0.0):
         r = random.Random(hash((well, idx, round(t_land, 3))) & 0xFFFF)
         wi = NAMES.index(well)
         self.well, self.t_land, self.mode, self.slot = well, t_land, mode, slot
         self.lines = (txt or PHRASES[(idx * 5 + wi * 2) % 6]).split("|")
-        self.h = h
+        self.h = 42 if well == "DISCIPLINE" and h == 34 else h
         tw = max(text_width(_PROBE, ln, 17, 1.0) for ln in self.lines)
         self.w = min(152, tw + 30)
         self.size = min(17.0, 17.0 * (self.w - 26) / tw)
@@ -134,7 +147,7 @@ class Stone:
         self.contact = contact
         yc = contact[1] if contact else self.y1
         self.xc = contact[0] if contact else self.x1
-        self.tc = t_land - (0.24 if contact else 0.0)
+        self.tc = t_land - (carry if contact else 0.0)
         dist = max(1.0, yc - self.y0)
         self.tau = (-self.v0 + math.sqrt(self.v0 ** 2 + 2 * self.g * dist)) / self.g
         self.t_rel = self.tc - self.tau if release is None else release
@@ -163,11 +176,11 @@ class Stone:
             x = lerp(self.x0, self.xc, u)
             ang = self.spin * (tau - self.tau) * (0.25 if self.hook else 1) + self.a1
             return x, y, ang, True
-        elif t < self.t_land:                       # escorrega do ombro para o lado
+        elif t < self.t_land:                       # nas mãos dela: baixa-a e pousa-a à frente dos pés
             u = (t - self.tc) / (self.t_land - self.tc)
-            x = lerp(self.xc, self.x1, smooth(u))
-            y = lerp(self.contact[1], self.y1, u * u) - 30 * math.sin(math.pi * u)
-            return x, y, lerp(0.5 * self.spin, self.a1, u), True
+            x = lerp(self.xc, self.x1, smooth(u)) + 18 * math.sin(math.pi * u) * (1 if self.x1 >= self.xc else -1)
+            y = lerp(self.contact[1], self.y1, smooth(u))
+            return x, y, lerp(0.0, self.a1, u), True
         if self.mode != "pile":
             return None
         b = t - self.t_land
@@ -176,7 +189,7 @@ class Stone:
 
 
 DTOP = [BOT - SH["DISCIPLINE"] * (k + 1) for k in range(len(DISC_T))]
-N_BURST_END = 13                    # última pedra antes da gigante (slot)
+N_BURST_END = 10                    # última pedra antes da gigante (slot)
 
 
 def build_stones():
@@ -185,13 +198,14 @@ def build_stones():
     for k, tl in enumerate(DISC_T):
         s = Stone("DISCIPLINE", k, tl, "pile", slot=k)
         xs[k] = s.x1
-        if tl < DROP:                                # antes do drop: bate-lhe no ombro e escorrega
+        if DISC_CATCH[k] is not None:                # apanhada no ar por cima da cabeça
             prev_x = xs[k - 1] if k else WC["DISCIPLINE"]
             lvl = DTOP[k - 1] if k else BOT
-            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, contact=(prev_x + 8, lvl - 190))
-        if k in (14, 15):                            # metades da pedra gigante
-            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, txt="YOU'LL NEVER" if k == 14 else "MAKE IT")
-            s.from_pt = (WC["DISCIPLINE"] + (-40 if k == 14 else 40), giant_hold_y(T_CRACK), T_CRACK + 0.04)
+            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, contact=(prev_x + 4, lvl - 232),
+                      carry=carry_dur(DISC_CATCH[k]))
+        else:                                        # metades da pedra gigante
+            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, txt="YOU'LL NEVER" if k == 11 else "MAKE IT")
+            s.from_pt = (WC["DISCIPLINE"] + (-40 if k == 11 else 40), giant_hold_y(T_CRACK), T_CRACK + 0.04)
         st.append(s)
     for k, tl in enumerate(FEAR_T):
         txt = "WHAT IF YOU FAIL?" if k == len(FEAR_T) - 1 else None
@@ -208,7 +222,7 @@ def build_stones():
             s = Stone("DRUGS", k, tl, "pile", slot=k)
         st.append(s)
     for k, tl in enumerate(DRUGS_SHAT):
-        st.append(Stone("DRUGS", 10 + k, tl, "shatter", y1=BOT - SH["DRUGS"] * 3 - 17))
+        st.append(Stone("DRUGS", 10 + k, tl, "shatter", y1=BOT - SH["DRUGS"] * 2 - 17))
     return st
 
 
@@ -328,6 +342,38 @@ def climb_pose(xw, s, hip_y, ph):
     return body(hip, neck, head, fl, fr, hl, hr, (-s, -0.6), (-s, 0.5))
 
 
+def _hold(v):
+    """Agarra-larga: fica parado meio ciclo e muda de presa no outro meio. -> (posição em ciclos, a mover 0..1)"""
+    n = math.floor(v)
+    f = v - n
+    m = clamp((f - 0.5) * 2)
+    return n + smooth(m), (math.sin(math.pi * m) if 0 < m < 1 else 0.0)
+
+
+def climb2(xw, s, base_y, h, t, effort=0.0):
+    """Trepar a sério: mãos e pés agarram presas fixas e mudam alternados (mão esquerda + pé direito, depois
+    mão direita + pé esquerdo); o membro que muda afasta-se da parede; o corpo balança e a cabeça olha para cima.
+    base_y = y onde h = 0; h = altura da anca acima de base_y."""
+    D = 30 * K
+    v = h / D
+    qa, ma = _hold(v)
+    qb, mb = _hold(v + 0.5)
+    qb -= 0.5
+    sway = math.sin(2 * math.pi * v)
+    tr = effort * 1.6 * K * math.sin(t * 43)
+    hip_y = base_y - h
+    bx = xw - s * (24 + 5 * abs(sway)) * K + tr
+    hip = (bx, hip_y)
+    neck = (bx + s * (7 + 3 * sway) * K, hip_y - S.TORSO)
+    head = (neck[0] + s * 2 * K + tr, neck[1] - S.HEAD_R - 3 * K + 1.5 * K * effort * math.sin(t * 9))
+    off_h = S.TORSO + 30 * K
+    hl = (xw - s * (3 + 16 * K * ma), base_y - off_h - D * qa)
+    hr = (xw - s * (3 + 16 * K * mb), base_y - off_h - D * qb)
+    fr = (xw - s * (4 + 14 * K * ma), base_y + 30 * K - D * 0.5 - D * qa)
+    fl = (xw - s * (4 + 14 * K * mb), base_y + 30 * K - D * 0.5 - D * qb)
+    return body(hip, neck, head, fl, fr, hl, hr, (-s, -0.7), (-s, 0.6))
+
+
 def flail_pose(hx, hy, t):
     hip = (hx, hy)
     neck = (hx + 2 * K, hy - S.TORSO)
@@ -444,17 +490,18 @@ def ego_pose(t):
         p["head"] = vadd(p["head"], (-2 * K, -2 * K))
         return p
     if mode in ("climb", "hang"):
-        ph = v * 0.06 if mode == "climb" else 0.0
-        return climb_pose(EGO_XW, EGO_S, BOT - v, ph)
+        return climb2(EGO_XW, EGO_S, BOT, v, t, 0.6 if mode == "hang" else 0.0)
     if mode == "slip":
-        return climb_pose(EGO_XW, EGO_S, BOT - v, 0.4 + 0.15 * math.sin(t * 40))
+        p = climb2(EGO_XW, EGO_S, BOT, 230 + H0 - 4, t)
+        dy = (H0 + 230) - v
+        return {kk: (x_, y_ + dy) for kk, (x_, y_) in p.items()}
     if mode == "land":
-        a = climb_pose(EGO_XW, EGO_S, BOT - H0, 0.0)
+        a = climb2(EGO_XW, EGO_S, BOT, H0, t)
         return S.blend(a, arms_crossed(BOT, EGO_STAND_X), smooth(v))
     if mode == "cross":
         return arms_crossed(BOT, EGO_STAND_X)
     if mode in ("flex", "show"):
-        p = climb_pose(EGO_XW, EGO_S, BOT - v + 2 * math.sin(t * 7), 0.0)
+        p = climb2(EGO_XW, EGO_S, BOT, v - 2 * math.sin(t * 7), t)
         n = p["neck"]
         wob = math.sin(t * 9)
         p["elbR"] = (n[0] + 22 * K, n[1] - 4 * K)
@@ -507,9 +554,28 @@ DRUGS_X = WC["DRUGS"] - 22
 T_ORB0, T_CATCH = 1.55, 2.6
 
 
+D_UP0, D_CLIMB0, D_TOP, D_SLIDE, D_SIT = 15.4, 16.0, 20.4, 21.3, 21.9
+DPILE = BOT - SH["DRUGS"] * 2
+D_XW = WC["DRUGS"] + HALF
+ORB_REST = (DRUGS_X + 34, DPILE - 14)
+D_STARS = 20.75
+
+
+def drugs_h(t):
+    if t < D_CLIMB0:
+        return H0
+    if t < D_TOP:
+        u = (t - D_CLIMB0) / (D_TOP - D_CLIMB0)
+        return H0 + 210 * u ** 0.85 - 16 * max(0.0, math.sin(u * math.pi * 5)) ** 6    # escorrega um pouco
+    hmax = H0 + 210
+    if t < D_SLIDE:
+        return hmax
+    return hmax - (hmax - H0) * smooth((t - D_SLIDE) / (D_SIT - D_SLIDE)) ** 1.3
+
+
 def drugs_pose(t):
     """(pose, posição da luz verde ou None)"""
-    slump = smooth(ramp(t, 9.0, 26.5)) * 0.32
+    slump = smooth(ramp(t, 9.0, 15.0)) * 0.32
     sit, orb = sit_hold(BOT, DRUGS_X, t, slump)
     stand = S.stand_pose(flat(BOT), DRUGS_X + 20)
     if t < 2.15:
@@ -524,7 +590,58 @@ def drugs_pose(t):
         p = S.blend(reach, sit, smooth((t - T_CATCH) / 0.75))
         o = ((p["handL"][0] + p["handR"][0]) / 2, (p["handL"][1] + p["handR"][1]) / 2 - 6)
         return p, o
-    return sit, orb
+    if t < D_UP0:
+        return sit, orb
+    up = S.stand_pose(flat(DPILE), DRUGS_X + 30)
+    up = {kk: (v[0] + 1.2 * K * math.sin(t * 37), v[1]) for kk, v in up.items()}
+    if t < D_CLIMB0:                                 # levanta-se a custo e larga a luz
+        return S.blend(sit, up, smooth((t - D_UP0) / 0.6)), ORB_REST
+    h = drugs_h(t)
+    eff = 1.0 if t < D_TOP else 0.4
+    cl = climb2(D_XW, 1, DPILE, h, t, eff)
+    if t >= D_TOP:                                   # tonto: cabeça a rodar
+        cl["head"] = (cl["head"][0] + 4 * K * math.sin(t * 5), cl["head"][1] + 3 * K * math.cos(t * 5))
+    if t >= D_SLIDE:                                 # escorrega pela parede
+        hold = climb2(D_XW, 1, DPILE, H0 + 210, t, 0.4)
+        dy = (H0 + 210) - h
+        cl = {kk: (x_, y_ + dy) for kk, (x_, y_) in hold.items()}
+    if t < D_CLIMB0 + 0.5:
+        return S.blend(up, cl, smooth((t - D_CLIMB0) / 0.5)), ORB_REST
+    if t < D_SIT:
+        return cl, ORB_REST
+    sit2, orb2 = sit_hold(DPILE, DRUGS_X, t, 0.62)
+    sit2 = {kk: (v[0] + 3 * K * math.sin(t * 2.4) * (kk == "head"), v[1]) for kk, v in sit2.items()}
+    u = smooth((t - D_SIT) / 0.6)
+    if u < 1:
+        o = (lerp(ORB_REST[0], orb2[0], u), lerp(ORB_REST[1], orb2[1], u))
+        return S.blend(cl, sit2, u), o
+    return sit2, orb2
+
+
+def draw_stars(ctx, gctx, head, t, a):
+    """Estrelas tontas à volta da cabeça."""
+    hx, hy = head
+    for i in range(5):
+        ang = t * 4.2 + i * 2 * math.pi / 5
+        x = hx + 36 * math.cos(ang)
+        y = hy - S.HEAD_R - 8 + 11 * math.sin(ang)
+        front = math.sin(ang) > 0
+        r = 9 if front else 6.5
+        al = a * (1.0 if front else 0.55)
+        ctx.save()
+        ctx.translate(x, y)
+        ctx.rotate(t * 3 + i)
+        for k in range(10):
+            rr = r if k % 2 == 0 else r * 0.42
+            th = k * math.pi / 5 - math.pi / 2
+            (ctx.move_to if k == 0 else ctx.line_to)(rr * math.cos(th), rr * math.sin(th))
+        ctx.close_path()
+        ctx.set_source_rgba(1, 0.93, 0.35, al)
+        ctx.fill()
+        ctx.restore()
+        gctx.arc(x, y, r * 1.6, 0, 2 * math.pi)
+        gctx.set_source_rgba(1, 0.85, 0.2, 0.7 * al)
+        gctx.fill()
 
 
 def orb_free(t):
@@ -558,12 +675,33 @@ def giant_hold_y(t):
     return DTOP[N_BURST_END] - 205 + 60 * squash(t)
 
 
+def catch_pose(lvl, x, hp, face):
+    """De pé, braços esticados por cima da cabeça a agarrar a pedra (hp = centro da pedra)."""
+    hip = (x, lvl - 49 * K)
+    neck = vadd(hip, S.dirv(-4 * face), S.TORSO)
+    head = vadd(neck, S.dirv(-14 * face), S.HEAD_R + 3 * K)
+    fl, fr = (x - 9 * K, lvl), (x + 9 * K, lvl)
+    hl, hr = (hp[0] - 15, hp[1] + 14), (hp[0] + 15, hp[1] + 14)
+    return body(hip, neck, head, fl, fr, hl, hr, (face, -0.3), (0, 0.4))
+
+
+def carry_pose(lvl, x, sp, u, face):
+    """A baixar-se com a pedra nas mãos até a pousar à frente dos pés (u 0..1)."""
+    b = smooth(u)
+    hip = (x - face * 5 * K * b, lvl - (49 - 20 * b) * K)
+    neck = vadd(hip, S.dirv(face * (-4 + 62 * b)), S.TORSO)
+    head = vadd(neck, S.dirv(face * (-14 + 100 * b)), S.HEAD_R + 3 * K)
+    fl, fr = (x - 9 * K, lvl), (x + 9 * K, lvl)
+    hl, hr = (sp[0] - 15, sp[1] - 4), (sp[0] + 15, sp[1] - 4)
+    return body(hip, neck, head, fl, fr, hl, hr, (face, -0.4), (-face * 0.3, 0.5))
+
+
 def disc_state(t):
-    """(pose, nível dos pés) da Discipline."""
+    """(pose, nível dos pés) da Discipline: apanha cada pedra no ar, pousa-a à frente dos pés e sobe."""
     c = WC["DISCIPLINE"]
     k = -1
     for i, tl in enumerate(DISC_T):
-        if t >= tl + (0.28 if tl < DROP else 0.02):
+        if t >= tl + 0.02:
             k = i
     xs = [c] + [STONES_D[i].x1 for i in range(len(DISC_T))]
     ls = [BOT] + DTOP
@@ -572,18 +710,28 @@ def disc_state(t):
         p = S.stand_pose(flat(lvl), x)
     else:
         tl = DISC_T[k]
-        s0, dur = (tl + 0.28, 0.5) if tl < DROP else (tl + 0.02, 0.22)
-        u = clamp((t - s0) / dur)
+        dur = 0.45 if tl < DROP else 0.22
+        u = clamp((t - tl - 0.02) / dur)
         x0, l0, x1, l1 = xs[k], ls[k], xs[k + 1], ls[k + 1]
-        p = step_pose(x0, l0, x1, l1, u) if u < 1 else S.stand_pose(flat(l1), x1)
+        face = 1 if x1 >= x0 else -1
+        p = step_pose(x0, l0, x1, l1, u, face) if u < 1 else S.stand_pose(flat(l1), x1)
         x, lvl = x1, l1
-    for s in STONES_D:                               # sacudir a pedra que lhe bate no ombro
-        if s.contact and 0 <= t - s.tc < 0.3:
-            a = (t - s.tc) / 0.3
-            sh = 3 * K * math.sin(a * 30) * (1 - a)
-            p = {kk: (v[0] + (sh if kk in ("neck", "head", "elbL", "elbR", "handL", "handR") else 0),
-                      v[1] + (2 * K * (1 - a) if kk in ("neck", "head") else 0)) for kk, v in p.items()}
-    tired = ramp(t, 13.2, 13.7) * (1 - ramp(t, DROP - 0.06, DROP + 0.04))       # cansada na pausa
+    j = k + 1                                         # a pedra seguinte: antecipar, apanhar, pousar
+    if j < len(DISC_T) and DISC_CATCH[j] is not None:
+        sj = STONES_D[j]
+        face = 1 if sj.x1 >= x else -1
+        tc, ta = sj.tc, ant_dur(DISC_CATCH[j])
+        if tc - ta <= t < tc:
+            q = catch_pose(lvl, x, sj.contact, face)
+            p = S.blend(p, q, smooth((t - (tc - ta)) / ta))
+        elif tc <= t < sj.t_land:
+            sp = sj.pos(t)
+            u = (t - tc) / (sj.t_land - tc)
+            q = carry_pose(lvl, x, sp, u, face)
+            if u < 0.15:                              # o peso da pedra a cair-lhe nas mãos
+                q = {kk: (v[0], v[1] + 3 * K * math.sin(u / 0.15 * math.pi)) for kk, v in q.items()}
+            p = q
+    tired = ramp(t, 13.2, 13.7) * (1 - ramp(t, DROP - 0.3, DROP - 0.16))     # cansada na pausa
     if tired > 0:
         q = S.knee_hold_pose(lvl, x, t * 0.7)
         q = {kk: (v[0], v[1] + 1.2 * K * math.sin(t * 6)) for kk, v in q.items()}
@@ -593,7 +741,7 @@ def disc_state(t):
         gy = giant_hold_y(t)
         sq = squash(t)
         tr = 2.5 * K * sq * math.sin(t * 41)
-        q = N.front_hold_pose(lvl, x, (x - 30 * K + tr, gy + 26), (x + 30 * K - tr, gy + 26), sq, 1.2, 26)
+        q = N.front_hold_pose(lvl, x, (x - 30 * K + tr, gy + 34), (x + 30 * K - tr, gy + 34), sq, 1.2, 26)
         if sq > 0.6:                                  # joelhos no chão
             dk = (sq - 0.6) / 0.4 * 18 * K
             q = {kk: (v[0], v[1] + (dk if kk in ("hip", "neck", "head", "elbL", "elbR") else 0)) for kk, v in q.items()}
@@ -925,7 +1073,7 @@ THOUGHTS = [  # (início, duração, quem, texto)
     (25.3, 1.5, "DISCIPLINE", "ONE MORE STEP."),
     (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.1, 1.0, "EGO", "LOOK AT ME!"),
     (26.3, 2.6, "EGO", "I'm fine."),
-    (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (21.2, 2.4, "DRUGS", "one… more…"),
+    (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (17.0, 1.8, "DRUGS", "come on…"), (D_STARS - 0.2, 2.6, "DRUGS", "so… dizzy…"),
 ]
 
 LOLS = []
@@ -963,10 +1111,15 @@ def camera(t):
     g = smooth(ramp(t, T_GIANT, T_GIANT + 0.9)) * (1 - smooth(ramp(t, T_CRACK - 0.05, T_CRACK + 0.12)))
     if g > 0:                                         # a pedra gigante: aproxima-se da Discipline
         z, fx, fy = lerp(z, 1.35, g), lerp(fx, WC["DISCIPLINE"] - 40, g), lerp(fy, DTOP[N_BURST_END] - 60, g)
+    d = smooth(ramp(t, D_TOP + 0.05, D_TOP + 0.55)) * (1 - smooth(ramp(t, 22.25, 22.8)))
+    if d > 0:                                         # zoom no Drugs tonto
+        hx, hy = drugs_pose(t)[0]["head"]
+        z, fx, fy = lerp(z, 1.75, d), lerp(fx, hx - 30, d), lerp(fy, hy + 60, d)
     e = smooth(ramp(t, T_EXIT + 0.15, DURATION))
     if e > 0:
         z, fx, fy = lerp(z, 1.1, e), lerp(fx, 540, e), lerp(fy, 900, e)
-    return z, fx, fy
+    hw, hh = W / (2 * z), H / (2 * z)                 # nunca mostrar fora do mundo
+    return z, clamp(fx, hw, W - hw), clamp(fy, hh, H - hh)
 
 
 def vblur(surf, L):
@@ -1087,6 +1240,8 @@ def main():
         ob = orb_bright(t)
         if orb is not None:
             draw_orb(ctx, gctx, orb[0], orb[1], t, ob)
+        if t >= D_STARS:
+            draw_stars(ctx, gctx, dp["head"], t, min(1.0, (t - D_STARS) / 0.25))
         disc, dlvl = disc_state(t)
         dglow = (1.0 + 0.6 * pulse * ramp(t, DROP, DROP + 0.1)) * levels["DISCIPLINE"]
         draw_char(ctx, gctx, disc, LIGHT if endk > 0.5 else COL["DISCIPLINE"], dglow + 0.5 * endk)
@@ -1128,7 +1283,7 @@ def main():
             parts.emit(WC["DISCIPLINE"], giant_hold_y(t), 70, vx=(-500, 500), vy=(-500, 100), life=(0.4, 1.0),
                        size=(1.2, 3), color=LIGHT, g=600, kind="spark")
         for s, ps in falling:
-            if ps[3] and t >= DROP:                   # rasto das pedras rápidas
+            if ps[3] and t >= DROP and (not s.contact or t < s.tc):     # rasto das pedras rápidas
                 for c, wd, al in ((gctx, 10, 0.25), (ctx, 3, 0.18)):
                     lg = cairo.LinearGradient(0, ps[1] - 140, 0, ps[1])
                     lg.add_color_stop_rgba(0, 0.75, 0.7, 0.9, 0)
