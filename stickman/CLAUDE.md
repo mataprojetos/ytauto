@@ -75,4 +75,4 @@ Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post
 ## Biblioteca de músicas
 - Variar a música entre vídeos (pedido do dono). Cada faixa em `stickman/music/` com: nome/artista (para o dono procurar na app), BPM e segundo do drop.
 - `stakillaz.mp3` · Stakillaz · ~129 BPM · drop aos 20,97 s.
-- `x_cool.mp3` · "X-Cool" (artista por confirmar) · ~83 BPM (≈167 em tempo duplo) · drop aos 14,70 s, com uma pausa curta antes (~13,5 s) · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
+- `x_cool.mp3` · **X-COOL** (nome a procurar na app; nome definido pelo dono) · ~83 BPM (≈167 em tempo duplo) · drop aos 14,70 s, com uma pausa curta antes (~13,5 s) · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
