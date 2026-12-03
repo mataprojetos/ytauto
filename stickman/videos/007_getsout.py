@@ -1070,14 +1070,14 @@ def draw_tubes(ctx, gctx, t, levels):
 
 
 THOUGHTS = [  # (início, duração, quem, texto)
-    (2.2, 2.6, "FEAR", "they're right…"), (5.6, 2.0, "FEAR", "stay down…"), (16.6, 2.2, "FEAR", "help…"),
-    (2.0, 2.0, "DISCIPLINE", "ONE MORE STEP."), (6.3, 1.8, "DISCIPLINE", "ONE MORE STEP."),
+    (2.2, 1.9, "FEAR", "they're right…"), (5.6, 1.8, "FEAR", "stay down…"), (16.6, 2.2, "FEAR", "help…"),
+    (1.9, 1.9, "DISCIPLINE", "ONE MORE STEP."), (6.3, 1.7, "DISCIPLINE", "ONE MORE STEP."),
     (10.6, 1.8, "DISCIPLINE", "ONE MORE STEP."), (13.6, 1.0, "DISCIPLINE", "one… more…"),
     (DROP + 0.35, 2.0, "DISCIPLINE", "ONE MORE STEP."), (T_GIANT + 0.55, 1.4, "DISCIPLINE", "NOT TODAY."),
-    (24.4, 1.5, "DISCIPLINE", "ONE MORE STEP."), (27.0, 1.2, "DISCIPLINE", "ONE MORE."),
-    (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.05, 0.95, "EGO", "LOOK AT ME!"),
+    (24.4, 1.5, "DISCIPLINE", "ONE MORE STEP."),
+    (4.15, 1.8, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.05, 0.95, "EGO", "LOOK AT ME!"),
     (21.4, 1.4, "EGO", "WHATEVER."),
-    (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (17.0, 1.8, "DRUGS", "come on…"), (D_STARS - 0.2, 2.6, "DRUGS", "so… dizzy…"),
+    (4.1, 2.0, "DRUGS", "just one more…"), (8.5, 1.9, "DRUGS", "just one more…"), (17.0, 1.8, "DRUGS", "come on…"), (D_STARS - 0.2, 2.6, "DRUGS", "so… dizzy…"),
 ]
 
 LOLS = []
