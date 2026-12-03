@@ -53,6 +53,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,
   `kneel_push`, `fall_back_right`); `draw_text(..., font=THIN, italic=True)`. Exemplo: `videos/005_crowd.py`
   (porta "YOUR DREAM": a frincha de luz é o placar). Texto fora da coluna dos botões (x ≤ ~905) e acima dos 18% de baixo.
+- **Poços (#007 getsout, `videos/007_getsout.py`)**: 4 poços verticais lado a lado (paredes de néon na cor de cada
+  personagem, centros x=150/360/570/780, boca y=620, fundo y=1520), cinzentos sem cara em cima das paredes a atirar
+  pedras-laje com frases negativas (Oswald). Pedras pousadas formam pilha (alternadas ±15 px = escada de frases);
+  as pedras apagam o brilho de quem está por trás (`DEST_OUT` na camada de brilho). Gancho: câmara mergulha do topo ao
+  fundo em 0,9 s (ease-out, mais rápida no frame 0) com motion blur vertical (`vblur`) e riscos; título entra ao parar
+  com tremor. Música X-COOL a começar no 0 (drop 14,70 s = drop do vídeo); depois do drop uma pedra a cada meia batida.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
