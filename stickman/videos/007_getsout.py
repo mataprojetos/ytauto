@@ -40,7 +40,7 @@ S.set_scale(1.5)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getsout_v4"
+VER = "getsout_v5"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.698, 83.35      # medido com lib/beats.py (pausa 13,5–14,4 s)
@@ -1119,9 +1119,12 @@ def camera(t):
     if d > 0:                                         # zoom no Drugs tonto
         hx, hy = drugs_pose(t)[0]["head"]
         z, fx, fy = lerp(z, 1.75, d), lerp(fx, hx - 30, d), lerp(fy, hy + 60, d)
-    r = smooth(ramp(t, 25.4, 26.5)) * (1 - smooth(ramp(t, EGO_SHOW + 0.1, EGO_SHOW + 0.45)))
-    if r > 0:                                         # corrida final: câmara no topo (Ego vs Discipline)
-        z, fx, fy = lerp(z, 1.3, r), lerp(fx, 545, r), lerp(fy, 820, r)
+    r = smooth(ramp(t, 25.3, 26.2)) * (1 - smooth(ramp(t, EGO_SHOW + 0.08, EGO_SHOW + 0.4)))
+    if r > 0:                                         # corrida final: close só no Ego e na Discipline
+        z, fx, fy = lerp(z, 1.9, r), lerp(fx, 515, r), lerp(fy, 650, r)
+    f2 = smooth(ramp(t, EGO_FALL + 0.05, EGO_FALL + 0.4)) * (1 - smooth(ramp(t, T_EXIT + 0.05, T_EXIT + 0.5)))
+    if f2 > 0:                                        # depois da queda do Ego: close na Discipline a sair
+        z, fx, fy = lerp(z, 1.6, f2), lerp(fx, WC["DISCIPLINE"], f2), lerp(fy, 600, f2)
     e = smooth(ramp(t, T_EXIT + 0.1, DURATION))
     if e > 0:
         z, fx, fy = lerp(z, 1.1, e), lerp(fx, 540, e), lerp(fy, 900, e)
