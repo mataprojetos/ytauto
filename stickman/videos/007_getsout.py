@@ -1,19 +1,21 @@
-"""Stickman #007 · "WHO GETS OUT?" — estilo NÉON, 4 poços verticais lado a lado.
+"""Stickman #007 · "WHO GETS OUT?" — estilo NÉON abstrato, 4 tubos/poços verticais lado a lado (centrados).
 
-Parábola do burro no poço (gráficos nossos). Quatro personagens presos no fundo de poços estreitos com paredes de
-néon: FEAR (roxo), EGO (azul elétrico), DISCIPLINE (dourado), DRUGS (verde ácido). No topo, bonecos cinzentos sem
-cara ("os outros") atiram pedras com frases negativas. Fear deixa-se enterrar (aos ~10 s só se vê a mão); Ego recusa
-as pedras, trepa sozinho, exibe-se e cai; Drugs agarra-se a uma "luz fácil" verde e é tapado sem lutar (o néon
-apaga-se); Discipline sacode cada pedra e põe-se em cima. Pausa da música (13,5–14,6 s): tensão, câmara a aproximar.
-DROP (14,70 s): chuva de pedras, a Discipline sobe ao ritmo (uma pedra a cada meia batida) e as frases formam uma
-escada; ~21,9 s sai para a luz (explosão dourada), os cinzentos recuam. 26 s: "WHICH ONE ARE YOU?" e corte seco.
-
-Gancho: frame 0 câmara no topo a olhar para o escuro dos poços, cai a pique (~0,9 s, motion blur + riscos) e ao
-parar entra "WHO GETS OUT?" com tremor.
+Parábola do burro no poço (gráficos nossos). FEAR (roxo), EGO (azul elétrico), DISCIPLINE (dourado) e DRUGS (verde
+ácido) presos no fundo de poços de vidro; em cima, cinzentos sem cara A FILMAR com telemóveis atiram pedras com
+frases negativas. A ação dura até ao fim (v2, pedido do dono: não revelar o vencedor cedo):
+  0–2,3 s  gancho: câmara colada à pedra "YOU'RE A JUNKIE" a cair no poço do DRUGS -> zoom out -> zoom out (os 4)
+  1–13,4 s Fear encolhe-se e é enterrada (só a mão); Ego trepa sozinho, exibe-se e cai; Drugs agarra a "luz fácil";
+           Discipline sacode cada pedra e sobe devagar
+  13,5–14,6 pausa da música: tensão, câmara a aproximar
+  14,70 DROP: chuva de pedras, a Discipline sobe a meia batida
+  18,7 pedra GIGANTE "YOU'LL NEVER MAKE IT" esmaga-a (de joelhos, "NOT TODAY.") -> 20,1 parte-a ao meio e usa as metades
+  ~23 Ego chega quase à boca primeiro, exibe-se para os telemóveis e cai até ao fundo (~24,5)
+  22,3 "WHAT IF YOU FAIL?" enterra a mão da Fear; a luz do Drugs pisca e apaga-se (~26)
+  27,66 Discipline sai para a luz (explosão dourada), cinzentos recuam -> 27,96 "WHICH ONE ARE YOU?" -> corte 28,9 s
 
 Música: X-COOL (music/x_cool.mp3) a começar no 0,00 s -> drop da música (14,70 s) = drop do vídeo. ~83,35 BPM.
 
-    python3 stickman/videos/007_getsout.py                       # -> out/getsout_v1.mp4 + preview + folha
+    python3 stickman/videos/007_getsout.py                       # -> out/getsout_v2.mp4 + preview + folha
     python3 stickman/videos/007_getsout.py --frames 0,1,8 --dump /tmp/f
 """
 import argparse
@@ -27,8 +29,8 @@ import cairo
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from lib.core import FPS, H, W, Writer, clamp, draw_text, ensure_font, lerp, ramp, smooth, text_width  # noqa: E402
-from lib.fx import Particles, add_glow_hq, add_grain, rock_texture  # noqa: E402
+from lib.core import FPS, H, W, Writer, clamp, draw_text, ensure_font, lerp, ramp, smooth, text_width, THIN  # noqa
+from lib.fx import Particles, add_glow_hq, add_grain, twinkle  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
@@ -38,7 +40,7 @@ S.set_scale(1.5)
 K = S.K
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getsout_v1"
+VER = "getsout_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.698, 83.35      # medido com lib/beats.py (pausa 13,5–14,4 s)
@@ -46,42 +48,49 @@ DROP = MUSIC_DROP                           # música a começar no 0 -> drop do
 P = 60.0 / MUSIC_BPM
 HP = P / 2
 HANDLE = "@ThePsychArena"
-DURATION = 28.0
-NF = int(round(DURATION * FPS))
 
 
 def beat(k):
     return DROP + k * P
 
 
-# ---------- layout ----------
+T_EXIT = beat(18)                     # 27,66 s: Discipline aterra lá em cima, explosão de luz
+T_ASK = T_EXIT + 0.3                  # "WHICH ONE ARE YOU?"
+DURATION = 28.9
+NF = int(round(DURATION * FPS))
+
+# ---------- layout (CENTRADO em x = 540) ----------
 TOP, BOT = 620, 1520                 # boca e fundo dos poços
-HALF = 85                            # meia largura interior
+HALF = 80                            # meia largura interior
 NAMES = ["FEAR", "EGO", "DISCIPLINE", "DRUGS"]
-WC = {"FEAR": 150, "EGO": 360, "DISCIPLINE": 570, "DRUGS": 780}
-GX = [40, 255, 465, 675, 890]        # cinzentos em cima das paredes
+WC = {"FEAR": 255, "EGO": 445, "DISCIPLINE": 635, "DRUGS": 825}
+GX = [120, 350, 540, 730, 960]       # cinzentos da frente (em cima das paredes)
+BX = [40, 245, 450, 630, 835, 1040]  # fila de trás (mais pequenos e escuros)
 COL = {"FEAR": (0.70, 0.36, 1.0), "EGO": (0.16, 0.56, 1.0), "DISCIPLINE": (1.0, 0.78, 0.22),
        "DRUGS": (0.62, 1.0, 0.10)}
-GRAY = (0.46, 0.47, 0.52)
+GRAY = (0.50, 0.51, 0.56)
 LIGHT = (1.0, 0.84, 0.45)
+GRID = (0.85, 0.22, 0.95)            # grelha néon magenta
 SH = {"FEAR": 36, "EGO": 36, "DISCIPLINE": 36, "DRUGS": 26}
 PHRASES = ["YOU CAN'T", "TOO WEAK", "NOBODY CARES", "GIVE UP", "LOSER", "NEVER"]
 TEXT_MAX_X = 905
 GRAY_SC = 0.85
+HORIZON = 330
 
-T_TITLE = 0.9
-T_PAUSE0, T_PAUSE1 = 13.45, 14.62
-T_EXIT = beat(10)                     # 21,9 s: Discipline aterra lá em cima, explosão de luz
-T_ASK = 26.0                          # "WHICH ONE ARE YOU?"
+T_TITLE = 0.9                        # a pedra do gancho bate no fundo
+T_PAUSE0 = 13.45
+T_GIANT, T_CRACK = beat(5.5), beat(7.5)      # 18,66 a pedra gigante cai-lhe em cima; 20,10 parte-a
+T_FEAR_END = beat(10.5)                      # 22,26 "WHAT IF YOU FAIL?" enterra a mão
+EGO_TOP0, EGO_SHOW, EGO_FALL = 23.2, 24.3, 25.1
 
 # ---------- pedras ----------
-DISC_T = [beat(-18.5 + 3 * i) for i in range(6)] + [DROP + i * HP for i in range(19)]
-FEAR_T = [beat(-18 + 4 * i) for i in range(4)] + [beat(0.25 + i) for i in range(6)]
-FEAR_SHAT = [beat(6.75 + i) for i in range(3)]
-EGO_SHAT = [beat(-17 + 3.5 * i) for i in range(5)] + [beat(0.5 + i) for i in range(10) if abs(beat(0.5 + i) - 18.42) > 0.3]
-EGO_HIT = 18.42
-DRUGS_T = [beat(-13) , beat(-7)] + [beat(0.5)]
-DRUGS_SHAT = [beat(1.5 + i) for i in range(9)]
+DISC_T = ([beat(-18.5 + 3 * i) for i in range(6)] + [DROP + i * HP for i in range(8)] +
+          [T_CRACK + 0.28, T_CRACK + 0.5] + [beat(8.5 + i) for i in range(9)])
+FEAR_T = [beat(-18 + 4 * i) for i in range(4)] + [T_FEAR_END]
+FEAR_SHAT = [beat(0.25 + 1.5 * i) for i in range(5)]
+EGO_SHAT = [beat(-17 + 3.5 * i) for i in range(5)] + [beat(0.75 + 2 * i) for i in range(4)]
+DRUGS_T = [T_TITLE, beat(-7), beat(0.5)]
+DRUGS_SHAT = [beat(1.5 + 1.5 * i) for i in range(7)]
 
 
 def ease_out(u, p=2.6):
@@ -89,26 +98,30 @@ def ease_out(u, p=2.6):
     return 1 - (1 - u) ** p
 
 
-class Stone:
-    _probe = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4))
+_PROBE = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4))
 
-    def __init__(self, well, idx, t_land, mode, slot=0, y1=None, x1=None, contact=None):
+
+class Stone:
+    def __init__(self, well, idx, t_land, mode, slot=0, y1=None, x1=None, contact=None, txt=None, h=34,
+                 gv=None, release=None):
         r = random.Random(hash((well, idx, round(t_land, 3))) & 0xFFFF)
         wi = NAMES.index(well)
         self.well, self.t_land, self.mode, self.slot = well, t_land, mode, slot
-        self.txt = PHRASES[(idx * 5 + wi * 2) % 6]
-        self.w = min(158, text_width(self._probe, self.txt, 17, 1.0) + 30)
-        self.h = 34
+        self.lines = (txt or PHRASES[(idx * 5 + wi * 2) % 6]).split("|")
+        self.h = h
+        tw = max(text_width(_PROBE, ln, 17, 1.0) for ln in self.lines)
+        self.w = min(152, tw + 30)
+        self.size = min(17.0, 17.0 * (self.w - 26) / tw)
         c = WC[well]
         if mode == "pile":
             sh = SH[well]
-            off = (-1) ** slot * (15 if well == "DISCIPLINE" else 9) + r.uniform(-3, 3)
+            off = (-1) ** slot * (14 if well == "DISCIPLINE" else 8) + r.uniform(-3, 3)
             lim = HALF - self.w / 2 - 2
             self.x1 = c + clamp(off, -lim, lim)
             self.y1 = BOT - sh * (slot + 0.5)
             self.a1 = r.uniform(-0.05, 0.05)
         else:
-            self.x1 = c + r.uniform(-30, 30) if x1 is None else x1
+            self.x1 = c + r.uniform(-28, 28) if x1 is None else x1
             self.y1 = y1
             self.a1 = r.uniform(-0.3, 0.3)
         gi = wi + (idx % 2)
@@ -117,30 +130,40 @@ class Stone:
         self.dir = d
         self.x0, self.y0 = GX[gi] + d * 33, TOP - 125
         fast = t_land >= DROP - 0.01
-        self.g, self.v0 = (5600.0, 900.0) if fast else (2600.0, 0.0)
-        self.contact = contact                      # (x, y) onde bate antes de escorregar (Discipline antes do drop)
+        self.g, self.v0 = gv or ((5600.0, 900.0) if fast else (2600.0, 0.0))
+        self.contact = contact
         yc = contact[1] if contact else self.y1
         self.xc = contact[0] if contact else self.x1
         self.tc = t_land - (0.24 if contact else 0.0)
         dist = max(1.0, yc - self.y0)
         self.tau = (-self.v0 + math.sqrt(self.v0 ** 2 + 2 * self.g * dist)) / self.g
-        self.t_rel = self.tc - self.tau
+        self.t_rel = self.tc - self.tau if release is None else release
         self.spin = r.uniform(-2.2, 2.2)
-        self.seed = r.randrange(1 << 20)
         self.geom = [r.uniform(4, 11) for _ in range(8)]
+        self.from_pt = None                          # metades da pedra gigante: (x, y, t_start)
+        self.hook = False
 
     def pos(self, t):
         """(x, y, ângulo, a cair?) ou None."""
-        if t < self.t_rel:
+        if self.from_pt is not None:
+            fx, fy, ts = self.from_pt
+            if t < ts:
+                return None
+            if t < self.t_land:
+                u = (t - ts) / (self.t_land - ts)
+                x = lerp(fx, self.x1, smooth(u))
+                y = lerp(fy, self.y1, u * u) - 70 * math.sin(math.pi * u)
+                return x, y, lerp(self.spin, self.a1, u), True
+        elif t < self.t_rel:
             return None
-        if t < self.tc:
+        elif t < self.tc:
             tau = t - self.t_rel
             y = self.y0 + self.v0 * tau + 0.5 * self.g * tau * tau
             u = smooth(tau / (0.55 * self.tau))
-            x = lerp(self.x0, self.xc, u) - 26 * self.dir * math.sin(math.pi * u) * 0.0
-            ang = self.spin * (tau - self.tau) + self.a1
+            x = lerp(self.x0, self.xc, u)
+            ang = self.spin * (tau - self.tau) * (0.25 if self.hook else 1) + self.a1
             return x, y, ang, True
-        if t < self.t_land:                       # escorrega do ombro para o lado
+        elif t < self.t_land:                       # escorrega do ombro para o lado
             u = (t - self.tc) / (self.t_land - self.tc)
             x = lerp(self.xc, self.x1, smooth(u))
             y = lerp(self.contact[1], self.y1, u * u) - 30 * math.sin(math.pi * u)
@@ -152,39 +175,40 @@ class Stone:
         return self.x1, self.y1 + dy, self.a1, False
 
 
-def disc_tops():
-    return [BOT - SH["DISCIPLINE"] * (k + 1) for k in range(len(DISC_T))]
-
-
-DTOP = disc_tops()
+DTOP = [BOT - SH["DISCIPLINE"] * (k + 1) for k in range(len(DISC_T))]
+N_BURST_END = 13                    # última pedra antes da gigante (slot)
 
 
 def build_stones():
     st = []
-    tmp = []
-    for k, tl in enumerate(DISC_T):           # Discipline: as 6 primeiras batem-lhe no ombro e escorregam
-        tmp.append(Stone("DISCIPLINE", k, tl, "pile", slot=k))
-    for k, s in enumerate(tmp):
-        if s.t_land < DROP:
-            prev_x = tmp[k - 1].x1 if k else WC["DISCIPLINE"]
+    xs = {}
+    for k, tl in enumerate(DISC_T):
+        s = Stone("DISCIPLINE", k, tl, "pile", slot=k)
+        xs[k] = s.x1
+        if tl < DROP:                                # antes do drop: bate-lhe no ombro e escorrega
+            prev_x = xs[k - 1] if k else WC["DISCIPLINE"]
             lvl = DTOP[k - 1] if k else BOT
-            s2 = Stone("DISCIPLINE", k, s.t_land, "pile", slot=k, contact=(prev_x + 8, lvl - 190))
-            st.append(s2)
-        else:
-            st.append(s)
+            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, contact=(prev_x + 8, lvl - 190))
+        if k in (14, 15):                            # metades da pedra gigante
+            s = Stone("DISCIPLINE", k, tl, "pile", slot=k, txt="YOU'LL NEVER" if k == 14 else "MAKE IT")
+            s.from_pt = (WC["DISCIPLINE"] + (-40 if k == 14 else 40), giant_hold_y(T_CRACK), T_CRACK + 0.04)
+        st.append(s)
     for k, tl in enumerate(FEAR_T):
-        st.append(Stone("FEAR", k, tl, "pile", slot=k))
-    nf = len(FEAR_T)
+        txt = "WHAT IF YOU FAIL?" if k == len(FEAR_T) - 1 else None
+        st.append(Stone("FEAR", k, tl, "pile", slot=k, txt=txt))
     for k, tl in enumerate(FEAR_SHAT):
-        st.append(Stone("FEAR", nf + k, tl, "shatter", y1=BOT - SH["FEAR"] * nf - 17))
+        st.append(Stone("FEAR", 10 + k, tl, "shatter", y1=BOT - SH["FEAR"] * 4 - 17))
     for k, tl in enumerate(EGO_SHAT):
         st.append(Stone("EGO", k, tl, "shatter", y1=BOT - 17))
-    hx, hy = ego_pose(EGO_HIT)["head"]
-    st.append(Stone("EGO", 99, EGO_HIT, "shatter", y1=hy - 24, x1=hx + 4))
     for k, tl in enumerate(DRUGS_T):
-        st.append(Stone("DRUGS", k, tl, "pile", slot=k))
+        if k == 0:                                   # pedra do gancho: já a cair no frame 0
+            s = Stone("DRUGS", 0, tl, "pile", slot=0, txt="YOU'RE A JUNKIE", gv=(1000.0, 420.0))
+            s.hook = True
+        else:
+            s = Stone("DRUGS", k, tl, "pile", slot=k)
+        st.append(s)
     for k, tl in enumerate(DRUGS_SHAT):
-        st.append(Stone("DRUGS", 10 + k, tl, "shatter", y1=BOT - SH["DRUGS"] * len(DRUGS_T) - 17))
+        st.append(Stone("DRUGS", 10 + k, tl, "shatter", y1=BOT - SH["DRUGS"] * 3 - 17))
     return st
 
 
@@ -201,10 +225,15 @@ def floor_at(x, t):
     return TOP
 
 
-def draw_stone(ctx, gctx, s, x, y, ang, alpha=1.0, falling=False):
-    w, h, g = s.w, s.h, s.geom
-    pts = [(-w / 2 + g[0], -h / 2), (w / 2 - g[1], -h / 2), (w / 2, -h / 2 + g[2] * 0.7), (w / 2, h / 2 - g[3] * 0.6),
-           (w / 2 - g[4], h / 2), (-w / 2 + g[5], h / 2), (-w / 2, h / 2 - g[6] * 0.6), (-w / 2, -h / 2 + g[7] * 0.7)]
+def stone_path(s, w, h):
+    g = s.geom
+    return [(-w / 2 + g[0], -h / 2), (w / 2 - g[1], -h / 2), (w / 2, -h / 2 + g[2] * 0.7), (w / 2, h / 2 - g[3] * 0.6),
+            (w / 2 - g[4], h / 2), (-w / 2 + g[5], h / 2), (-w / 2, h / 2 - g[6] * 0.6), (-w / 2, -h / 2 + g[7] * 0.7)]
+
+
+def draw_stone(ctx, gctx, s, x, y, ang, alpha=1.0, falling=False, w=None, h=None, crack=0.0):
+    w, h = w or s.w, h or s.h
+    pts = stone_path(s, w, h)
     for c in (ctx, gctx):
         c.save()
         c.translate(x, y)
@@ -223,7 +252,7 @@ def draw_stone(ctx, gctx, s, x, y, ang, alpha=1.0, falling=False):
     ctx.close_path()
     ctx.set_source_rgba(0.075, 0.075, 0.09, alpha)
     ctx.fill_preserve()
-    ctx.set_source_rgba(0.66, 0.68, 0.74, 0.95 * alpha)
+    ctx.set_source_rgba(0.68, 0.70, 0.78, 0.95 * alpha)
     ctx.set_line_width(2.4)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
     ctx.stroke()
@@ -234,7 +263,19 @@ def draw_stone(ctx, gctx, s, x, y, ang, alpha=1.0, falling=False):
     gctx.set_source_rgba(0.62, 0.64, 0.72, (0.5 if falling else 0.28) * alpha)
     gctx.set_line_width(5)
     gctx.stroke()
-    draw_text(ctx, s.txt, 0, 6, 17, (0.86, 0.86, 0.9, alpha), 1.0, "center")
+    n = len(s.lines)
+    sz = s.size
+    for j, ln in enumerate(s.lines):
+        yy = 6 * sz / 17 + (j - (n - 1) / 2) * sz * 1.15
+        draw_text(ctx, ln, 0, yy, sz, (0.88, 0.88, 0.92, alpha), 1.0, "center")
+    if crack > 0:                                    # racha no meio (pedra gigante)
+        for c, wd, rgba in ((gctx, 8, (*LIGHT, crack)), (ctx, 3, (1, 0.95, 0.8, crack))):
+            c.set_source_rgba(*rgba)
+            c.set_line_width(wd)
+            c.move_to(-2, -h / 2)
+            for dx, dy in ((6, -h / 4), (-5, 0), (5, h / 5), (-1, h / 2)):
+                c.line_to(dx, dy)
+            c.stroke()
     for c in (ctx, gctx):
         c.restore()
 
@@ -273,10 +314,6 @@ def scale_pose(p, cx, cy, s):
     return {k: (cx + (v[0] - cx) * s, cy + (v[1] - cy) * s) for k, v in p.items()}
 
 
-def jitter_pose(p, amp, rnd):
-    return {k: (v[0] + rnd.uniform(-amp, amp), v[1] + rnd.uniform(-amp, amp)) for k, v in p.items()}
-
-
 def climb_pose(xw, s, hip_y, ph):
     """A trepar a parede em xw (s = lado da parede: -1 esquerda), de lado, mãos e pés na parede."""
     bx = xw - s * 24 * K
@@ -304,7 +341,7 @@ def flail_pose(hx, hy, t):
 
 
 def crouch_pose(gy, x, k, t):
-    """FEAR: agachado, encolhido, mãos a tapar a cabeça (k 0..1 encolhe mais)."""
+    """Agachado, encolhido, mãos a tapar a cabeça (k 0..1 encolhe mais)."""
     hip = (x - 6 * K, gy - (24 - 7 * k) * K)
     neck = vadd(hip, S.dirv(52 + 18 * k), S.TORSO * (1 - 0.1 * k))
     head = vadd(neck, S.dirv(128), S.HEAD_R + 1 * K)
@@ -353,12 +390,14 @@ def step_pose(x0, l0, x1, l1, u, face=1):
 
 # ---------- personagens por tempo ----------
 EGO_XW, EGO_S = WC["EGO"] - HALF, -1
-EGO_STAND_X = WC["EGO"] - 38
+EGO_STAND_X = WC["EGO"] - 34
 H0 = 34 * K                                    # altura da anca a trepar com os pés no fundo
+EGO_H_DROP = H0 + 100
+EGO_H_TOP = H0 + 735
 
 
 def ego_h(t):
-    """Altura da anca acima do fundo enquanto trepa (ou None se não está a trepar) e o modo."""
+    """Modo e valor (altura da anca acima do fundo, ou progresso)."""
     if t < 1.0:
         return "stand", 0
     if t < 2.6:
@@ -384,16 +423,18 @@ def ego_h(t):
     if t < 13.4:
         return "climb", H0 + 100 * smooth((t - 12.3) / 1.1)
     if t < DROP:
-        return "hang", H0 + 100
-    if t < EGO_HIT:
-        return "climb", H0 + 100 + (t - DROP) * 64
-    if t < EGO_HIT + 0.5:
-        u = (t - EGO_HIT) / 0.5
-        h1 = H0 + 100 + (EGO_HIT - DROP) * 64
-        return "fall", h1 - (h1 - 10) * u * u
-    if t < 20.1:
-        return "lie", t - EGO_HIT - 0.5
-    return "sit", (t - 20.1) / 0.7
+        return "hang", EGO_H_DROP
+    if t < EGO_TOP0:
+        u = (t - DROP) / (EGO_TOP0 - DROP)
+        return "climb", lerp(EGO_H_DROP, EGO_H_TOP, 1 - (1 - u) ** 1.4)
+    if t < EGO_SHOW:
+        return "show", EGO_H_TOP
+    if t < EGO_FALL:
+        u = (t - EGO_SHOW) / (EGO_FALL - EGO_SHOW)
+        return "fall", EGO_H_TOP - (EGO_H_TOP - 10) * u * u
+    if t < 26.1:
+        return "lie", t - EGO_FALL
+    return "sit", (t - 26.1) / 0.6
 
 
 def ego_pose(t):
@@ -412,12 +453,16 @@ def ego_pose(t):
         return S.blend(a, arms_crossed(BOT, EGO_STAND_X), smooth(v))
     if mode == "cross":
         return arms_crossed(BOT, EGO_STAND_X)
-    if mode == "flex":
+    if mode in ("flex", "show"):
         p = climb_pose(EGO_XW, EGO_S, BOT - v + 2 * math.sin(t * 7), 0.0)
         n = p["neck"]
         wob = math.sin(t * 9)
         p["elbR"] = (n[0] + 22 * K, n[1] - 4 * K)
         p["handR"] = (n[0] + 20 * K, n[1] - 26 * K + 3 * K * wob)        # bíceps a exibir-se
+        if mode == "show" and t > EGO_SHOW - 0.45:                       # larga a parede para acenar
+            u = smooth((t - (EGO_SHOW - 0.45)) / 0.3)
+            p["elbL"] = (lerp(p["elbL"][0], n[0] + 18 * K, u), lerp(p["elbL"][1], n[1] - 10 * K, u))
+            p["handL"] = (lerp(p["handL"][0], n[0] + 30 * K, u), lerp(p["handL"][1], n[1] - 30 * K + 6 * K * wob, u))
         return p
     if mode == "fall":
         return flail_pose(EGO_XW + 30 * K, BOT - v, t)
@@ -443,37 +488,40 @@ def fear_pose(t):
     k = smooth(ramp(t, 2.0, 9.0))
     c = crouch_pose(BOT, FEAR_X, k, t)
     if t < 1.9:
-        p = S.stand_pose(flat(BOT), FEAR_X)
-        return S.blend(p, c, smooth((t - 1.2) / 0.7))
+        return S.blend(S.stand_pose(flat(BOT), FEAR_X), c, smooth((t - 1.2) / 0.7))
     return c
 
 
 def fear_hand(t):
     """Mão de quem já está enterrado (a sair da pilha): (base, ponta) ou None."""
-    if t < 8.3 or t > 16:
+    if t < 8.3 or t > T_FEAR_END + 0.35:
         return None
     y = lerp(BOT - 100, BOT - 192, smooth(ramp(t, 8.3, 9.6))) + 10 * smooth(ramp(t, 10.6, 14.6))
-    x = FEAR_X + 8 + 3 * math.sin(t * 3.3)
+    y -= 26 * smooth(ramp(t, 16.0, 19.0)) * (1 - 0.6 * smooth(ramp(t, 20.0, 22.0)))    # ainda tenta
+    y += 70 * smooth(ramp(t, T_FEAR_END - 0.02, T_FEAR_END + 0.3))                 # enterrada de vez
+    x = FEAR_X + 8 + 3 * math.sin(t * 3.3) + 5 * math.sin(t * 13) * ramp(t, 16, 17) * (1 - ramp(t, 21, 22))
     return (FEAR_X + 4, BOT - 92), (x, y)
 
 
 DRUGS_X = WC["DRUGS"] - 22
-T_ORB0, T_CATCH = 1.4, 2.45
+T_ORB0, T_CATCH = 1.55, 2.6
 
 
 def drugs_pose(t):
     """(pose, posição da luz verde ou None)"""
-    slump = smooth(ramp(t, 9.0, 19.0)) * 0.3
+    slump = smooth(ramp(t, 9.0, 26.5)) * 0.32
     sit, orb = sit_hold(BOT, DRUGS_X, t, slump)
-    if t < 2.0:
-        p = S.stand_pose(flat(BOT), DRUGS_X + 20)
-        return p, None
+    stand = S.stand_pose(flat(BOT), DRUGS_X + 20)
+    if t < 2.15:
+        fl = ramp(t, T_TITLE - 0.05, T_TITLE + 0.08) * (1 - ramp(t, 1.3, 1.7))   # encolhe-se com a pedra
+        if fl > 0:
+            return S.blend(stand, crouch_pose(BOT, DRUGS_X + 20, 0.0, t), 0.55 * fl), None
+        return stand, None
     reach = S.stand_pose(flat(BOT), DRUGS_X + 20, "up", t)
     if t < T_CATCH:
-        return S.blend(S.stand_pose(flat(BOT), DRUGS_X + 20), reach, smooth((t - 2.0) / 0.4)), None
-    if t < 3.2:
-        u = smooth((t - T_CATCH) / 0.75)
-        p = S.blend(reach, sit, u)
+        return S.blend(stand, reach, smooth((t - 2.15) / 0.4)), None
+    if t < 3.35:
+        p = S.blend(reach, sit, smooth((t - T_CATCH) / 0.75))
         o = ((p["handL"][0] + p["handR"][0]) / 2, (p["handL"][1] + p["handR"][1]) / 2 - 6)
         return p, o
     return sit, orb
@@ -485,6 +533,29 @@ def orb_free(t):
     tgt = ((hands["handL"][0] + hands["handR"][0]) / 2, (hands["handL"][1] + hands["handR"][1]) / 2 - 10)
     u = smooth((t - T_ORB0) / (T_CATCH - T_ORB0))
     return (lerp(WC["DRUGS"] + 10, tgt[0], u) + 14 * math.sin(t * 5) * (1 - u), lerp(TOP - 40, tgt[1], u))
+
+
+def orb_bright(t):
+    if t < 21.0:
+        return 1.0
+    if t >= 26.0:
+        return 0.0
+    fl = 0.5 + 0.5 * math.sin(t * 31) * math.sin(t * 7.3)          # a falhar, como uma lâmpada
+    return (1 - ramp(t, 21.0, 26.0)) * (0.35 + 0.65 * (fl > 0.25))
+
+
+def squash(t):
+    """0 = de pé a segurar, 1 = esmagada de joelhos."""
+    if t < T_GIANT:
+        return 0.0
+    if t < T_CRACK - 0.2:
+        return 0.9 * smooth((t - T_GIANT) / 0.35) + 0.08 * math.sin(t * 23) * ramp(t, T_GIANT + 0.4, T_GIANT + 0.6)
+    return 0.98 * (1 - smooth((t - (T_CRACK - 0.2)) / 0.22))
+
+
+def giant_hold_y(t):
+    """Altura do centro da pedra gigante enquanto a Discipline a segura (desce até ela ficar de joelhos)."""
+    return DTOP[N_BURST_END] - 205 + 60 * squash(t)
 
 
 def disc_state(t):
@@ -504,55 +575,56 @@ def disc_state(t):
         s0, dur = (tl + 0.28, 0.5) if tl < DROP else (tl + 0.02, 0.22)
         u = clamp((t - s0) / dur)
         x0, l0, x1, l1 = xs[k], ls[k], xs[k + 1], ls[k + 1]
-        if u < 1:
-            p = step_pose(x0, l0, x1, l1, u)
-        else:
-            p = S.stand_pose(flat(l1), x1)
+        p = step_pose(x0, l0, x1, l1, u) if u < 1 else S.stand_pose(flat(l1), x1)
         x, lvl = x1, l1
-    # sacudir a pedra que lhe bate no ombro
-    for s in STONES_D:
+    for s in STONES_D:                               # sacudir a pedra que lhe bate no ombro
         if s.contact and 0 <= t - s.tc < 0.3:
             a = (t - s.tc) / 0.3
             sh = 3 * K * math.sin(a * 30) * (1 - a)
             p = {kk: (v[0] + (sh if kk in ("neck", "head", "elbL", "elbR", "handL", "handR") else 0),
                       v[1] + (2 * K * (1 - a) if kk in ("neck", "head") else 0)) for kk, v in p.items()}
-    # cansada na pausa
-    tired = ramp(t, 13.2, 13.7) * (1 - ramp(t, DROP - 0.06, DROP + 0.04))
+    tired = ramp(t, 13.2, 13.7) * (1 - ramp(t, DROP - 0.06, DROP + 0.04))       # cansada na pausa
     if tired > 0:
         q = S.knee_hold_pose(lvl, x, t * 0.7)
         q = {kk: (v[0], v[1] + 1.2 * K * math.sin(t * 6)) for kk, v in q.items()}
         p = S.blend(p, q, tired)
-    # saída: salto para fora e aterragem de herói
-    if t >= T_EXIT - 0.45:
+    hold = ramp(t, T_GIANT - 0.12, T_GIANT) * (1 - ramp(t, T_CRACK + 0.05, T_CRACK + 0.25))
+    if hold > 0:                                     # a segurar a pedra gigante (de frente)
+        gy = giant_hold_y(t)
+        sq = squash(t)
+        tr = 2.5 * K * sq * math.sin(t * 41)
+        q = N.front_hold_pose(lvl, x, (x - 30 * K + tr, gy + 26), (x + 30 * K - tr, gy + 26), sq, 1.2, 26)
+        if sq > 0.6:                                  # joelhos no chão
+            dk = (sq - 0.6) / 0.4 * 18 * K
+            q = {kk: (v[0], v[1] + (dk if kk in ("hip", "neck", "head", "elbL", "elbR") else 0)) for kk, v in q.items()}
+        p = S.blend(p, q, hold)
+    if t >= T_EXIT - 0.65:                           # saída: salto para fora e aterragem de herói
         lv = DTOP[-1]
-        if t < T_EXIT - 0.32:
-            q = S.knee_hold_pose(lv, x, 0)
-            p = S.blend(p, q, smooth((t - (T_EXIT - 0.45)) / 0.13))
+        if t < T_EXIT - 0.46:
+            p = S.blend(p, S.knee_hold_pose(lv, x, 0), smooth((t - (T_EXIT - 0.65)) / 0.19))
         elif t < T_EXIT:
-            u = (t - (T_EXIT - 0.32)) / 0.32
-            dy = -150 * math.sin(math.pi * u)
-            q = S.stand_pose(flat(lv), x, "up", t)
-            p = {kk: (v[0], v[1] + dy) for kk, v in q.items()}
-        elif t < T_EXIT + 0.35:
+            u = (t - (T_EXIT - 0.46)) / 0.46
+            dy = -170 * math.sin(math.pi * u)
+            p = {kk: (v[0], v[1] + dy) for kk, v in S.stand_pose(flat(lv), x, "up", t).items()}
+        elif t < T_EXIT + 0.3:
             p = S.kneel_pose(lv, x - 10, 0)
-            p = {kk: (v[0], v[1]) for kk, v in p.items()}
         else:
-            a = S.kneel_pose(lv, x - 10, 0)
-            b = N.front_stand(lv, c, "up", t)
-            p = S.blend(a, b, smooth((t - T_EXIT - 0.35) / 0.35))
+            p = S.blend(S.kneel_pose(lv, x - 10, 0), N.front_stand(lv, c, "up", t), smooth((t - T_EXIT - 0.3) / 0.3))
         lvl = lv
     return p, lvl
 
 
-def gray_pose(i, t, rels):
-    gx = GX[i]
-    p = S.stand_pose(flat(TOP), gx)
+def gray_pose(gx, base, t, rels, sc, idx):
+    """Cinzento sem cara a filmar com o telemóvel (mão esquerda) e a atirar (mão direita). Devolve (pose, telemóvel)."""
+    p = S.stand_pose(flat(base), gx)
     n = p["neck"]
-    rest_l, rest_r = p["handL"], p["handR"]
-    best = None
+    best, last = None, None
     for r, d in rels:
         if -0.36 <= t - r <= 0.32 and (best is None or abs(t - r) < abs(t - best[0])):
             best = (r, d)
+        if r <= t:
+            last = d
+    df = (best[1] if best else last) or (1 if gx < 540 else -1)
     lean = 0.0
     if best is not None:
         r, d = best
@@ -560,32 +632,73 @@ def gray_pose(i, t, rels):
         back = (gx - d * 16 * K, n[1] - 30 * K)
         fwd = (gx + d * 26 * K, n[1] - 8 * K)
         down = (gx + d * 18 * K, n[1] + 24 * K)
+        rest = p["handR"]
         if u < 0:
             w = smooth((u + 0.36) / 0.36)
-            hand = (lerp(rest_r[0], back[0], w), lerp(rest_r[1], back[1], w))
+            hand = (lerp(rest[0], back[0], w), lerp(rest[1], back[1], w))
             lean = -d * 4 * K * w
         elif u < 0.06:
             w = u / 0.06
             hand = (lerp(back[0], fwd[0], w), lerp(back[1], fwd[1], w))
-            lean = d * 6 * K * w
+            lean = d * 7 * K * w
         else:
             w = smooth((u - 0.06) / 0.26)
             hand = (lerp(fwd[0], down[0], w), lerp(fwd[1], down[1], w))
-            lean = d * 6 * K * (1 - w)
+            lean = d * 7 * K * (1 - w)
         nk = (n[0] + lean, n[1])
         p["neck"], p["head"] = nk, (p["head"][0] + lean * 1.2, p["head"][1])
         p["elbR"], p["handR"] = J(nk, hand, S.UPPER, S.FORE, (-d, 0.6))
-        p["elbL"], p["handL"] = J(nk, (gx - d * 8 * K, n[1] + 36 * K), S.UPPER, S.FORE, (0, 1))
+    else:                                            # riem-se: abanam o corpo e apontam
+        laugh = 1.5 * K * math.sin(t * 17 + idx)
+        p["head"] = (p["head"][0], p["head"][1] + laugh)
+        p["elbR"], p["handR"] = J(p["neck"], (gx + df * 30 * K, n[1] + 6 * K + laugh), S.UPPER, S.FORE, (0, 1))
+    nk = p["neck"]
+    ph = (nk[0] + df * 16 * K, nk[1] - 12 * K + 1.2 * K * math.sin(t * 3 + idx))
+    p["elbL"], p["handL"] = J(nk, ph, S.UPPER, S.FORE, (0, 1))
     rec = ramp(t, T_EXIT, T_EXIT + 0.35)
     if rec > 0:
         away = 1 if gx > WC["DISCIPLINE"] else -1
-        q = S.stand_pose(flat(TOP), gx + away * 14)
+        q = S.stand_pose(flat(base), gx + away * 14)
         qn = (q["neck"][0] + away * 9 * K, q["neck"][1] + 3 * K)
         q["neck"], q["head"] = qn, (qn[0] + away * 3 * K, qn[1] - S.HEAD_R - 3 * K)
         q["elbL"], q["handL"] = J(qn, (qn[0] - away * 10 * K, qn[1] - 22 * K), S.UPPER, S.FORE, (away, 0.3))
         q["elbR"], q["handR"] = J(qn, (qn[0] - away * 16 * K, qn[1] - 12 * K), S.UPPER, S.FORE, (away, 0.6))
         p = S.blend(p, q, rec)
-    return scale_pose(p, gx, TOP, GRAY_SC)
+    p = scale_pose(p, gx, base, sc)
+    return p, (p["handL"], df)
+
+
+def draw_phone(ctx, gctx, hand, df, sc, t, alpha, idx, flash=0.0):
+    """Telemóvel na mão, ecrã a brilhar virado para os poços, REC vermelho a piscar."""
+    x, y = hand
+    w, h = 13 * sc, 22 * sc
+    for c in (ctx, gctx):
+        c.save()
+        c.translate(x + df * 3 * sc, y - h * 0.35)
+        c.rotate(df * 0.12)
+    ctx.rectangle(-w / 2 - 1.5, -h / 2 - 1.5, w + 3, h + 3)
+    ctx.set_source_rgba(0.05, 0.05, 0.07, alpha)
+    ctx.fill()
+    ctx.rectangle(-w / 2, -h / 2, w, h)
+    ctx.set_source_rgba(0.75, 0.88, 1.0, 0.95 * alpha)
+    ctx.fill()
+    gctx.rectangle(-w / 2 - 2, -h / 2 - 2, w + 4, h + 4)
+    gctx.set_source_rgba(0.55, 0.75, 1.0, 0.9 * alpha)
+    gctx.fill()
+    if (t * 1.6 + idx * 0.37) % 1 < 0.6:
+        ctx.arc(-w / 2 + 3.2 * sc, -h / 2 - 5 * sc, 2.6 * sc, 0, 2 * math.pi)
+        ctx.set_source_rgba(1, 0.15, 0.18, alpha)
+        ctx.fill()
+        gctx.arc(-w / 2 + 3.2 * sc, -h / 2 - 5 * sc, 5 * sc, 0, 2 * math.pi)
+        gctx.set_source_rgba(1, 0.1, 0.1, 0.8 * alpha)
+        gctx.fill()
+    for c in (ctx, gctx):
+        c.restore()
+    if flash > 0:
+        twinkle(ctx, x + df * 3 * sc, y - h * 0.35, 30 * flash * sc, (1, 1, 1, flash))
+        gctx.arc(x, y - h * 0.35, 60 * flash * sc, 0, 2 * math.pi)
+        gctx.set_source_rgba(1, 1, 1, 0.8 * flash)
+        gctx.fill()
 
 
 # ---------- desenho ----------
@@ -634,51 +747,127 @@ def draw_arm(ctx, gctx, base, tip, col, glow, t):
             c.stroke()
 
 
+def tube_path(c, nm, inset=0.0):
+    """Contorno do tubo de vidro (boca aberta em cima, fundo arredondado)."""
+    x0, x1 = WC[nm] - HALF + inset, WC[nm] + HALF - inset
+    r = 30
+    c.move_to(x0, TOP)
+    c.line_to(x0, BOT - r)
+    c.arc_negative(x0 + r, BOT - r, r, math.pi, math.pi / 2)
+    c.line_to(x1 - r, BOT)
+    c.arc_negative(x1 - r, BOT - r, r, math.pi / 2, 0)
+    c.line_to(x1, TOP)
+
+
 def static_bg():
+    """Fundo abstrato: preto-violeta, grelha fina em baixo, céu com degradê; interior dos tubos."""
     bg = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     c = cairo.Context(bg)
-    c.set_source_rgb(*N.INK)
+    c.set_source_rgb(0.010, 0.008, 0.022)
     c.paint()
-    rock = rock_texture(540, 650, 5, base=(13, 12, 14), var=7, warm=(1.0, 0.95, 1.0))
-    c.save()
-    c.rectangle(0, TOP, W, H - TOP)
-    c.clip()
-    pat = cairo.SurfacePattern(rock)
-    pat.set_extend(cairo.EXTEND_REPEAT)
-    pat.set_filter(cairo.FILTER_GOOD)
-    m = cairo.Matrix()
-    m.scale(0.5, 0.5)
-    pat.set_matrix(m)
-    c.set_source(pat)
-    c.paint_with_alpha(0.9)
-    lg = cairo.LinearGradient(0, TOP, 0, H)          # escurece em profundidade
-    lg.add_color_stop_rgba(0, 0, 0, 0, 0.0)
-    lg.add_color_stop_rgba(1, 0, 0, 0, 0.55)
-    c.set_source(lg)
-    c.paint()
-    c.restore()
-    for nm in NAMES:                                 # interior dos poços: preto mais fundo
-        x0 = WC[nm] - HALF
-        lg = cairo.LinearGradient(0, TOP, 0, BOT)
-        lg.add_color_stop_rgb(0, 0.0, 0.0, 0.0)
-        lg.add_color_stop_rgb(1, 0.016, 0.016, 0.022)
-        c.set_source(lg)
-        c.rectangle(x0, TOP, 2 * HALF, BOT - TOP)
-        c.fill()
-    lg = cairo.LinearGradient(0, 0, 0, TOP)          # céu: preto com um véu frio muito leve junto ao chão
+    lg = cairo.LinearGradient(0, 0, 0, HORIZON)       # céu: escuro em cima, violeta junto ao horizonte
     lg.add_color_stop_rgba(0, 0, 0, 0, 0)
-    lg.add_color_stop_rgba(1, 0.35, 0.38, 0.5, 0.06)
+    lg.add_color_stop_rgba(1, 0.30, 0.08, 0.40, 0.35)
     c.set_source(lg)
-    c.rectangle(0, 0, W, TOP)
+    c.rectangle(0, 0, W, HORIZON)
     c.fill()
+    lg = cairo.LinearGradient(0, HORIZON, 0, TOP)     # chão em perspetiva (por trás dos cinzentos)
+    lg.add_color_stop_rgba(0, 0.22, 0.05, 0.30, 0.45)
+    lg.add_color_stop_rgba(1, 0.02, 0.01, 0.05, 1)
+    c.set_source(lg)
+    c.rectangle(0, HORIZON, W, TOP - HORIZON)
+    c.fill()
+    lg = cairo.LinearGradient(0, TOP, 0, H)           # "terra" abstrata
+    lg.add_color_stop_rgb(0, 0.028, 0.016, 0.050)
+    lg.add_color_stop_rgb(1, 0.006, 0.004, 0.012)
+    c.set_source(lg)
+    c.rectangle(0, TOP, W, H - TOP)
+    c.fill()
+    c.set_line_width(1)                               # grelha fina
+    step = 54
+    for i in range(0, W // step + 2):
+        x = 540 + (i - W // step // 2 - 1) * step
+        c.move_to(x, TOP)
+        c.line_to(x, H)
+    for j in range(0, (H - TOP) // step + 1):
+        y = TOP + j * step
+        c.move_to(0, y)
+        c.line_to(W, y)
+    c.set_source_rgba(0.45, 0.30, 0.95, 0.07)
+    c.stroke()
+    for nm in NAMES:                                   # interior dos tubos: vidro escuro
+        tube_path(c, nm)
+        c.close_path()
+        c.set_source_rgb(0.002, 0.002, 0.006)
+        c.fill()
+        x0 = WC[nm] - HALF
+        lg = cairo.LinearGradient(x0, 0, x0 + 2 * HALF, 0)
+        for u, a in ((0.0, 0.0), (0.06, 0.08), (0.14, 0.02), (0.86, 0.0), (0.94, 0.05), (1, 0)):
+            lg.add_color_stop_rgba(u, 0.8, 0.85, 1.0, a)
+        tube_path(c, nm)
+        c.close_path()
+        c.set_source(lg)
+        c.fill()
     return bg
 
 
-def draw_wells(ctx, gctx, t, levels):
-    """Paredes de néon na cor de cada personagem (intensidade = vida da personagem)."""
+def draw_sky(ctx, gctx, t, warm):
+    """Grelha em perspetiva a correr para nós (por trás dos cinzentos) + linha do horizonte."""
+    vx = 540
+    scroll = (t * 0.55) % 1
+    col = tuple(lerp(a, b, warm) for a, b in zip(GRID, LIGHT))
+    for k in range(14):
+        u = (k + scroll) / 14
+        y = HORIZON + (TOP - HORIZON) * u ** 2.1
+        a = 0.06 + 0.32 * u
+        for c, wd, al in ((gctx, 4, a * 0.6), (ctx, 1.4, a)):
+            c.set_source_rgba(*col, al)
+            c.set_line_width(wd)
+            c.move_to(0, y)
+            c.line_to(W, y)
+            c.stroke()
+    for i in range(-14, 15):
+        for c, wd, al in ((gctx, 4, 0.12), (ctx, 1.2, 0.22)):
+            c.set_source_rgba(*col, al)
+            c.set_line_width(wd)
+            c.move_to(vx + i * 10, HORIZON)
+            c.line_to(vx + i * 150, TOP)
+            c.stroke()
+    for c, wd, al in ((gctx, 10, 0.7), (ctx, 2.0, 0.85)):
+        lg = cairo.LinearGradient(0, 0, W, 0)
+        lg.add_color_stop_rgba(0, 0.3, 0.85, 1.0, 0)
+        lg.add_color_stop_rgba(0.5, 0.3, 0.85, 1.0, al)
+        lg.add_color_stop_rgba(1, 0.3, 0.85, 1.0, 0)
+        c.set_source(lg)
+        c.set_line_width(wd)
+        c.move_to(0, HORIZON)
+        c.line_to(W, HORIZON)
+        c.stroke()
+
+
+MOTES = [(random.Random(i).uniform(0, W), random.Random(i + 99).uniform(0, H), random.Random(i + 7).uniform(8, 26),
+          random.Random(i + 3).uniform(0.8, 2.2), random.Random(i + 5).uniform(0, 6.28)) for i in range(70)]
+
+
+def draw_motes(ctx, gctx, t, k):
+    """Partículas em suspensão a subir devagar."""
+    for x0, y0, sp, r, ph in MOTES:
+        y = (y0 - t * sp) % H
+        x = x0 + 12 * math.sin(t * 0.6 + ph)
+        a = (0.25 + 0.25 * math.sin(t * 2 + ph)) * k
+        ctx.set_source_rgba(0.75, 0.65, 1.0, a)
+        ctx.arc(x, y, r, 0, 2 * math.pi)
+        ctx.fill()
+        gctx.set_source_rgba(0.6, 0.4, 1.0, a * 0.6)
+        gctx.arc(x, y, r * 2.5, 0, 2 * math.pi)
+        gctx.fill()
+
+
+def draw_tubes(ctx, gctx, t, levels):
+    """Paredes de vidro néon na cor de cada personagem (intensidade = vida da personagem), bolhas, boca do tubo."""
     lg = cairo.LinearGradient(0, 0, W, 0)
-    for u, a in ((0, 0.1), (0.5, 0.45), (1, 0.1)):
-        lg.add_color_stop_rgba(u, 0.75, 0.78, 0.88, a)
+    for u, a in ((0, 0.1), (0.5, 0.5), (1, 0.1)):
+        lg.add_color_stop_rgba(u, 0.75, 0.6, 1.0, a)
     for c, wd in ((ctx, 2), (gctx, 5)):
         c.set_source(lg)
         c.set_line_width(wd)
@@ -687,43 +876,113 @@ def draw_wells(ctx, gctx, t, levels):
         c.stroke()
     for nm in NAMES:
         col, a = COL[nm], levels[nm]
-        x0, x1 = WC[nm] - HALF, WC[nm] + HALF
         rg = cairo.RadialGradient(WC[nm], BOT, 0, WC[nm], BOT, 420)   # luz da personagem no fundo
-        rg.add_color_stop_rgba(0, *col, 0.10 * a)
+        rg.add_color_stop_rgba(0, *col, 0.12 * a)
         rg.add_color_stop_rgba(1, *col, 0)
         ctx.save()
-        ctx.rectangle(x0, TOP, 2 * HALF, BOT - TOP)
+        tube_path(ctx, nm)
+        ctx.close_path()
         ctx.clip()
         ctx.set_source(rg)
         ctx.paint()
+        r = random.Random(NAMES.index(nm))
+        for i in range(7):                            # bolhas a subir
+            bx = WC[nm] + r.uniform(-HALF + 10, HALF - 10)
+            sp = r.uniform(40, 90)
+            by = BOT - ((t * sp + r.uniform(0, 900)) % (BOT - TOP))
+            br = r.uniform(2.5, 5.5)
+            ctx.set_source_rgba(*col, 0.35 * a)
+            ctx.set_line_width(1.4)
+            ctx.arc(bx + 4 * math.sin(t * 2 + i), by, br, 0, 2 * math.pi)
+            ctx.stroke()
         ctx.restore()
-        for c, wd, al in ((gctx, 7, 0.55 * a), (ctx, 2.6, 0.35 + 0.55 * a)):
+        for c, wd, al in ((gctx, 8, 0.6 * a), (ctx, 2.6, 0.35 + 0.6 * a), (ctx, 0.9, 0.3 + 0.5 * a)):
             vg = cairo.LinearGradient(0, TOP, 0, BOT)
-            vg.add_color_stop_rgba(0, *col, al * 0.55)
-            vg.add_color_stop_rgba(1, *col, al)
+            cc = col if wd > 1 else tuple(v + (1 - v) * 0.6 for v in col)
+            vg.add_color_stop_rgba(0, *cc, al * 0.6)
+            vg.add_color_stop_rgba(1, *cc, al)
             c.set_source(vg)
             c.set_line_width(wd)
             c.set_line_join(cairo.LINE_JOIN_ROUND)
-            c.move_to(x0, TOP)
-            c.line_to(x0, BOT)
-            c.line_to(x1, BOT)
-            c.line_to(x1, TOP)
+            tube_path(c, nm)
+            c.stroke()
+        for c, wd, al in ((gctx, 6, 0.6 * a), (ctx, 2.2, 0.4 + 0.6 * a)):     # boca do tubo (elipse)
+            c.save()
+            c.translate(WC[nm], TOP)
+            c.scale(1, 0.12)
+            c.arc(0, 0, HALF, 0, 2 * math.pi)
+            c.restore()
+            c.set_source_rgba(*col, al)
+            c.set_line_width(wd)
             c.stroke()
 
 
 THOUGHTS = [  # (início, duração, quem, texto)
-    (2.2, 2.6, "FEAR", "they're right…"), (5.6, 2.0, "FEAR", "stay down…"),
+    (2.2, 2.6, "FEAR", "they're right…"), (5.6, 2.0, "FEAR", "stay down…"), (16.6, 2.2, "FEAR", "help…"),
     (2.0, 2.0, "DISCIPLINE", "ONE MORE STEP."), (6.3, 1.8, "DISCIPLINE", "ONE MORE STEP."),
     (10.6, 1.8, "DISCIPLINE", "ONE MORE STEP."), (13.6, 1.0, "DISCIPLINE", "one… more…"),
-    (DROP + 0.35, 2.4, "DISCIPLINE", "ONE MORE STEP."),
-    (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (20.4, 2.6, "EGO", "I'm fine."),
-    (3.0, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"),
+    (DROP + 0.35, 2.0, "DISCIPLINE", "ONE MORE STEP."), (T_GIANT + 0.55, 1.4, "DISCIPLINE", "NOT TODAY."),
+    (23.4, 1.6, "DISCIPLINE", "ONE MORE STEP."),
+    (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.1, 1.0, "EGO", "LOOK AT ME!"),
+    (26.3, 2.6, "EGO", "I'm fine."),
+    (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (21.2, 2.4, "DRUGS", "one… more…"),
 ]
 
+LOLS = []
+_r = random.Random(77)
+_t = 2.5
+while _t < T_EXIT - 0.5:
+    LOLS.append((_t, _r.randrange(5), _r.choice(["LOL", "HAHA", "lmao", "LOSER", "LOL"])))
+    _t += _r.uniform(1.0, 2.0)
+LOLS += [(EGO_TOP0 + 0.2, 1, "LOL"), (EGO_TOP0 + 0.5, 2, "OMG"), (EGO_FALL + 0.05, 1, "HAHAHA"), (EGO_FALL + 0.2, 0, "LMAO")]
 
-def thought_anchor(who, p):
+
+def thought_anchor(p):
     hx, hy = p["head"]
     return hx, hy - S.HEAD_R - 26
+
+
+def window(t, t0, t1, fade=0.18):
+    return min(ramp(t, t0, t0 + fade), 1 - ramp(t, t1 - fade, t1))
+
+
+def camera(t):
+    """(zoom, foco x, foco y): o foco fica no centro do ecrã."""
+    if t < T_TITLE:                                   # colada à pedra do gancho
+        x, y, _, _ = HOOK.pos(max(t, HOOK.t_rel))
+        return 3.0, x, y + 40
+    z, fx, fy = 1.0, W / 2, H / 2
+    if t < 2.4:
+        u1 = smooth(ramp(t, T_TITLE + 0.08, 1.4))     # zoom out 1: o poço do DRUGS inteiro em baixo
+        z1, fx1, fy1 = lerp(3.0, 1.75, u1), lerp(HOOK.x1, WC["DRUGS"] - 60, u1), lerp(HOOK.y1 + 40, BOT - 290, u1)
+        u2 = smooth(ramp(t, 1.65, 2.35))              # zoom out 2: os quatro
+        z, fx, fy = lerp(z1, 1.0, u2), lerp(fx1, W / 2, u2), lerp(fy1, H / 2, u2)
+    c = smooth(ramp(t, T_PAUSE0, DROP - 0.2)) * (1 - smooth(ramp(t, DROP - 0.16, DROP - 0.03)))
+    if c > 0:
+        z, fx, fy = lerp(z, 1.28, c), lerp(fx, 540, c), lerp(fy, 1180, c)
+    g = smooth(ramp(t, T_GIANT, T_GIANT + 0.9)) * (1 - smooth(ramp(t, T_CRACK - 0.05, T_CRACK + 0.12)))
+    if g > 0:                                         # a pedra gigante: aproxima-se da Discipline
+        z, fx, fy = lerp(z, 1.35, g), lerp(fx, WC["DISCIPLINE"] - 40, g), lerp(fy, DTOP[N_BURST_END] - 60, g)
+    e = smooth(ramp(t, T_EXIT + 0.15, DURATION))
+    if e > 0:
+        z, fx, fy = lerp(z, 1.1, e), lerp(fx, 540, e), lerp(fy, 900, e)
+    return z, fx, fy
+
+
+def vblur(surf, L):
+    L = int(L) | 1
+    if L < 3:
+        return
+    surf.flush()
+    buf = np.ndarray((H, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
+    view = buf[:, :W, :3]
+    c = np.cumsum(view.astype(np.float32), axis=0)
+    c = np.concatenate([np.zeros((1, W, 3), np.float32), c])
+    half = L // 2
+    r = np.arange(H)
+    i0, i1 = np.clip(r - half, 0, H), np.clip(r + half + 1, 0, H)
+    view[:] = ((c[i1] - c[i0]) / (i1 - i0)[:, None, None]).astype(np.uint8)
+    surf.mark_dirty()
 
 
 def main():
@@ -751,15 +1010,18 @@ def main():
     stones = STONES
     rels = {i: [] for i in range(len(GX))}
     for s in stones:
-        rels[s.gray].append((s.t_rel, s.dir))
+        if s.from_pt is None:
+            rels[s.gray].append((s.t_rel, s.dir))
+    rels[GIANT.gray].append((GIANT.t_rel, GIANT.dir))
 
     bg = static_bg()
-    title_a = fit_title([("WHO GETS ", (0.82, 0.82, 0.84), False), ("OUT?", GOLD, True)], 880, 92)
-    title_b = fit_title([("WHICH ONE ARE ", (0.82, 0.82, 0.84), False), ("YOU?", GOLD, True)], 880, 86)
+    title_a = fit_title([("WHO GETS ", (0.86, 0.86, 0.88), False), ("OUT?", GOLD, True)], 880, 92)
+    title_b = fit_title([("WHICH ONE ARE ", (0.86, 0.86, 0.88), False), ("YOU?", GOLD, True)], 880, 86)
 
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     final = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    scratch = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H))
     fctx = cairo.Context(final)
     writer = None if only else Writer(args.out, silent_audio=False, crf=16)
     dt = 1 / FPS
@@ -783,15 +1045,16 @@ def main():
         pulse *= 1 - 0.9 * quiet
         endk = ramp(t, T_EXIT, T_EXIT + 0.5)
 
-        fear_v = 1 - 0.75 * ramp(t, 6.0, 15.2)
-        drugs_v = 1 - 0.85 * ramp(t, 3.0, 19.0)
+        fear_v = 1 - 0.75 * ramp(t, 6.0, T_FEAR_END + 0.5)
+        drugs_v = 1 - 0.85 * ramp(t, 3.0, 26.2)
         disc_v = 0.85 + 0.35 * ramp(t, DROP, DROP + 0.3) + 0.4 * endk
-        levels = {"FEAR": fear_v, "EGO": 0.85 - 0.35 * ramp(t, EGO_HIT, EGO_HIT + 2),
+        levels = {"FEAR": fear_v, "EGO": 0.9 - 0.4 * ramp(t, EGO_FALL, EGO_FALL + 1.5),
                   "DISCIPLINE": min(1.0, disc_v), "DRUGS": drugs_v}
         levels = {k: v * (1 - 0.35 * quiet) for k, v in levels.items()}
 
-        # luz da saída (por trás de tudo)
-        if endk > 0:
+        draw_sky(ctx, gctx, t, endk)
+        draw_motes(ctx, gctx, t, 1 - 0.5 * quiet)
+        if endk > 0:                                  # luz da saída (por trás de tudo)
             lx, ly = WC["DISCIPLINE"], TOP
             rg = cairo.RadialGradient(lx, ly, 0, lx, ly, 1100)
             rg.add_color_stop_rgba(0, *LIGHT, 0.55 * endk)
@@ -803,8 +1066,8 @@ def main():
             ctx.set_source(rg)
             ctx.paint()
             ctx.restore()
-            N.god_rays(ctx, gctx, lx, ly, endk * (1.4 if t < T_EXIT + 0.6 else 1.0), t, LIGHT, n=22, length=1500)
-        draw_wells(ctx, gctx, t, levels)
+            N.god_rays(ctx, gctx, lx, ly, endk * 1.2, t, LIGHT, n=22, length=1500)
+        draw_tubes(ctx, gctx, t, levels)
 
         # --- personagens (antes das pedras: as pedras tapam-nos)
         fp = fear_pose(t)
@@ -819,11 +1082,11 @@ def main():
         dp, orb = drugs_pose(t)
         dcol = tuple(lerp(g, 0.42, 1 - drugs_v) for g in COL["DRUGS"])
         draw_char(ctx, gctx, dp, dcol, 0.95 * drugs_v, 0.8 + 0.2 * drugs_v)
-        orb_b = 1 - ramp(t, 13.0, 18.0)
         if T_ORB0 <= t < T_CATCH:
             orb = orb_free(t)
+        ob = orb_bright(t)
         if orb is not None:
-            draw_orb(ctx, gctx, orb[0], orb[1], t, orb_b)
+            draw_orb(ctx, gctx, orb[0], orb[1], t, ob)
         disc, dlvl = disc_state(t)
         dglow = (1.0 + 0.6 * pulse * ramp(t, DROP, DROP + 0.1)) * levels["DISCIPLINE"]
         draw_char(ctx, gctx, disc, LIGHT if endk > 0.5 else COL["DISCIPLINE"], dglow + 0.5 * endk)
@@ -834,26 +1097,42 @@ def main():
             ps = s.pos(t)
             if s.mode == "pile" and ps and not ps[3]:
                 draw_stone(ctx, gctx, s, ps[0], ps[1], ps[2])
-            elif ps:
+            elif ps and not (s.hook and t < T_TITLE):
                 falling.append((s, ps))
             if tp < s.t_land <= t:                    # impacto
                 if s.mode == "pile":
-                    parts.emit(s.x1, s.y1 + s.h / 2, 16, vx=(-120, 120), vy=(-120, -20), life=(0.4, 0.9),
-                               size=(1.5, 3.5), color=(0.55, 0.55, 0.6), g=200)
+                    n_ = 40 if s.hook else 16
+                    parts.emit(s.x1, s.y1 + s.h / 2, n_, vx=(-140, 140), vy=(-140, -20), life=(0.4, 0.9),
+                               size=(1.5, 3.5), color=(0.6, 0.55, 0.7), g=200)
                 else:
                     frags.emit(s.x1, s.y1, 14, vx=(-260, 260), vy=(-340, -60), life=(0.6, 1.1), size=(4, 9),
-                               color=(0.5, 0.5, 0.56), g=1500, kind="rock")
+                               color=(0.52, 0.5, 0.6), g=1500, kind="rock")
                     parts.emit(s.x1, s.y1, 18, vx=(-160, 160), vy=(-160, 0), life=(0.4, 0.8), size=(1.5, 3.5),
-                               color=(0.6, 0.6, 0.66), g=150)
+                               color=(0.6, 0.58, 0.7), g=150)
             if s.contact and tp < s.tc <= t:
                 parts.emit(s.contact[0], s.contact[1] + 14, 14, vx=(-140, 140), vy=(-110, 10), life=(0.3, 0.7),
                            size=(1.5, 3), color=(0.62, 0.6, 0.6), g=300)
+        # pedra gigante: cai, fica nas mãos dela, racha e parte-se
+        gp = GIANT.pos(t) if t < T_GIANT else None
+        if gp:
+            falling.append((GIANT, gp))
+        if T_GIANT <= t < T_CRACK + 0.04:
+            cx_ = disc["handL"][0] * 0.5 + disc["handR"][0] * 0.5
+            crack = ramp(t, T_CRACK - 0.25, T_CRACK)
+            jig = 2 * math.sin(t * 40) * squash(t)
+            draw_stone(ctx, gctx, GIANT, cx_ + jig, giant_hold_y(t), 0.02 * math.sin(t * 9), crack=crack)
+        if tp < T_GIANT <= t:
+            parts.emit(WC["DISCIPLINE"], giant_hold_y(t), 40, vx=(-220, 220), vy=(-160, 40), life=(0.4, 0.9),
+                       size=(1.5, 3.5), color=(0.65, 0.62, 0.7), g=300)
+        if tp < T_CRACK <= t:
+            parts.emit(WC["DISCIPLINE"], giant_hold_y(t), 70, vx=(-500, 500), vy=(-500, 100), life=(0.4, 1.0),
+                       size=(1.2, 3), color=LIGHT, g=600, kind="spark")
         for s, ps in falling:
-            if ps[3] and t >= DROP:                  # rasto das pedras rápidas
+            if ps[3] and t >= DROP:                   # rasto das pedras rápidas
                 for c, wd, al in ((gctx, 10, 0.25), (ctx, 3, 0.18)):
                     lg = cairo.LinearGradient(0, ps[1] - 140, 0, ps[1])
-                    lg.add_color_stop_rgba(0, 0.7, 0.72, 0.8, 0)
-                    lg.add_color_stop_rgba(1, 0.7, 0.72, 0.8, al)
+                    lg.add_color_stop_rgba(0, 0.75, 0.7, 0.9, 0)
+                    lg.add_color_stop_rgba(1, 0.75, 0.7, 0.9, al)
                     c.set_source(lg)
                     c.rectangle(ps[0] - wd / 2, ps[1] - 140, wd, 140)
                     c.fill()
@@ -866,17 +1145,20 @@ def main():
                        color=LIGHT if endk > 0 else COL["DISCIPLINE"], g=-30, kind="ember")
         mode, _ = ego_h(t)
         if mode == "slip" or (mode == "fall" and t < 10.15):
-            hx, hy = ep["handL"]
+            hy = ep["handL"][1]
             parts.emit(EGO_XW + 2, hy, 3, vx=(10, 140), vy=(-160, 40), life=(0.2, 0.45), size=(1, 2.2),
                        color=COL["EGO"], g=600, kind="spark")
-        if orb is not None and orb_b > 0.1 and rnd.random() < 0.5 * orb_b:
+        if orb is not None and ob > 0.1 and rnd.random() < 0.5 * ob:
             parts.emit(orb[0], orb[1], 1, vx=(-30, 30), vy=(-50, -10), life=(0.6, 1.2), size=(1.2, 2.4),
                        color=COL["DRUGS"], g=-20, kind="ember")
+        if tp < EGO_FALL <= t:
+            parts.emit(EGO_STAND_X, BOT - 10, 40, vx=(-200, 200), vy=(-220, -20), life=(0.4, 0.9),
+                       size=(1.5, 3.5), color=COL["EGO"], g=500, kind="spark")
         if abs(t - T_EXIT) < dt / 2:
             parts.emit(WC["DISCIPLINE"], TOP - 20, 120, vx=(-700, 700), vy=(-800, 100), life=(0.6, 1.6),
                        size=(1.5, 3.5), color=LIGHT, g=500, kind="spark")
         if t > T_EXIT and rnd.random() < 0.9:
-            parts.emit(rnd.uniform(380, 760), TOP - rnd.uniform(0, 40), 1, vx=(-40, 40), vy=(-120, -40),
+            parts.emit(rnd.uniform(400, 860), TOP - rnd.uniform(0, 40), 1, vx=(-40, 40), vy=(-120, -40),
                        life=(0.8, 1.6), size=(1.4, 3), color=LIGHT, g=-20, kind="ember")
         ps_dt = dt * (1 - 0.6 * quiet)
         parts.step(ps_dt)
@@ -884,19 +1166,33 @@ def main():
         parts.draw(ctx, gctx)
         frags.draw(ctx, gctx)
 
-        # --- os outros (cinzentos sem cara)
+        # --- os outros: fila de trás (pequena, escura) e da frente, a filmar com telemóveis
         gray_a = 1 - 0.6 * ramp(t, T_EXIT, T_EXIT + 0.6)
-        for i in range(len(GX)):
-            gp = gray_pose(i, t, rels[i])
-            S.draw_figure(ctx, gp, color=GRAY, glow=(*GRAY, 0.25), gctx=gctx, alpha=gray_a, width=3.0 * K * GRAY_SC,
-                          core=0.15)
+        show = window(t, EGO_TOP0, EGO_FALL + 0.4, 0.05)
+        for j, bx in enumerate(BX):
+            gp_, (ph_, df_) = gray_pose(bx, TOP - 46, t, [], 0.55, j + 10)
+            S.draw_figure(ctx, gp_, color=(0.30, 0.30, 0.36), glow=None, alpha=0.8 * gray_a, width=3.0 * K * 0.55,
+                          core=0.1)
+            fl_ = show * max(0.0, math.sin(t * 9 + j * 1.7)) ** 8
+            draw_phone(ctx, gctx, ph_, df_, 0.55 * 1.5, t, 0.8 * gray_a, j + 10, fl_)
+        for i, gx in enumerate(GX):
+            gp_, (ph_, df_) = gray_pose(gx, TOP, t, rels[i], GRAY_SC, i)
+            S.draw_figure(ctx, gp_, color=GRAY, glow=(*GRAY, 0.25), gctx=gctx, alpha=gray_a,
+                          width=3.0 * K * GRAY_SC, core=0.15)
+            fl_ = show * max(0.0, math.sin(t * 7 + i * 2.3)) ** 8
+            draw_phone(ctx, gctx, ph_, df_, GRAY_SC * 1.5, t, gray_a, i, fl_)
+        for t0, gi, txt in LOLS:                      # "LOL" a subir
+            age = t - t0
+            if 0 <= age < 1.1:
+                a = min(1, age / 0.1) * (1 - ramp(age, 0.6, 1.1)) * gray_a
+                draw_text(ctx, txt, GX[gi], TOP - 160 - 50 * age, 20, (0.85, 0.85, 0.92, a), 2, "center", font=THIN)
         if T_EXIT <= t < T_EXIT + 1.0:
             N.shockwave(ctx, gctx, WC["DISCIPLINE"], TOP, (t - T_EXIT) / 1.0, LIGHT, 0.9)
 
         # --- nomes por cima dos poços
         for nm in NAMES:
             a = 1.0 if nm == "DISCIPLINE" else 1 - 0.5 * ramp(t, T_EXIT, T_EXIT + 0.8)
-            N.name_tag(ctx, gctx, nm, WC[nm], TOP - 14, COL[nm], a, 22)
+            N.name_tag(ctx, gctx, nm, WC[nm], TOP - 18, COL[nm], a, 22)
 
         # --- pensamentos
         for t0, dur, who, txt in THOUGHTS:
@@ -904,14 +1200,19 @@ def main():
             if not 0 <= age < dur:
                 continue
             p = {"FEAR": fp, "EGO": ep, "DRUGS": dp, "DISCIPLINE": disc}[who]
-            x, y = thought_anchor(who, p)
+            if who == "FEAR" and fh:
+                x, y = fh[1][0], fh[1][1] - 30
+            else:
+                x, y = thought_anchor(p)
+            if who == "DISCIPLINE" and T_GIANT <= t < T_CRACK:
+                y = giant_hold_y(t) - 52
             a = min(1, age / 0.15) * (1 - ramp(age, dur - 0.3, dur))
             lines_t = txt.split("|")
-            size = 26 if who != "DISCIPLINE" or t < DROP else 30
+            size = 30 if (who == "DISCIPLINE" and t >= DROP) or txt.endswith("!") else 26
             if txt.startswith("one…"):
                 a *= 0.6
             sc = N.pop(age, 0.3)
-            wmax = max(text_width(ctx, ln, size, 1.2, N.THIN, True) for ln in lines_t)
+            wmax = max(text_width(ctx, ln, size, 1.2, THIN, True) for ln in lines_t)
             x = clamp(x, 30 + wmax / 2, TEXT_MAX_X - wmax / 2)
             y = min(y, BOT - 60) - (len(lines_t) - 1) * size
             for j, ln in enumerate(lines_t):
@@ -922,18 +1223,19 @@ def main():
 
         # --- câmara
         z, fx_, fy_ = camera(t)
-        z2, _, fy2 = camera(t + dt)
-        vel = abs(fy2 - fy_) * z               # px de ecrã por frame (aprox.)
+        _, _, fy2 = camera(t + dt)
+        vel = abs(fy2 - fy_) * z if t + dt < T_TITLE else 0.0
         shake, punch, flash = 0.0, 0.0, None
-        for t0, s_amp, p_amp, fl in ((T_TITLE, 10, 0.03, None), (DROP, 16, 0.07, (1, 1, 1, 0.16)),
-                                     (T_EXIT, 20, 0.09, (*LIGHT, 0.6))):
+        for t0, s_amp, p_amp, fl in ((T_TITLE, 16, 0.0, (1, 1, 1, 0.12)), (DROP, 16, 0.07, (1, 1, 1, 0.16)),
+                                     (T_GIANT, 22, 0.05, None), (T_CRACK, 18, 0.08, (*LIGHT, 0.25)),
+                                     (EGO_FALL, 10, 0.02, None), (T_EXIT, 20, 0.09, (*LIGHT, 0.45))):
             if t >= t0:
                 e = math.exp(-(t - t0) * 9)
                 shake = max(shake, s_amp * e)
                 punch = max(punch, p_amp * math.exp(-(t - t0) * 6))
                 if fl and t - t0 < 0.6:
                     flash = (fl[:3], fl[3] * math.exp(-(t - t0) * 7))
-        if DROP <= t < T_EXIT:                        # solavanco a cada pedra da Discipline
+        if DROP <= t < T_EXIT and not (T_GIANT <= t < T_CRACK):
             v = (t - DROP) / HP
             punch = max(punch, 0.010 * math.exp(-(v - int(v)) * HP * 12))
         sx, sy = srnd.uniform(-shake, shake), srnd.uniform(-shake, shake)
@@ -948,18 +1250,31 @@ def main():
         fctx.get_source().set_filter(cairo.FILTER_GOOD)
         fctx.paint()
         fctx.restore()
-        if vel > 4:                                  # motion blur vertical + riscos de velocidade
+        if vel > 4:                                   # motion blur vertical + riscos de velocidade
             vblur(final, min(150, vel * 0.9))
             k = clamp(vel / 80)
             for x, ph, ln, wd in lines:
                 y = ((ph - t * 3.2) % 1) * (H + ln) - ln
                 lg = cairo.LinearGradient(0, y, 0, y + ln)
                 lg.add_color_stop_rgba(0, 1, 1, 1, 0)
-                lg.add_color_stop_rgba(0.5, 0.9, 0.92, 1, 0.22 * k)
+                lg.add_color_stop_rgba(0.5, 0.9, 0.92, 1, 0.2 * k)
                 lg.add_color_stop_rgba(1, 1, 1, 1, 0)
                 fctx.set_source(lg)
                 fctx.rectangle(x, y, wd, ln)
                 fctx.fill()
+        if t < T_TITLE:                               # a pedra do gancho, nítida e grande, por cima do blur
+            hx, hy, ha, _ = HOOK.pos(max(t, HOOK.t_rel))
+            sxp, syp = W / 2 + (hx - fx_) * z + sx, H / 2 + (hy - fy_) * z + sy
+            rg = cairo.RadialGradient(sxp, syp, 0, sxp, syp, 420)
+            rg.add_color_stop_rgba(0, 0.85, 0.3, 1.0, 0.22)
+            rg.add_color_stop_rgba(1, 0.85, 0.3, 1.0, 0)
+            fctx.set_source(rg)
+            fctx.paint()
+            fctx.save()
+            fctx.translate(sxp, syp)
+            fctx.scale(z, z)
+            draw_stone(fctx, scratch, HOOK, 0, 0, ha, falling=True)
+            fctx.restore()
         if quiet > 0:
             vg = cairo.RadialGradient(W / 2, H * 0.55, 280, W / 2, H * 0.55, 1150)
             vg.add_color_stop_rgba(0, 0, 0, 0, 0)
@@ -996,7 +1311,7 @@ def main():
             os.makedirs(args.dump, exist_ok=True)
             final.write_to_png(os.path.join(args.dump, f"t{t:05.2f}.png"))
         if f in sheet_f and not only:
-            pth = os.path.join(os.path.dirname(args.sheet), f"_f{f:03d}.png")
+            pth = os.path.join(os.path.dirname(args.sheet), f"_sheet_{f:03d}.png")
             final.write_to_png(pth)
             sheet_imgs[sheet_f[f]] = pth
         if f % 90 == 0:
@@ -1019,40 +1334,6 @@ def main():
         make_sheet(sheet_imgs, args.sheet)
 
 
-def camera(t):
-    """(zoom, foco x, foco y): o foco fica no centro do ecrã."""
-    if t < T_TITLE:                                   # mergulho: rápido desde o frame 0, trava ao chegar ao fundo
-        e = ease_out(t / T_TITLE, 2.6)
-        return lerp(1.9, 1.35, e), lerp(465, 470, e), lerp(640, 1300, e)
-    z, fx, fy = 1.0, W / 2, H / 2
-    if t < 2.6:
-        u = smooth(ramp(t, 1.45, 2.5))
-        z, fx, fy = lerp(1.35, 1.0, u), lerp(470, W / 2, u), lerp(1300, H / 2, u)
-    c = smooth(ramp(t, T_PAUSE0, DROP - 0.2)) * (1 - smooth(ramp(t, DROP - 0.16, DROP - 0.03)))
-    if c > 0:
-        z, fx, fy = lerp(z, 1.3, c), lerp(fx, 500, c), lerp(fy, 1180, c)
-    e = smooth(ramp(t, T_EXIT + 0.2, DURATION))
-    if e > 0:
-        z, fx, fy = lerp(z, 1.12, e), lerp(fx, 535, e), lerp(fy, 880, e)
-    return z, fx, fy
-
-
-def vblur(surf, L):
-    L = int(L) | 1
-    if L < 3:
-        return
-    surf.flush()
-    buf = np.ndarray((H, surf.get_stride() // 4, 4), np.uint8, surf.get_data())
-    view = buf[:, :W, :3]
-    c = np.cumsum(view.astype(np.float32), axis=0)
-    c = np.concatenate([np.zeros((1, W, 3), np.float32), c])
-    half = L // 2
-    r = np.arange(H)
-    i0, i1 = np.clip(r - half, 0, H), np.clip(r + half + 1, 0, H)
-    view[:] = ((c[i1] - c[i0]) / (i1 - i0)[:, None, None]).astype(np.uint8)
-    surf.mark_dirty()
-
-
 def make_sheet(imgs, path):
     from PIL import Image, ImageDraw, ImageFont
     keys = sorted(imgs)
@@ -1070,9 +1351,17 @@ def make_sheet(imgs, path):
     print("folha:", path)
 
 
-STONES_D = [Stone("DISCIPLINE", k, tl, "pile", slot=k) for k, tl in enumerate(DISC_T)]   # posições (sem contacto)
+STONES_D = [Stone("DISCIPLINE", k, tl, "pile", slot=k) for k, tl in enumerate(DISC_T)]   # posições provisórias
 STONES = build_stones()
 STONES_D = [s for s in STONES if s.well == "DISCIPLINE"]
+HOOK = [s for s in STONES if s.hook][0]
+HOOK.t_rel = -0.12                    # já a cair no frame 0
+HOOK.tau = HOOK.tc - HOOK.t_rel
+HOOK.g = 2 * (HOOK.y1 - HOOK.y0 - HOOK.v0 * HOOK.tau) / HOOK.tau ** 2
+GIANT = Stone("DISCIPLINE", 77, T_GIANT, "shatter", txt="YOU'LL NEVER|MAKE IT", h=64,
+              y1=DTOP[N_BURST_END] - 205, x1=WC["DISCIPLINE"])
+GIANT.w = 2 * HALF - 6
+GIANT.size = 19.0
 
 
 if __name__ == "__main__":
