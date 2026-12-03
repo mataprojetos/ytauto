@@ -695,8 +695,8 @@ def draw_phone(ctx, gctx, hand, df, sc, t, alpha, idx, flash=0.0):
     for c in (ctx, gctx):
         c.restore()
     if flash > 0:
-        twinkle(ctx, x + df * 3 * sc, y - h * 0.35, 30 * flash * sc, (1, 1, 1, flash))
-        gctx.arc(x, y - h * 0.35, 60 * flash * sc, 0, 2 * math.pi)
+        twinkle(ctx, x + df * 3 * sc, y - h * 0.35, 12 * flash * sc, (1, 1, 1, 0.9 * flash))
+        gctx.arc(x, y - h * 0.35, 22 * flash * sc, 0, 2 * math.pi)
         gctx.set_source_rgba(1, 1, 1, 0.8 * flash)
         gctx.fill()
 
@@ -922,7 +922,7 @@ THOUGHTS = [  # (início, duração, quem, texto)
     (2.0, 2.0, "DISCIPLINE", "ONE MORE STEP."), (6.3, 1.8, "DISCIPLINE", "ONE MORE STEP."),
     (10.6, 1.8, "DISCIPLINE", "ONE MORE STEP."), (13.6, 1.0, "DISCIPLINE", "one… more…"),
     (DROP + 0.35, 2.0, "DISCIPLINE", "ONE MORE STEP."), (T_GIANT + 0.55, 1.4, "DISCIPLINE", "NOT TODAY."),
-    (23.4, 1.6, "DISCIPLINE", "ONE MORE STEP."),
+    (25.3, 1.5, "DISCIPLINE", "ONE MORE STEP."),
     (3.55, 2.3, "EGO", "I DON'T NEED|ANYONE"), (8.1, 1.5, "EGO", "LOOK AT ME"), (EGO_TOP0 + 0.1, 1.0, "EGO", "LOOK AT ME!"),
     (26.3, 2.6, "EGO", "I'm fine."),
     (3.2, 2.6, "DRUGS", "just one more…"), (8.8, 2.4, "DRUGS", "just one more…"), (21.2, 2.4, "DRUGS", "one… more…"),
