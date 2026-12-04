@@ -603,3 +603,57 @@ def deadlift_pose(gy, x, u, grip=True):
         elb, hand = ik2(neck, (bar[0] + dx * K, bar[1]), UPPER, FORE, bend=1)
         p["elb" + name], p["hand" + name] = elb, hand
     return p
+
+
+# ---------- #008 dream: poses extra ----------
+def hands_on_knees_pose(gy, xh, t=0.0, breath=1.0):
+    """Parado, esgotado: dobrado para a frente, uma mão em cada joelho, a arfar (vista de lado, virado para +x)."""
+    b = breath * 2.2 * K * math.sin(t * 7)
+    hip = (xh, gy - 44 * K)
+    neck = v_add(hip, v_mul(dirv(52 + 2 * math.sin(t * 7) * breath), TORSO))
+    neck = (neck[0], neck[1] + b)
+    head = v_add(neck, v_mul(dirv(80), HEAD_R + 3 * K))
+    kL, fL = ik2(hip, (xh + 14 * K, gy), THIGH, SHIN, bend=-1)
+    kR, fR = ik2(hip, (xh - 12 * K, gy), THIGH, SHIN, bend=-1)
+    p = {"hip": hip, "neck": neck, "head": head, "kneeL": kL, "footL": fL, "kneeR": kR, "footR": fR}
+    for name, kn in (("L", kL), ("R", kR)):
+        elb, hand = ik2(neck, (kn[0] + 3 * K, kn[1] - 2 * K), UPPER, FORE, bend=1)
+        p["elb" + name], p["hand" + name] = elb, hand
+    return p
+
+
+def arms_up(p, t=0.0, spread=1.0):
+    """Troca os braços de uma pose pelos braços em V no ar (vitória / exibir-se)."""
+    q = dict(p)
+    nx, ny = p["neck"]
+    s = 3 * math.sin(t * 6)
+    q["elbL"], q["handL"] = (nx - 12 * K * spread, ny - 16 * K), (nx - 20 * K * spread, ny - 36 * K + s)
+    q["elbR"], q["handR"] = (nx + 14 * K * spread, ny - 16 * K), (nx + 22 * K * spread, ny - 36 * K - s)
+    return q
+
+
+def reach_arm(p, target, side="R", amount=1.0):
+    """Estica um braço em direção a target (até onde chegar)."""
+    if amount <= 0:
+        return p
+    q = dict(p)
+    n = p["neck"]
+    d = v_sub(target, n)
+    L = v_len(d)
+    lim = (UPPER + FORE) * 0.98
+    tgt = target if L <= lim else v_add(n, v_mul(d, lim / L))
+    elb, hand = ik2(n, tgt, UPPER, FORE, bend=1)
+    q["elb" + side] = lerp_(p["elb" + side][0], elb[0], amount), lerp_(p["elb" + side][1], elb[1], amount)
+    q["hand" + side] = lerp_(p["hand" + side][0], hand[0], amount), lerp_(p["hand" + side][1], hand[1], amount)
+    return q
+
+
+def hold_front(p, target):
+    """As duas mãos a segurar algo em target (à frente do peito ou por cima da cabeça)."""
+    q = reach_arm(p, (target[0] - 6 * K, target[1] + 2 * K), "L")
+    return reach_arm(q, (target[0] + 6 * K, target[1] - 2 * K), "R")
+
+
+def reflect_pose(p, gy):
+    """Pose espelhada na vertical em torno do chão (reflexo na estrada molhada)."""
+    return {k: (v[0], 2 * gy - v[1]) for k, v in p.items()}
