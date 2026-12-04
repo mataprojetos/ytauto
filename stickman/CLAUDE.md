@@ -21,6 +21,11 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Bonecos néon, uma cor por personagem (Anger vermelho, Obsession roxo, Discipline ciano, Motivation laranja), muitas partículas.
 - Obstáculos explicam quem pára; quem pára perde o movimento da linha. Vencedor chega ~2 s antes do fim.
 - Pensamentos nascem a crescer da cabeça, ficam por cima e caem para trás para o chão.
+- **Pulsação visível ao ritmo da música em TODOS os vídeos** (regra do dono, 04/12/2026): usar as batidas reais de
+  `lib/beats.py` (`BeatSync.from_audio`; instalar `librosa` se faltar) e fazer a batida notar-se nos gráficos o vídeo todo:
+  brilho dos bonecos/objetos/títulos a pulsar em cada batida, zoom-murro leve (1–3 %) no tempo forte, riscos de velocidade
+  e luzes do cenário a piscar ao ritmo; contida antes do drop, muito mais forte no drop e depois (flash curto, tremor no
+  tempo forte, partículas em cada batida). Nada epilético: flashes curtos e moderados. Referência: `videos/008_dream.py`.
 - Pulsação ao BPM da música (`lib/beats.py` deteta BPM/drop/batidas); drop do vídeo no segundo escolhido para esse vídeo (indicar sempre ao dono o segundo do vídeo e o segundo de início da música na app).
   **Música: SEMPRE a do Stakillaz** (`music/stakillaz.mp3`) nas pré-visualizações e no cronometrar dos vídeos (pedido do dono, 29/11/2026);
   não usar as faixas de `music_testes/` salvo pedido explícito.
@@ -53,6 +58,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - Código: `lib/neon.py` (fundo, chão, `reflect`, `neon_title`, `day_counter`, `name_tag`, `thought`, `push_left`,
   `kneel_push`, `fall_back_right`); `draw_text(..., font=THIN, italic=True)`. Exemplo: `videos/005_crowd.py`
   (porta "YOUR DREAM": a frincha de luz é o placar). Texto fora da coluna dos botões (x ≤ ~905) e acima dos 18% de baixo.
+- **Corrida dos sonhos (#008 dream, `videos/008_dream.py`)**: néon em 4 faixas horizontais com cidade em parallax
+  (`lib/city.py`: prédios com aro néon, janelas em 2 grupos a piscar em batidas alternadas, candeeiros a bater, riscos de
+  velocidade); estrela dourada com asas e "DREAM" (`neon.dream_star`) que foge à frente de cada um, medidor "GAP 12 m";
+  poses `stick.hands_on_knees_pose`, `arms_up`, `reach_arm`, `hold_front`, `reflect_pose` (reflexo na estrada).
+  Cores: Motivation azul, Ego azul elétrico, Obsession dourado intenso/laranja, Discipline dourado. Stakillaz a começar
+  aos 3,97 s (drop 17,00 s).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

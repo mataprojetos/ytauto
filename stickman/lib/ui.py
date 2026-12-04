@@ -150,3 +150,28 @@ def _neon_thought(ctx, gctx, txt, x, y, ang, sc, size, col, alpha, pulse, rnd, s
             else:
                 draw_text(c, txt, 0, 0, size, (*rgb, a), sp, "center", jitter=jit)
         c.restore()
+
+
+def fit_title(parts, max_w=900, size=78, spacing=3.5, height=260, base=205, sx=0.94):
+    """make_title que encolhe a letra até o título caber em max_w (centrado)."""
+    probe = cairo.Context(cairo.ImageSurface(cairo.FORMAT_ARGB32, 4, 4))
+    total = sum(text_width(probe, p[0], size, spacing) for p in parts) * sx
+    if total > max_w:
+        k = max_w / total
+        size, spacing = size * k, spacing * k
+    return make_title(parts, height, size, spacing, base, sx)
+
+
+def draw_tag(ctx, name, x, y, alpha=1.0, size=22, col=RED):
+    """Nome no estilo do canal (Oswald, vermelho, triângulo à esquerda), centrado em x, y = linha de base."""
+    w = text_width(ctx, name, size, 2.2)
+    x0 = x - (w + 14) / 2
+    ctx.move_to(x0, y - size * 0.62)
+    ctx.line_to(x0 + 7, y - size * 0.40)
+    ctx.line_to(x0, y - size * 0.18)
+    ctx.close_path()
+    ctx.set_source_rgba(*col, 0.9 * alpha)
+    ctx.fill()
+    draw_text(ctx, name, x0 + 16, y + 2, size, (0, 0, 0, 0.75 * alpha), 2.2)
+    draw_text(ctx, name, x0 + 14, y, size, (*col, alpha), 2.2)
+    return w + 14
