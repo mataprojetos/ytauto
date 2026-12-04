@@ -62,8 +62,18 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   (`lib/city.py`: prédios com aro néon, janelas em 2 grupos a piscar em batidas alternadas, candeeiros a bater, riscos de
   velocidade); estrela dourada com asas e "DREAM" (`neon.dream_star`) que foge à frente de cada um, medidor "GAP 12 m";
   poses `stick.hands_on_knees_pose`, `arms_up`, `reach_arm`, `hold_front`, `reflect_pose` (reflexo na estrada).
-  Cores: Motivation azul, Ego azul elétrico, Obsession dourado intenso/laranja, Discipline dourado. Stakillaz a começar
-  aos 3,97 s (drop 17,00 s).
+  v2/v3 (pedido do dono): **cores e letras do #005 lift** (Ego rosa-vermelho, Motivation amarelo, Discipline ciano,
+  Obsession roxo; nomes a vermelho em Oswald, valores grandes na cor da personagem com néon, título Oswald metalizado
+  prata + palavra-chave dourada, pensamentos em Oswald na cor da personagem); **foco de luz de teatro** (cone de cima +
+  elipse no chão, resto da faixa escurece) em quem diz uma frase; **imagem descida** (título a começar ~y 240, faixas
+  505–1570) porque o topo fica tapado em muitos telemóveis. Final v3 (32 s): zoom a mergulhar na cabeça da Obsession ->
+  **cena em primeira pessoa** (`lib/fpv.py`: estrada néon em perspetiva, braços a balançar, candeeiros/riscos a bater,
+  visão em túnel) com a mensagem ao fundo da estrada a crescer; as linhas **somam-se** (nenhuma sai):
+  "MORE WILL NEVER / BE ENOUGH. / WHICH ONE ARE YOU?" e depois pop-up LIKE -> LIKED e FOLLOW -> FOLLOWING ✓.
+  Stakillaz a começar aos 3,97 s (drop 17,00 s).
+- **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
+  quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
+  manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
