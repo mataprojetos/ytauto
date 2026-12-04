@@ -17,7 +17,7 @@ Which one are you? 👇
 motivation vs discipline, motivation, discipline, obsession, ego, dreams, chase your dreams, mindset, self improvement, psychology, stickman animation, stickman, animation, neon animation, who catches their dream, which one are you, personality types, consistency, never give up, success mindset, shorts, ThePsychArena
 
 ## Comentário fixado
-I used to think catching a dream took speed. Now I think it takes staying at the same pace long after it stops being exciting.
+Dreams don't run from the fast. They run from the inconsistent. Which one have you been?
 
 ## Música
 Na app: STAKILLAZ, começar no segundo 3,97 (≈ 0:04) para o drop cair aos 17 s. Vídeo de 32 s.
