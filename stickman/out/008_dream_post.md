@@ -1,7 +1,7 @@
 # Stickman #008 · Who Catches Their Dream?: texto para publicar
 
 ## Título
-Motivation vs Ego vs Obsession vs Discipline: Who Catches Their Dream? ⭐ #motivation #discipline
+Your dream isn't running away. It's waiting to see if you stop. ⭐ #discipline #mindset
 
 ## Descrição
 Motivation sprinted, got inches away… and quit, out of breath.
