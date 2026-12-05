@@ -80,6 +80,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Canais da câmara por chaves `pchip` (YAW/PITCH/ROLL/LEAN/FOCAL); rolar = pitch a dar 360°. Render em paralelo
   (segmentos por processo, tudo função de t) ~3,5 min. Texto desenhado depois do zoom-murro.
   Cores: Motivation azul, Fear roxo, Ego azul elétrico, Discipline dourado. Frase: "WOULD YOU RISK IT ALL / FOR YOUR DREAM?".
+  v2 (pedido do dono): **sem olhar para trás durante o salto** (a câmara olha para o vazio e depois para a aterragem);
+  **prédios mais bem feitos**: janelas em grelha por andar (`Box`; `detail=True` nos prédios perto = janelas 3D com
+  caixilho, vidros apagados, linhas de andar e cornija), faces laterais mais escuras e degradê vertical, faixas néon
+  nos cantos, andares recuados e antenas com luz vermelha a piscar à batida; prédio de destino com muro baixo de aro
+  rosa, juntas no chão, ar condicionado com ventoinha (`Fan`), depósito de água (`Prism`), antena e letreiro vertical
+  "HOTEL" (`Sign`). Sapatilhas vistas de cima (`_shoe_pts`) e calças como faixas; braços no salto a abanar ao vento.
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).

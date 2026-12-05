@@ -36,7 +36,7 @@ from lib.cam3d import Cam, head_motion, shake, step_bob  # noqa: E402
 S.set_scale(1.0)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "jump_v1"
+VER = "jump_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -66,40 +66,62 @@ SYNC = None                  # BeatSync (definido em main antes de criar os proc
 
 
 # ======================= cena 3D (fixa) =======================
+WARM = (1.0, 0.80, 0.50)
+COOL = (0.55, 0.80, 1.0)
+_NORMAL = {"z0": (2, -1), "z1": (2, 1), "x0": (0, -1), "x1": (0, 1)}
+
+
 class Box:
+    """Prédio/caixa: faces escuras com janelas em grelha (2 grupos a piscar em batidas alternadas), aro néon,
+    faixas néon verticais nos cantos, antena com luz vermelha. detail=True (prédios perto): janelas em 3D
+    com caixilho, vidros apagados e linhas de cada andar."""
+
     def __init__(self, x0, x1, y0, y1, z0, z1, face=(0.028, 0.03, 0.045), top=(0.05, 0.05, 0.07),
-                 edge=None, edge_a=0.5, rnd=None, win=1.0, kind="city"):
+                 edge=None, edge_a=0.5, rnd=None, win=1.0, kind="city", detail=False, strips=None, antenna=None,
+                 floor_h=3.3, col_w=2.6):
         self.b = (x0, x1, y0, y1, z0, z1)
         self.face, self.top, self.edge, self.edge_a, self.kind = face, top, edge, edge_a, kind
+        self.detail, self.strips, self.antenna = detail, strips, antenna
+        self.floor_h, self.col_w = floor_h, col_w
         self.win = {}
         if rnd is not None and win > 0:
             self._windows(rnd, win)
 
     def _windows(self, r, dens):
         x0, x1, y0, y1, z0, z1 = self.b
+        fh, cw = self.floor_h, self.col_w
         for face in ("z0", "z1", "x0", "x1"):
             wdt = (x1 - x0) if face[0] == "z" else (z1 - z0)
-            n = int(wdt * (y1 - y0) / 14 * dens)
-            n = min(n, 140)
-            pts, grp, col = [], [], []
-            cols, rows = max(1, int(wdt / 3)), max(1, int((y1 - y0) / 3.4))
-            for _ in range(n):
-                u = (r.randrange(cols) + 0.5) / cols
-                v = (r.randrange(rows) + 0.5) / rows
-                y = y0 + v * (y1 - y0)
-                if face == "z0":
-                    p = (x0 + u * (x1 - x0), y, z0 - 0.05)
-                elif face == "z1":
-                    p = (x0 + u * (x1 - x0), y, z1 + 0.05)
-                elif face == "x0":
-                    p = (x0 - 0.05, y, z0 + u * (z1 - z0))
-                else:
-                    p = (x1 + 0.05, y, z0 + u * (z1 - z0))
-                pts.append(p)
-                grp.append(r.random() < 0.5)
-                col.append(r.random() < 0.65)
+            cols = max(1, int(wdt / cw))
+            rows = max(1, int((y1 - y0 - 1.2) / fh))
+            pts, grp, warm, lit = [], [], [], []
+            p_lit = clamp(0.38 * dens, 0.05, 0.85)
+            for i in range(cols):
+                u = (i + 0.5) / cols
+                for j in range(rows):
+                    on = r.random() < p_lit
+                    if not on and not self.detail:
+                        continue
+                    y = y0 + 1.2 + (j + 0.55) * fh
+                    if y > y1 - 0.8:
+                        continue
+                    if face == "z0":
+                        p = (x0 + u * (x1 - x0), y, z0 - 0.04)
+                    elif face == "z1":
+                        p = (x0 + u * (x1 - x0), y, z1 + 0.04)
+                    elif face == "x0":
+                        p = (x0 - 0.04, y, z0 + u * (z1 - z0))
+                    else:
+                        p = (x1 + 0.04, y, z0 + u * (z1 - z0))
+                    pts.append(p)
+                    grp.append(r.random() < 0.5)
+                    warm.append(r.random() < 0.65)
+                    lit.append(on)
+            if len(pts) > 220 and not self.detail:
+                idx = sorted(r.sample(range(len(pts)), 220))
+                pts, grp, warm, lit = ([a[k] for k in idx] for a in (pts, grp, warm, lit))
             if pts:
-                self.win[face] = (np.array(pts), np.array(grp), np.array(col))
+                self.win[face] = (np.array(pts), np.array(grp), np.array(warm), np.array(lit))
 
     def dist(self, c):
         x0, x1, y0, y1, z0, z1 = self.b
@@ -125,43 +147,48 @@ class Box:
         x0, x1, y0, y1, z0, z1 = self.b
         c = cam.pos
         vis = self.faces(c)
-        quads = [(q, self.face) for _, q in vis]
+        quads = []
+        for name, q in vis:      # faces laterais um pouco mais escuras (dá volume)
+            k = 1.0 if name[0] == "z" else 0.75
+            quads.append((q, tuple(v * k for v in self.face)))
         if c[1] > y1:
             quads.append(([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], self.top))
         for quad, rgb in quads:
-            ctx.set_source_rgb(*rgb)
+            if quad is quads[-1][0] and c[1] > y1:
+                ctx.set_source_rgb(*rgb)
+            else:              # degradê vertical: base mais escura (bruma da rua), topo com luz da cidade
+                pa, pb = cam.pt((quad[0][0], y1, quad[0][2])), cam.pt((quad[0][0], y0, quad[0][2]))
+                if pa and pb and abs(pb[1] - pa[1]) > 1:
+                    lg = cairo.LinearGradient(0, pa[1], 0, pb[1])
+                    lg.add_color_stop_rgb(0, *(min(1, v * 1.5) for v in rgb))
+                    lg.add_color_stop_rgb(1, *(v * 0.5 for v in rgb))
+                    ctx.set_source(lg)
+                else:
+                    ctx.set_source_rgb(*rgb)
             if cam.poly(ctx, quad):
                 ctx.fill()
                 occlude(gctx, cam, quad)
-        # janelas (2 grupos a piscar em batidas alternadas)
         on = beat_i % 2 == 0
-        for name, _ in vis:
+        for name, quad in vis:
+            if self.detail:
+                self._ledges(ctx, cam, name, light)
             if name not in self.win:
                 continue
-            pts, grp, warm = self.win[name]
-            sx, sy, z, ok = cam.project(pts)
-            ok &= (sx > -20) & (sx < W + 20) & (sy > -20) & (sy < H + 20)
-            if not ok.any():
-                continue
-            sz = np.clip(cam.f * 0.42 / np.maximum(z, 0.1), 1.1, 16)
-            for g in (True, False):
-                for wm in (True, False):
-                    m = ok & (grp == g) & (warm == wm)
-                    if not m.any():
-                        continue
-                    a = light * (0.55 + (0.45 * pulse if g == on else 0.0))
-                    rgb = (1.0, 0.80, 0.50) if wm else (0.55, 0.80, 1.0)
-                    ctx.set_source_rgba(*rgb, clamp(a))
-                    for X, Y, s in zip(sx[m], sy[m], sz[m]):
-                        ctx.rectangle(X - s * 0.4, Y - s * 0.5, s * 0.8, s)
-                    ctx.fill()
-                    big = m & (sz > 4)
-                    if big.any():
-                        gctx.set_source_rgba(*rgb, clamp(a) * 0.5)
-                        for X, Y, s in zip(sx[big], sy[big], sz[big]):
-                            gctx.rectangle(X - s * 0.6, Y - s * 0.7, s * 1.2, s * 1.4)
-                        gctx.fill()
-        # aro néon do telhado
+            if self.detail:
+                self._windows3d(ctx, gctx, cam, name, light, pulse, on)
+            else:
+                self._windows2d(ctx, gctx, cam, name, light, pulse, on)
+        if self.strips is not None:
+            corners = []
+            for name, _ in vis:
+                corners += {"z0": [(x0, z0), (x1, z0)], "z1": [(x0, z1), (x1, z1)],
+                            "x0": [(x0, z0), (x0, z1)], "x1": [(x1, z0), (x1, z1)]}[name]
+            for (cx_, cz_) in set(corners):
+                for cc, wd, a in ((gctx, 7 + 4 * pulse, 0.75 * (0.6 + 0.4 * pulse)), (ctx, 2.2, 0.95)):
+                    cc.set_source_rgba(*self.strips, clamp(a * light))
+                    cc.set_line_width(wd)
+                    if cam.line(cc, (cx_, y0 + 6, cz_), (cx_, y1, cz_)):
+                        cc.stroke()
         if self.edge is not None:
             pts = [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]
             for cc, wd, a in ((gctx, 5 + 3 * pulse, self.edge_a * (0.6 + 0.4 * pulse)), (ctx, 1.6, self.edge_a)):
@@ -169,6 +196,230 @@ class Box:
                 cc.set_line_width(wd)
                 if cam.polyline(cc, pts, closed=True):
                     cc.stroke()
+        if self.antenna is not None:
+            ax, az, ah = self.antenna
+            ctx.set_source_rgba(0.35, 0.35, 0.42, 0.9)
+            ctx.set_line_width(1.5)
+            if cam.line(ctx, (ax, y1, az), (ax, y1 + ah, az)):
+                ctx.stroke()
+            p = cam.pt((ax, y1 + ah, az))
+            if p:
+                blink = 0.25 + 0.75 * (beat_i % 2 == (int(ax) % 2)) * (0.5 + 0.5 * pulse)
+                rr = clamp(cam.f * 0.35 / p[2], 1.5, 14)
+                gctx.set_source_rgba(1.0, 0.15, 0.15, blink * light)
+                gctx.arc(p[0], p[1], rr * 3, 0, 2 * math.pi)
+                gctx.fill()
+                ctx.set_source_rgba(1.0, 0.35, 0.3, blink * light)
+                ctx.arc(p[0], p[1], rr, 0, 2 * math.pi)
+                ctx.fill()
+
+    def _ledges(self, ctx, cam, name, light):
+        x0, x1, y0, y1, z0, z1 = self.b
+        if name[0] == "z":
+            zz = z0 - 0.03 if name == "z0" else z1 + 0.03
+            seg = lambda y: ((x0, y, zz), (x1, y, zz))
+        else:
+            xx = x0 - 0.03 if name == "x0" else x1 + 0.03
+            seg = lambda y: ((xx, y, z0), (xx, y, z1))
+        ctx.set_source_rgba(0.55, 0.55, 0.7, 0.16 * light)
+        ctx.set_line_width(1.2)
+        y = y0 + 1.2
+        while y < y1 - 0.4:
+            cam.line(ctx, *seg(y))
+            y += self.floor_h
+        ctx.stroke()
+        ctx.set_source_rgba(0.8, 0.8, 0.95, 0.30 * light)    # cornija
+        ctx.set_line_width(2.4)
+        if cam.line(ctx, *seg(y1 - 0.35)):
+            ctx.stroke()
+
+    def _windows2d(self, ctx, gctx, cam, name, light, pulse, on):
+        pts, grp, warm, lit = self.win[name]
+        sx, sy, z, ok = cam.project(pts)
+        ok &= (sx > -20) & (sx < W + 20) & (sy > -20) & (sy < H + 20)
+        if not ok.any():
+            return
+        ax, sg = _NORMAL[name]
+        d = pts - cam.pos
+        fs = np.abs(d[:, ax]) / (np.linalg.norm(d, axis=1) + 1e-6)          # encurtamento da face
+        zz = np.maximum(z, 0.1)
+        ww = np.clip(cam.f * 1.0 / zz * (0.25 + 0.75 * fs), 0.8, 14)
+        hh = np.clip(cam.f * 1.4 / zz, 1.0, 20)
+        for g in (True, False):
+            for wm in (True, False):
+                m = ok & (grp == g) & (warm == wm)
+                if not m.any():
+                    continue
+                a = light * (0.55 + (0.45 * pulse if g == on else 0.0))
+                rgb = WARM if wm else COOL
+                ctx.set_source_rgba(*rgb, clamp(a))
+                for X, Y, w_, h_ in zip(sx[m], sy[m], ww[m], hh[m]):
+                    ctx.rectangle(X - w_ / 2, Y - h_ / 2, w_, h_)
+                ctx.fill()
+                big = m & (hh > 5)
+                if big.any():
+                    gctx.set_source_rgba(*rgb, clamp(a) * 0.45)
+                    for X, Y, w_, h_ in zip(sx[big], sy[big], ww[big], hh[big]):
+                        gctx.rectangle(X - w_ * 0.7, Y - h_ * 0.7, w_ * 1.4, h_ * 1.4)
+                    gctx.fill()
+
+    def _windows3d(self, ctx, gctx, cam, name, light, pulse, on):
+        pts, grp, warm, lit = self.win[name]
+        sx, sy, z, ok = cam.project(pts)
+        ok &= (sx > -200) & (sx < W + 200) & (sy > -200) & (sy < H + 200)
+        hw, hh = 0.65, 0.85
+        for i in np.nonzero(ok)[0]:
+            x, y, zc = pts[i]
+            if name[0] == "z":
+                q = [(x - hw, y - hh, zc), (x + hw, y - hh, zc), (x + hw, y + hh, zc), (x - hw, y + hh, zc)]
+            else:
+                q = [(x, y - hh, zc - hw), (x, y - hh, zc + hw), (x, y + hh, zc + hw), (x, y + hh, zc - hw)]
+            if lit[i]:
+                rgb = WARM if warm[i] else COOL
+                a = clamp(light * (0.6 + (0.4 * pulse if grp[i] == on else 0.0)))
+                ctx.set_source_rgba(*rgb, a)
+                if cam.poly(ctx, q):
+                    ctx.fill()
+                gctx.set_source_rgba(*rgb, a * 0.55)
+                if cam.poly(gctx, q):
+                    gctx.fill()
+                ctx.set_source_rgba(0.02, 0.02, 0.03, 0.8)           # caixilho (cruz)
+                ctx.set_line_width(1.4)
+                d = cam.line(ctx, ((q[0][0] + q[1][0]) / 2, y - hh, (q[0][2] + q[1][2]) / 2),
+                             ((q[0][0] + q[1][0]) / 2, y + hh, (q[0][2] + q[1][2]) / 2))
+                d |= cam.line(ctx, (q[0][0], y + 0.2, q[0][2]), (q[1][0], y + 0.2, q[1][2]))
+                if d:
+                    ctx.stroke()
+            else:
+                ctx.set_source_rgba(0.08, 0.09, 0.14, 0.9)
+                if cam.poly(ctx, q):
+                    ctx.fill()
+                ctx.set_source_rgba(0.35, 0.4, 0.6, 0.18 * light)      # reflexo no vidro
+                ctx.set_line_width(1.0)
+                if cam.line(ctx, q[0], q[2]):
+                    ctx.stroke()
+
+
+class Prism:
+    """Prisma de n lados (depósito de água): faces com normais (só as viradas para a câmara), aros néon."""
+
+    def __init__(self, cx, cz, r, y0, y1, n=10, face=(0.06, 0.055, 0.07), edge=(0.2, 0.9, 1.0), legs=None):
+        self.cx, self.cz, self.r, self.y0, self.y1, self.n = cx, cz, r, y0, y1, n
+        self.face, self.edge, self.legs = face, edge, legs
+        self.b = (cx - r, cx + r, legs if legs is not None else y0, y1, cz - r, cz + r)
+
+    dist = Box.dist
+
+    def draw(self, ctx, gctx, cam, light, pulse, beat_i):
+        c = cam.pos
+        if self.legs is not None:
+            ctx.set_source_rgba(0.4, 0.4, 0.5, 0.8)
+            ctx.set_line_width(2)
+            for a in (0.8, 2.4, 3.9, 5.5):
+                x, z = self.cx + self.r * 0.8 * math.cos(a), self.cz + self.r * 0.8 * math.sin(a)
+                cam.line(ctx, (x, self.legs, z), (x, self.y0, z))
+            ctx.stroke()
+        ring = [(self.cx + self.r * math.cos(2 * math.pi * i / self.n), self.cz + self.r * math.sin(2 * math.pi * i / self.n))
+                for i in range(self.n)]
+        for i in range(self.n):
+            (ax, az), (bx, bz) = ring[i], ring[(i + 1) % self.n]
+            mx, mz = (ax + bx) / 2, (az + bz) / 2
+            if (c[0] - mx) * (mx - self.cx) + (c[2] - mz) * (mz - self.cz) <= 0:
+                continue
+            q = [(ax, self.y0, az), (bx, self.y0, bz), (bx, self.y1, bz), (ax, self.y1, az)]
+            shade = 0.7 + 0.5 * max(0, math.cos(math.atan2(mz - self.cz, mx - self.cx) + 2.2))
+            ctx.set_source_rgb(*(v * shade for v in self.face))
+            if cam.poly(ctx, q):
+                ctx.fill()
+                occlude(gctx, cam, q)
+        if c[1] > self.y1:
+            q = [(x, self.y1, z) for x, z in ring]
+            ctx.set_source_rgb(*(v * 1.3 for v in self.face))
+            if cam.poly(ctx, q):
+                ctx.fill()
+                occlude(gctx, cam, q)
+        for y, a in ((self.y1, 0.9), (self.y0 + (self.y1 - self.y0) * 0.5, 0.35), (self.y0, 0.5)):
+            pts = [(x, y, z) for x, z in ring]
+            for cc, wd, al in ((gctx, 5 + 3 * pulse, a * 0.7), (ctx, 1.6, a)):
+                cc.set_source_rgba(*self.edge, al * light)
+                cc.set_line_width(wd)
+                if cam.polyline(cc, pts, closed=True):
+                    cc.stroke()
+
+
+class Fan(Box):
+    """Unidade de ar condicionado no telhado: caixa com ventoinha (círculo néon a rodar no topo)."""
+
+    def draw(self, ctx, gctx, cam, light, pulse, beat_i):
+        super().draw(ctx, gctx, cam, light, pulse, beat_i)
+        x0, x1, y0, y1, z0, z1 = self.b
+        cx, cz, r = (x0 + x1) / 2, (z0 + z1) / 2, min(x1 - x0, z1 - z0) * 0.36
+        if cam.pos[1] <= y1:
+            return
+        pts = [(cx + r * math.cos(a), y1 + 0.01, cz + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 16)]
+        ctx.set_source_rgba(0.6, 0.65, 0.75, 0.55 * light)
+        ctx.set_line_width(1.5)
+        cam.polyline(ctx, pts, closed=True)
+        for k in range(3):
+            a = SPIN[0] * 9 + k * 2.09
+            cam.line(ctx, (cx, y1 + 0.01, cz), (cx + r * 0.9 * math.cos(a), y1 + 0.01, cz + r * 0.9 * math.sin(a)))
+        ctx.stroke()
+
+
+SPIN = [0.0]       # tempo atual (para as ventoinhas)
+
+
+class RoofGrid:
+    """Juntas do chão do telhado (dão textura e sensação de velocidade)."""
+
+    def __init__(self, x0, x1, z0, z1, y, step=2.0, col=(0.5, 0.45, 0.65), a=0.16):
+        self.x0, self.x1, self.z0, self.z1, self.y, self.step, self.col, self.a = x0, x1, z0, z1, y, step, col, a
+
+    def draw(self, ctx, gctx, cam, light, pulse, beat_i):
+        if cam.pos[1] <= self.y:
+            return
+        ctx.set_source_rgba(*self.col, self.a * light)
+        ctx.set_line_width(1.1)
+        x = self.x0 + self.step
+        while x < self.x1 - 0.01:
+            cam.line(ctx, (x, self.y + 0.005, self.z0), (x, self.y + 0.005, self.z1))
+            x += self.step
+        z = self.z0 + self.step
+        while z < self.z1 - 0.01:
+            cam.line(ctx, (self.x0, self.y + 0.005, z), (self.x1, self.y + 0.005, z))
+            z += self.step
+        ctx.stroke()
+
+
+class Sign:
+    """Letreiro néon vertical espetado na fachada da frente do prédio B (letras a acender à batida)."""
+
+    def __init__(self, x, y0, y1, z, text="HOTEL", col=(1.0, 0.3, 0.6)):
+        self.x, self.y0, self.y1, self.z, self.text, self.col = x, y0, y1, z, text, col
+
+    def draw(self, ctx, gctx, cam, light, pulse, beat_i):
+        if cam.pos[2] > self.z:
+            return
+        x, z = self.x, self.z
+        bx = Box(x - 0.15, x + 0.15, self.y0, self.y1, z - 1.6, z, face=(0.05, 0.03, 0.06), top=(0.06, 0.04, 0.07))
+        bx.draw(ctx, gctx, cam, light, pulse, beat_i)
+        n = len(self.text)
+        side = x - 0.17 if cam.pos[0] < x else x + 0.17
+        for cc, wd, a in ((gctx, 7 + 4 * pulse, 0.8), (ctx, 2.0, 1.0)):
+            cc.set_source_rgba(*self.col, a * light)
+            cc.set_line_width(wd)
+            if cam.polyline(cc, [(side, self.y0 + 0.2, z - 1.45), (side, self.y1 - 0.2, z - 1.45),
+                                 (side, self.y1 - 0.2, z - 0.15), (side, self.y0 + 0.2, z - 0.15)], closed=True):
+                cc.stroke()
+        for i, ch in enumerate(self.text):
+            y = self.y1 - (i + 0.6) * (self.y1 - self.y0) / n
+            p = cam.pt((side, y, z - 0.8))
+            if not p:
+                continue
+            size = clamp(cam.f * 1.1 / p[2], 2, 220)
+            lit = 0.55 + 0.45 * ((beat_i + i) % n < n - 1) * (0.6 + 0.4 * pulse)
+            neon._glow_text(ctx, gctx, ch, p[0], p[1] + size * 0.36, size, self.col, lit * light, 0, "center",
+                            0.8, font=FONT, lite=0.45)
 
 
 def occlude(gctx, cam, quad):
@@ -192,32 +443,64 @@ def build_city(seed=5):
                 continue
             far = math.hypot(cx, cz)
             for k in range(r.choice((1, 2))):
-                w = r.uniform(8, 18)
-                d = r.uniform(8, 18)
-                ox = r.uniform(-6, 6) + (k * 9 - 4.5 if k else 0)
-                oz = r.uniform(-6, 6)
+                w = r.uniform(9, 18)
+                d = r.uniform(9, 18)
+                ox = r.uniform(-5, 5) + (k * 9 - 4.5 if k else 0)
+                oz = r.uniform(-5, 5)
                 top = r.uniform(-48, -12) if far < 120 else r.uniform(-30, 25)
                 if r.random() < 0.08:
                     top = r.uniform(-5, 20)
-                boxes.append(Box(cx + ox - w / 2, cx + ox + w / 2, STREET_Y, top, cz + oz - d / 2, cz + oz + d / 2,
-                                 edge=r.choice(pal), edge_a=r.uniform(0.25, 0.6), rnd=r,
-                                 win=0.85 if far < 150 else 0.4))
+                col = r.choice(pal)
+                X0, X1, Z0, Z1 = cx + ox - w / 2, cx + ox + w / 2, cz + oz - d / 2, cz + oz + d / 2
+                tall = top > -28
+                strips = col if (tall and r.random() < 0.45) else None
+                ant = None
+                if tall and r.random() < 0.4:
+                    ant = (cx + ox, cz + oz, r.uniform(4, 9))
+                boxes.append(Box(X0, X1, STREET_Y, top, Z0, Z1, edge=col, edge_a=r.uniform(0.3, 0.6), rnd=r,
+                                 win=0.85 if far < 150 else 0.45, strips=strips,
+                                 antenna=None if (tall and r.random() < 0.6) else ant))
+                if tall and r.random() < 0.6:          # andar recuado por cima (silhueta mais rica)
+                    s = r.uniform(0.2, 0.32)
+                    h2 = r.uniform(5, 14)
+                    boxes.append(Box(X0 + w * s, X1 - w * s, top, top + h2, Z0 + d * s, Z1 - d * s, edge=col,
+                                     edge_a=0.6, rnd=r, win=0.6, antenna=ant))
     # vizinhos próximos do beco (mais baixos), para dar escala ao olhar para baixo
     for (x0, x1, z0, z1, top) in ((-22, -9, -16, -2, -14), (9, 21, -18, -3, -20), (-24, -10, 9, 22, -26),
                                   (10, 23, 10, 24, -9), (-20, -8, 30, 44, -18), (8, 20, 30, 42, -30)):
-        boxes.append(Box(x0, x1, STREET_Y, top, z0, z1, edge=r.choice(pal), edge_a=0.5, rnd=r, win=1.1))
-    A = Box(-6, 6, STREET_Y, 0.0, -14, 0.0, face=(0.035, 0.035, 0.05), top=(0.07, 0.07, 0.09),
-            edge=EDGE_A, edge_a=0.95, rnd=r, win=1.3, kind="A")
-    B = Box(-7, 7, STREET_Y, -1.0, 8.0, 26, face=(0.035, 0.032, 0.05), top=(0.075, 0.065, 0.085),
-            edge=EDGE_B, edge_a=0.85, rnd=r, win=1.3, kind="B")
+        col = r.choice(pal)
+        boxes.append(Box(x0, x1, STREET_Y, top, z0, z1, edge=col, edge_a=0.55, rnd=r, win=1.1, strips=col))
+        boxes.append(Fan(x0 + 2, x0 + 4, top, top + 1.2, z0 + 2, z0 + 3.6, face=(0.08, 0.08, 0.1),
+                         top=(0.1, 0.1, 0.12), edge=(0.5, 0.55, 0.7), edge_a=0.3))
+    A = Box(-6, 6, STREET_Y, 0.0, -14, 0.0, face=(0.04, 0.04, 0.058), top=(0.07, 0.07, 0.09),
+            edge=EDGE_A, edge_a=0.95, rnd=r, win=1.4, kind="A", detail=True, strips=EDGE_A)
+    B = Box(-7, 7, STREET_Y, -1.0, 8.0, 26, face=(0.05, 0.04, 0.065), top=(0.08, 0.07, 0.09),
+            edge=None, rnd=r, win=1.5, kind="B", detail=True, strips=EDGE_B)
     boxes += [A, B]
-    # skyline distante (anel), só silhuetas com janelas
+    # telhado B: muro baixo à volta (aro rosa), juntas no chão, ar condicionado, depósito de água, antena,
+    # letreiro na fachada; a casinha da porta é desenhada à parte (draw_door_unit)
+    par = dict(face=(0.07, 0.06, 0.08), top=(0.12, 0.1, 0.13), edge=EDGE_B, edge_a=0.9)
+    propsB = [RoofGrid(-6.7, 6.7, 8.3, 25.7, -1.0, col=(0.7, 0.45, 0.7), a=0.14),
+              Box(-7, 7, -1.0, -0.5, 8.0, 8.3, **par), Box(-7, 7, -1.0, -0.5, 25.7, 26, **par),
+              Box(-7, -6.7, -1.0, -0.5, 8.0, 26, **par), Box(6.7, 7, -1.0, -0.5, 8.0, 26, **par),
+              Fan(-5.6, -3.9, -1.0, -0.05, 10.8, 12.0, face=(0.09, 0.09, 0.11), top=(0.12, 0.12, 0.14),
+                  edge=(0.5, 0.6, 0.75), edge_a=0.4),
+              Fan(-5.6, -3.9, -1.0, -0.05, 12.8, 14.0, face=(0.09, 0.09, 0.11), top=(0.12, 0.12, 0.14),
+                  edge=(0.5, 0.6, 0.75), edge_a=0.4),
+              Prism(4.4, 21.0, 1.2, 0.4, 3.0, legs=-1.0, edge=(0.25, 0.95, 0.95)),
+              Box(5.2, 5.4, -1.0, -0.8, 23.6, 23.8, antenna=(5.3, 23.7, 8.0))]
+    signB = Sign(-5.4, -15.0, -3.0, 8.0, "HOTEL", (1.0, 0.32, 0.62))
+    A_props = [RoofGrid(-5.8, 5.8, -13.8, -0.2, 0.0, col=(0.45, 0.6, 0.8), a=0.12),
+               Box(-1.5, 1.5, 0.0, 2.6, -13.6, -11.4, face=(0.06, 0.06, 0.08), top=(0.08, 0.08, 0.1),
+                   edge=EDGE_A, edge_a=0.4),
+               Fan(3.2, 4.8, 0.0, 0.9, -12.8, -11.6, face=(0.09, 0.09, 0.11), top=(0.12, 0.12, 0.14),
+                   edge=(0.5, 0.6, 0.75), edge_a=0.4)]
+    # skyline distante (anel), só silhuetas
     sky = []
     for i in range(160):
         a = 2 * math.pi * i / 160 + r.uniform(-0.01, 0.01)
         R = r.uniform(380, 520)
         sky.append((R * math.sin(a), R * math.cos(a), r.uniform(4, 16), r.uniform(-20, 70)))
-    # ruas: linhas ao longo de x (z fixo) e de z (x fixo) com candeeiros e carros
     streets_x = [4.0] + [gz * 32.0 + 16 for gz in range(-6, 10) if gz * 32 + 16 not in (16.0,)]
     streets_z = [gx * 30.0 + 15 for gx in range(-7, 7)]
     lamps = []
@@ -234,13 +517,13 @@ def build_city(seed=5):
         else:
             cars.append(("z", r.choice(streets_z), r.uniform(-190, 330), r.choice((-1, 1)) * r.uniform(8, 16)))
     stars = [(r.uniform(0, 2 * math.pi), r.uniform(0.04, 0.9), r.uniform(0.6, 1.8), r.uniform(0, 6)) for _ in range(220)]
-    # silhuetas de gente no telhado de trás
     crowd = [(-3.4, -8.2), (-2.2, -7.6), (-1.0, -8.4), (0.3, -7.8), (1.6, -8.3), (2.9, -7.7), (4.0, -8.5)]
-    return dict(boxes=boxes, A=A, B=B, sky=sky, streets_x=streets_x, streets_z=streets_z,
-                lamps=np.array(lamps), cars=cars, stars=stars, crowd=crowd)
+    return dict(boxes=boxes, A=A, B=B, propsB=propsB, signB=signB, A_props=A_props, sky=sky, streets_x=streets_x,
+                streets_z=streets_z, lamps=np.array(lamps), cars=cars, stars=stars, crowd=crowd)
 
 
 SCENE = build_city()
+DOOR_BOX = Box(-1.7, 1.7, -1.0, 1.7, 15.0, 18.0)
 
 
 # ======================= câmara / corpo ao longo do tempo =======================
@@ -251,14 +534,14 @@ def _deg(keys):
 YAW = _deg([(0, 0), (1.9, 0), (4.0, 0), (4.45, 56), (7.55, 52), (7.95, 2),
             (8.0, 0), (8.3, -52), (9.15, -46), (9.55, -6), (10.7, 0), (11.0, 0), (11.4, 56), (12.35, 52),
             (12.8, 150), (13.45, 152), (13.9, 54), (14.05, 56), (14.75, 50), (15.15, 0), (16.0, 0),
-            (16.32, -164), (16.62, -166), (16.92, 0), (20.1, 0), (20.6, 178), (22.05, 182), (22.6, 360), (30, 360)])
+            (16.32, -164), (16.62, -166), (16.92, 0), (30, 0)])
 PITCH = _deg([(0, -58), (0.95, -70), (1.12, -69), (1.85, -5), (4.0, -3), (4.45, -6), (7.6, -5), (8.0, -5),
               (9.15, -9), (9.55, -58), (10.6, -54), (11.05, -7), (12.35, -6), (12.8, -3), (13.45, -3),
               (13.9, -6), (14.6, -10), (15.9, -4), (16.32, -2), (16.62, -2), (16.92, -6), (17.7, -12),
-              (18.5, -46), (19.8, -50), (20.35, -16), (22.05, -18), (22.65, -28), (T_LAND, -32),
+              (18.6, -58), (20.7, -68), (21.9, -24), (22.65, -28), (T_LAND, -32),
               (23.25, -100), (23.6, -250), (24.0, -372), (24.25, -404), (25.4, -405), (26.1, -362), (30, -360)])
 ROLL = _deg([(0, 2), (1.0, -3), (1.9, 0), (8.2, 0), (8.5, -3), (9.6, 2), (10.6, -2), (11.0, 0),
-             (17.9, 0), (18.6, -6), (19.8, 4), (20.3, 0), (22.6, 0), (T_LAND, -5), (23.6, 8), (24.2, 0), (30, 0)])
+             (17.9, 0), (18.6, -5), (20.7, 4), (21.9, 0), (22.6, 0), (T_LAND, -5), (23.6, 8), (24.2, 0), (30, 0)])
 LEAN = pchip([(0, 0.02), (1.0, 0.12), (1.9, 0.12), (9.15, 0.12), (9.55, 0.3), (10.6, 0.3), (11.05, 0.12),
               (30, 0.12)])
 FOCAL = pchip([(0, 640), (1.05, 760), (1.9, 700), (14.6, 700), (15.9, 660), (16.95, 640), (17.0, 600),
@@ -572,7 +855,7 @@ def draw_door_unit(ctx, gctx, cam, t, light, pulse):
         k = cam.scale_at(ps[2])
         size = 0.30 * k
         if 4 < size < 400:
-            fade = 1 - 0.85 * ramp(t, T_DOOR + 0.2, T_L1)
+            fade = 1 - 0.9 * ramp(t, T_DOOR, T_DOOR + 0.5)
             for cc, a in ((gctx, (0.9 + 0.1 * pulse) * fade), (ctx, fade)):
                 neon._glow_text(cc, None, "YOUR DREAM", ps[0], ps[1] + size * 0.36, size, GOLD, a * light,
                                 size * 0.08, "center", 0, font=FONT, lite=0.45 if cc is ctx else 0.0)
@@ -656,6 +939,19 @@ def feet(t, bz, gy, eye):
     return out
 
 
+SHOE = [(-0.10, 0.0), (-0.095, 0.03), (-0.07, 0.042), (0.0, 0.044), (0.08, 0.055), (0.14, 0.053),
+        (0.175, 0.041), (0.192, 0.02), (0.197, 0.0)]
+
+
+def _shoe_pts(x, y, z, side, scale=1.0, inset=0.0, v0=-1, v1=1):
+    """Contorno de uma sapatilha vista de cima (v = para a frente), pés ligeiramente abertos para fora."""
+    a = side * 0.14
+    ca, sa = math.cos(a), math.sin(a)
+    prof = [(v, max(0.0, hw - inset)) for v, hw in SHOE if v0 <= v <= v1]
+    pts = [(hw, v) for v, hw in prof] + [(-hw, v) for v, hw in reversed(prof)]
+    return [(x + (u * ca + v * sa) * scale, y, z + (-u * sa + v * ca) * scale) for u, v in pts]
+
+
 def draw_body(ctx, gctx, cam, t, st, pulse):
     bz, gy, eye = st["bz"], st["gy"], st["eye"]
     col = WHITE
@@ -665,22 +961,52 @@ def draw_body(ctx, gctx, cam, t, st, pulse):
         side = 1 if x > 0 else -1
         hip = (x * 0.7, eye - 0.78, bz - 0.06)
         knee = (x * 1.15, y + 0.5, z + 0.16)
-        ank = (x, y + 0.07, z - 0.03)
-        shoe = [(x + 0.055 * math.cos(a) * (1 if math.sin(a) < 0 else 0.9), y + 0.02,
-                 z + 0.06 + (0.16 if math.sin(a) > 0 else 0.10) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14)]
-        ctx.set_source_rgba(0.0, 0.0, 0.0, 0.85)
-        if cam.poly(ctx, shoe):
+        ank = (x, y + 0.11, z - 0.04)
+        sole = _shoe_pts(x, y + 0.01, z, side)
+        upper = _shoe_pts(x, y + 0.075, z, side, 0.96, 0.012, -0.09, 0.17)
+        ctx.set_source_rgba(0.04, 0.04, 0.06, 0.95)
+        if cam.poly(ctx, sole):
             ctx.fill()
-        for cc, wd, rgba in ((ctx, 16, (0, 0, 0, 0.7)), (gctx, 10, (*col, 0.6 * glow)), (ctx, 4.5, (*col, 1.0)),
-                             (ctx, 1.8, (1, 1, 1, 1))):
+        # calças: canela como faixa escura com contorno néon
+        for a_, b_, w0, w1 in ((knee, ank, 0.075, 0.06), (hip, knee, 0.09, 0.075)):
+            q = [(a_[0] - w0, a_[1], a_[2]), (a_[0] + w0, a_[1], a_[2]), (b_[0] + w1, b_[1], b_[2]),
+                 (b_[0] - w1, b_[1], b_[2])]
+            ctx.set_source_rgba(0.03, 0.03, 0.045, 0.95)
+            if cam.poly(ctx, q):
+                ctx.fill()
+            for cc, wd, rgba in ((gctx, 7, (*col, 0.45 * glow)), (ctx, 2.6, (*col, 0.9))):
+                cc.set_source_rgba(*rgba)
+                cc.set_line_width(wd)
+                d = cam.line(cc, q[0], q[3])
+                d |= cam.line(cc, q[1], q[2])
+                if d:
+                    cc.stroke()
+        ctx.set_source_rgba(0.09, 0.09, 0.12, 1)
+        if cam.poly(ctx, upper):
+            ctx.fill()
+        for cc, wd, rgba in ((ctx, 12, (0, 0, 0, 0.6)), (gctx, 9, (*col, 0.6 * glow)), (ctx, 4.0, (*col, 1.0)),
+                             (ctx, 1.6, (1, 1, 1, 1))):
             cc.set_line_cap(cairo.LINE_CAP_ROUND)
             cc.set_line_join(cairo.LINE_JOIN_ROUND)
             cc.set_source_rgba(*rgba)
             cc.set_line_width(wd)
-            drew = cam.polyline(cc, [hip, knee, ank])
-            drew |= cam.polyline(cc, shoe, closed=True)
-            if drew:
+            if cam.polyline(cc, sole, closed=True):
                 cc.stroke()
+        # gáspea, atacadores e risca lateral
+        ctx.set_source_rgba(*col, 0.75)
+        ctx.set_line_width(1.6)
+        cam.polyline(ctx, upper, closed=True)
+        a = side * 0.14
+        for k in range(4):
+            v = 0.0 + k * 0.03
+            u = 0.02
+            cam.line(ctx, (x + (-u) * math.cos(a) + v * math.sin(a), y + 0.08, z + u * math.sin(a) + v * math.cos(a)),
+                     (x + u * math.cos(a) + (v + 0.02) * math.sin(a), y + 0.08, z - u * math.sin(a) + (v + 0.02) * math.cos(a)))
+        ctx.stroke()
+        ctx.set_source_rgba(0.12, 0.12, 0.16, 1)                  # abertura do tornozelo
+        op = [(x + 0.03 * math.cos(q_), y + 0.09, z - 0.055 + 0.035 * math.sin(q_)) for q_ in np.linspace(0, 6.28, 10)]
+        if cam.poly(ctx, op):
+            ctx.fill()
 
 
 def arm_2d(ctx, gctx, sh, hand, col=WHITE, w=30, alpha=1.0, glow=0.7, fist=True, dark=False):
@@ -752,9 +1078,17 @@ def draw_hands(ctx, gctx, cam, t, st, pulse, info):
     if T_TO <= t < T_LAND:        # no ar: braços abertos
         u = ramp(t, T_TO, T_TO + 0.4) * (1 - ramp(t, T_LAND - 0.3, T_LAND))
         for side in (-1, 1):
-            w = 30 * math.sin(t * 2.3 + side)
-            arm_2d(ctx, gctx, (W / 2 + side * 640, H + 100),
-                   (W / 2 + side * (470 + w * 0.3), lerp(H + 120, 1250 + w, u)), glow=g)
+            sl = 40 * math.sin(t * 2.1 + side * 1.3)                 # balanço lento (equilíbrio)
+            fl = 9 * math.sin(t * 23 + side) + 6 * math.sin(t * 31)  # vibração do vento
+            sh = (W / 2 + side * 600, H + 120)
+            elb = (W / 2 + side * (640 + 0.4 * sl), lerp(H + 140, 1560 + 0.5 * sl, u))
+            hand = (W / 2 + side * (500 + sl + fl), lerp(H + 160, 1270 - sl + fl, u))
+            arm_2d(ctx, gctx, sh, elb, glow=g, fist=False)
+            arm_2d(ctx, gctx, elb, hand, w=27, glow=g)
+            for k in range(4):                                       # dedos abertos ao vento
+                a = -math.pi / 2 + side * (0.3 + 0.28 * k) + 0.08 * math.sin(t * 19 + k)
+                arm_2d(ctx, gctx, hand, (hand[0] + 34 * math.cos(a), hand[1] + 34 * math.sin(a)), w=9,
+                       glow=g, fist=False)
     if 26.6 < t:                  # estende a mão para a luz (contraluz)
         u = ramp(t, 26.6, 28.0)
         arm_2d(ctx, gctx, (W + 80, H + 120), (lerp(1000, 690, u), lerp(H + 100, 1430, u)), w=38,
@@ -962,8 +1296,8 @@ def draw_overlays(ctx, t, pulse, info, marks, tags):
 
 
 def final_phrase(ctx, t, pulse):
-    for i, (t0, parts, y) in enumerate(((T_L1, [("WOULD YOU RISK IT ALL", (0.10, 0.06, 0.03))], 1010),
-                                        (T_L2, [("FOR YOUR ", (0.10, 0.06, 0.03)), ("DREAM?", (0.85, 0.42, 0.0))], 1130))):
+    for i, (t0, parts, y) in enumerate(((T_L1, [("WOULD YOU RISK IT ALL", (0.10, 0.06, 0.03))], 1090),
+                                        (T_L2, [("FOR YOUR ", (0.10, 0.06, 0.03)), ("DREAM?", (0.85, 0.42, 0.0))], 1210))):
         if t < t0:
             continue
         age = t - t0
@@ -982,6 +1316,7 @@ def render_frame(t, surf, glow, final, sheet=None):
     pk = (0.55 + 0.45 * ramp(t, DROP - 0.1, DROP)) * (0.75 if 14.4 < t < 16.95 else 1.0)
     pulse = pulse_raw * pk
     beat_i = max(0, SYNC.beat_index(t))
+    SPIN[0] = t
     st = camera(t)
     cam = Cam(focal=st["focal"])
     cam.set(st["pos"], st["yaw"], st["pitch"], st["roll"], focal=st["focal"])
@@ -1002,12 +1337,19 @@ def render_frame(t, surf, glow, final, sheet=None):
         c = cam.pos
         boxes = sorted(SCENE["boxes"], key=lambda b: -b.dist(c))
         for b in boxes:
-            if b.kind == "city" and b.dist(c) > 260:
-                pass
             b.draw(ctx, gctx, cam, light * (1.0 if b.kind == "city" else 1.1), pulse, beat_i)
             if b.kind == "B":
-                door_scr = draw_door_unit(ctx, gctx, cam, t, light, pulse)
+                SCENE["signB"].draw(ctx, gctx, cam, light, pulse, beat_i)
+                props = SCENE["propsB"][:1] + sorted(SCENE["propsB"][1:] + [DOOR_BOX],
+                                                     key=lambda q: -q.dist(c))
+                for q in props:
+                    if q is DOOR_BOX:
+                        door_scr = draw_door_unit(ctx, gctx, cam, t, light, pulse)
+                    else:
+                        q.draw(ctx, gctx, cam, light, pulse, beat_i)
             if b.kind == "A":
+                for q in SCENE["A_props"]:
+                    q.draw(ctx, gctx, cam, light, pulse, beat_i)
                 draw_gap_meter(ctx, gctx, cam, t, marks)
                 draw_actors_A(ctx, gctx, cam, t, pulse, tags, info)
         draw_hands_3d(ctx, gctx, cam, t, st, pulse)
