@@ -1,0 +1,1170 @@
+"""Stickman #009 · "JUMP" em primeira pessoa (FPV), estilo NÉON.
+
+O espectador É a personagem: está à beira de um telhado à noite, do outro lado (GAP 8 m) há um prédio com a
+porta dourada "YOUR DREAM". Motivation (azul) incentiva, Fear (roxo) agarra-lhe o braço, Ego (azul elétrico)
+lembra que há gente a ver; Motivation desiste e recuas. Discipline (dourado) aparece atrás: "RUN."
+Drop (17,00 s): corres, saltas em câmara lenta sobre a cidade a pulsar, olhas para trás (Fear e Ego a ficar
+pequenos), aterras a rolar, levantas-te e a porta abre-se numa explosão de luz:
+"WOULD YOU RISK IT ALL / FOR YOUR DREAM?" e corte seco.
+
+Cena 3D por código (lib/cam3d.py): telhados, fachadas com janelas, cidade em grelha 60 m abaixo, carros,
+céu e skyline. Pulsação ao ritmo real da música (lib/beats.py). Sem áudio no ficheiro final.
+Música: Stakillaz (music/stakillaz.mp3), drop no segundo 20,97 -> começar aos 3,97 s (drop aos 17,00 s).
+
+    python3 stickman/videos/009_jump_fpv.py                  # -> out/jump_v1.mp4 + preview + folha
+    python3 stickman/videos/009_jump_fpv.py --frames 0,9,17 --dump /tmp/f
+"""
+import argparse
+import math
+import multiprocessing as mp
+import os
+import random
+import subprocess
+import sys
+
+import cairo
+import numpy as np
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from lib.core import FONT, FPS, H, THIN, W, Writer, clamp, ensure_font, lerp, pchip, ramp, window  # noqa: E402
+from lib.fx import add_glow_hq, add_grain  # noqa: E402
+from lib import stick as S  # noqa: E402
+from lib import neon  # noqa: E402
+from lib.beats import BeatSync  # noqa: E402
+from lib.cam3d import Cam, head_motion, shake, step_bob  # noqa: E402
+
+S.set_scale(1.0)
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+VER = "jump_v1"
+OUT = os.path.join(ROOT, "out", VER + ".mp4")
+MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
+MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
+HANDLE = "@ThePsychArena"
+
+DURATION = 30.0
+NF = int(DURATION * FPS)
+DROP = 17.0
+P = 60.0 / MUSIC_BPM
+T_TO = DROP + 2 * P          # 17,93 descolagem
+T_LAND = DROP + 13 * P       # 23,04 aterragem
+T_DOOR = DROP + 20 * P       # 26,29 porta abre
+T_L1, T_L2 = 27.0, 27.75     # linhas da frase final
+
+MOT = (0.30, 0.74, 1.0)      # Motivation azul
+FEAR = (0.66, 0.30, 1.0)     # Fear roxo
+EGO = (0.20, 0.40, 1.0)      # Ego azul elétrico
+DISC = (1.0, 0.78, 0.28)     # Discipline dourado
+GOLD = (1.0, 0.80, 0.34)
+WHITE = (0.96, 0.97, 1.0)
+EDGE_A = (0.45, 0.85, 1.0)
+EDGE_B = (1.0, 0.36, 0.70)
+GREY = (0.58, 0.60, 0.70)
+
+STREET_Y = -60.0
+SYNC = None                  # BeatSync (definido em main antes de criar os processos)
+
+
+# ======================= cena 3D (fixa) =======================
+class Box:
+    def __init__(self, x0, x1, y0, y1, z0, z1, face=(0.028, 0.03, 0.045), top=(0.05, 0.05, 0.07),
+                 edge=None, edge_a=0.5, rnd=None, win=1.0, kind="city"):
+        self.b = (x0, x1, y0, y1, z0, z1)
+        self.face, self.top, self.edge, self.edge_a, self.kind = face, top, edge, edge_a, kind
+        self.win = {}
+        if rnd is not None and win > 0:
+            self._windows(rnd, win)
+
+    def _windows(self, r, dens):
+        x0, x1, y0, y1, z0, z1 = self.b
+        for face in ("z0", "z1", "x0", "x1"):
+            wdt = (x1 - x0) if face[0] == "z" else (z1 - z0)
+            n = int(wdt * (y1 - y0) / 14 * dens)
+            n = min(n, 140)
+            pts, grp, col = [], [], []
+            cols, rows = max(1, int(wdt / 3)), max(1, int((y1 - y0) / 3.4))
+            for _ in range(n):
+                u = (r.randrange(cols) + 0.5) / cols
+                v = (r.randrange(rows) + 0.5) / rows
+                y = y0 + v * (y1 - y0)
+                if face == "z0":
+                    p = (x0 + u * (x1 - x0), y, z0 - 0.05)
+                elif face == "z1":
+                    p = (x0 + u * (x1 - x0), y, z1 + 0.05)
+                elif face == "x0":
+                    p = (x0 - 0.05, y, z0 + u * (z1 - z0))
+                else:
+                    p = (x1 + 0.05, y, z0 + u * (z1 - z0))
+                pts.append(p)
+                grp.append(r.random() < 0.5)
+                col.append(r.random() < 0.65)
+            if pts:
+                self.win[face] = (np.array(pts), np.array(grp), np.array(col))
+
+    def dist(self, c):
+        x0, x1, y0, y1, z0, z1 = self.b
+        dx = max(x0 - c[0], 0, c[0] - x1)
+        dy = max(y0 - c[1], 0, c[1] - y1)
+        dz = max(z0 - c[2], 0, c[2] - z1)
+        return math.sqrt(dx * dx + dy * dy + dz * dz)
+
+    def faces(self, c):
+        x0, x1, y0, y1, z0, z1 = self.b
+        out = []
+        if c[2] < z0:
+            out.append(("z0", [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]))
+        if c[2] > z1:
+            out.append(("z1", [(x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]))
+        if c[0] < x0:
+            out.append(("x0", [(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)]))
+        if c[0] > x1:
+            out.append(("x1", [(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)]))
+        return out
+
+    def draw(self, ctx, gctx, cam, light, pulse, beat_i):
+        x0, x1, y0, y1, z0, z1 = self.b
+        c = cam.pos
+        vis = self.faces(c)
+        quads = [(q, self.face) for _, q in vis]
+        if c[1] > y1:
+            quads.append(([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)], self.top))
+        for quad, rgb in quads:
+            ctx.set_source_rgb(*rgb)
+            if cam.poly(ctx, quad):
+                ctx.fill()
+                occlude(gctx, cam, quad)
+        # janelas (2 grupos a piscar em batidas alternadas)
+        on = beat_i % 2 == 0
+        for name, _ in vis:
+            if name not in self.win:
+                continue
+            pts, grp, warm = self.win[name]
+            sx, sy, z, ok = cam.project(pts)
+            ok &= (sx > -20) & (sx < W + 20) & (sy > -20) & (sy < H + 20)
+            if not ok.any():
+                continue
+            sz = np.clip(cam.f * 0.42 / np.maximum(z, 0.1), 1.1, 16)
+            for g in (True, False):
+                for wm in (True, False):
+                    m = ok & (grp == g) & (warm == wm)
+                    if not m.any():
+                        continue
+                    a = light * (0.55 + (0.45 * pulse if g == on else 0.0))
+                    rgb = (1.0, 0.80, 0.50) if wm else (0.55, 0.80, 1.0)
+                    ctx.set_source_rgba(*rgb, clamp(a))
+                    for X, Y, s in zip(sx[m], sy[m], sz[m]):
+                        ctx.rectangle(X - s * 0.4, Y - s * 0.5, s * 0.8, s)
+                    ctx.fill()
+                    big = m & (sz > 4)
+                    if big.any():
+                        gctx.set_source_rgba(*rgb, clamp(a) * 0.5)
+                        for X, Y, s in zip(sx[big], sy[big], sz[big]):
+                            gctx.rectangle(X - s * 0.6, Y - s * 0.7, s * 1.2, s * 1.4)
+                        gctx.fill()
+        # aro néon do telhado
+        if self.edge is not None:
+            pts = [(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]
+            for cc, wd, a in ((gctx, 5 + 3 * pulse, self.edge_a * (0.6 + 0.4 * pulse)), (ctx, 1.6, self.edge_a)):
+                cc.set_source_rgba(*self.edge, clamp(a * light))
+                cc.set_line_width(wd)
+                if cam.polyline(cc, pts, closed=True):
+                    cc.stroke()
+
+
+def occlude(gctx, cam, quad):
+    """Apaga o brilho que ficou por trás de uma superfície opaca (senão as luzes 'atravessam' as paredes)."""
+    gctx.save()
+    gctx.set_operator(cairo.OPERATOR_DEST_OUT)
+    gctx.set_source_rgba(0, 0, 0, 1)
+    if cam.poly(gctx, quad):
+        gctx.fill()
+    gctx.restore()
+
+
+def build_city(seed=5):
+    r = random.Random(seed)
+    boxes = []
+    pal = [(0.2, 0.9, 1.0), (1.0, 0.3, 0.75), (0.65, 0.4, 1.0), (1.0, 0.65, 0.2), (0.3, 1.0, 0.6)]
+    for gx in range(-7, 8):
+        for gz in range(-6, 11):
+            cx, cz = gx * 30.0, gz * 32.0
+            if abs(cx) < 20 and -24 < cz < 40:
+                continue
+            far = math.hypot(cx, cz)
+            for k in range(r.choice((1, 2))):
+                w = r.uniform(8, 18)
+                d = r.uniform(8, 18)
+                ox = r.uniform(-6, 6) + (k * 9 - 4.5 if k else 0)
+                oz = r.uniform(-6, 6)
+                top = r.uniform(-48, -12) if far < 120 else r.uniform(-30, 25)
+                if r.random() < 0.08:
+                    top = r.uniform(-5, 20)
+                boxes.append(Box(cx + ox - w / 2, cx + ox + w / 2, STREET_Y, top, cz + oz - d / 2, cz + oz + d / 2,
+                                 edge=r.choice(pal), edge_a=r.uniform(0.25, 0.6), rnd=r,
+                                 win=0.85 if far < 150 else 0.4))
+    # vizinhos próximos do beco (mais baixos), para dar escala ao olhar para baixo
+    for (x0, x1, z0, z1, top) in ((-22, -9, -16, -2, -14), (9, 21, -18, -3, -20), (-24, -10, 9, 22, -26),
+                                  (10, 23, 10, 24, -9), (-20, -8, 30, 44, -18), (8, 20, 30, 42, -30)):
+        boxes.append(Box(x0, x1, STREET_Y, top, z0, z1, edge=r.choice(pal), edge_a=0.5, rnd=r, win=1.1))
+    A = Box(-6, 6, STREET_Y, 0.0, -14, 0.0, face=(0.035, 0.035, 0.05), top=(0.07, 0.07, 0.09),
+            edge=EDGE_A, edge_a=0.95, rnd=r, win=1.3, kind="A")
+    B = Box(-7, 7, STREET_Y, -1.0, 8.0, 26, face=(0.035, 0.032, 0.05), top=(0.075, 0.065, 0.085),
+            edge=EDGE_B, edge_a=0.85, rnd=r, win=1.3, kind="B")
+    boxes += [A, B]
+    # skyline distante (anel), só silhuetas com janelas
+    sky = []
+    for i in range(160):
+        a = 2 * math.pi * i / 160 + r.uniform(-0.01, 0.01)
+        R = r.uniform(380, 520)
+        sky.append((R * math.sin(a), R * math.cos(a), r.uniform(4, 16), r.uniform(-20, 70)))
+    # ruas: linhas ao longo de x (z fixo) e de z (x fixo) com candeeiros e carros
+    streets_x = [4.0] + [gz * 32.0 + 16 for gz in range(-6, 10) if gz * 32 + 16 not in (16.0,)]
+    streets_z = [gx * 30.0 + 15 for gx in range(-7, 7)]
+    lamps = []
+    for z in streets_x:
+        for x in np.arange(-210, 211, 9.0):
+            lamps.append((x, STREET_Y + 0.3, z + (2.5 if int(x / 9) % 2 else -2.5)))
+    for x in streets_z:
+        for z in np.arange(-190, 330, 9.0):
+            lamps.append((x + (2.5 if int(z / 9) % 2 else -2.5), STREET_Y + 0.3, z))
+    cars = []
+    for _ in range(260):
+        if r.random() < 0.55:
+            cars.append(("x", r.choice(streets_x), r.uniform(-210, 210), r.choice((-1, 1)) * r.uniform(8, 16)))
+        else:
+            cars.append(("z", r.choice(streets_z), r.uniform(-190, 330), r.choice((-1, 1)) * r.uniform(8, 16)))
+    stars = [(r.uniform(0, 2 * math.pi), r.uniform(0.04, 0.9), r.uniform(0.6, 1.8), r.uniform(0, 6)) for _ in range(220)]
+    # silhuetas de gente no telhado de trás
+    crowd = [(-3.4, -8.2), (-2.2, -7.6), (-1.0, -8.4), (0.3, -7.8), (1.6, -8.3), (2.9, -7.7), (4.0, -8.5)]
+    return dict(boxes=boxes, A=A, B=B, sky=sky, streets_x=streets_x, streets_z=streets_z,
+                lamps=np.array(lamps), cars=cars, stars=stars, crowd=crowd)
+
+
+SCENE = build_city()
+
+
+# ======================= câmara / corpo ao longo do tempo =======================
+def _deg(keys):
+    return pchip([(t, math.radians(v)) for t, v in keys])
+
+
+YAW = _deg([(0, 0), (1.9, 0), (4.0, 0), (4.45, 56), (7.55, 52), (7.95, 2),
+            (8.0, 0), (8.3, -52), (9.15, -46), (9.55, -6), (10.7, 0), (11.0, 0), (11.4, 56), (12.35, 52),
+            (12.8, 150), (13.45, 152), (13.9, 54), (14.05, 56), (14.75, 50), (15.15, 0), (16.0, 0),
+            (16.32, -164), (16.62, -166), (16.92, 0), (20.1, 0), (20.6, 178), (22.05, 182), (22.6, 360), (30, 360)])
+PITCH = _deg([(0, -58), (0.95, -70), (1.12, -69), (1.85, -5), (4.0, -3), (4.45, -6), (7.6, -5), (8.0, -5),
+              (9.15, -9), (9.55, -58), (10.6, -54), (11.05, -7), (12.35, -6), (12.8, -3), (13.45, -3),
+              (13.9, -6), (14.6, -10), (15.9, -4), (16.32, -2), (16.62, -2), (16.92, -6), (17.7, -12),
+              (18.5, -46), (19.8, -50), (20.35, -16), (22.05, -18), (22.65, -28), (T_LAND, -32),
+              (23.25, -100), (23.6, -250), (24.0, -372), (24.25, -404), (25.4, -405), (26.1, -362), (30, -360)])
+ROLL = _deg([(0, 2), (1.0, -3), (1.9, 0), (8.2, 0), (8.5, -3), (9.6, 2), (10.6, -2), (11.0, 0),
+             (17.9, 0), (18.6, -6), (19.8, 4), (20.3, 0), (22.6, 0), (T_LAND, -5), (23.6, 8), (24.2, 0), (30, 0)])
+LEAN = pchip([(0, 0.02), (1.0, 0.12), (1.9, 0.12), (9.15, 0.12), (9.55, 0.3), (10.6, 0.3), (11.05, 0.12),
+              (30, 0.12)])
+FOCAL = pchip([(0, 640), (1.05, 760), (1.9, 700), (14.6, 700), (15.9, 660), (16.95, 640), (17.0, 600),
+               (17.9, 600), (18.8, 690), (23.0, 690), (30, 700)])
+BZ_PRE = pchip([(0, -0.12), (1.0, -0.12), (1.9, -0.6), (14.65, -0.6), (15.9, -3.6), (16.95, -3.6)])
+BZ_POST = pchip([(T_LAND, 9.4), (24.1, 11.0), (26.4, 11.2), (30, 12.9)])
+EYE_POST = pchip([(T_LAND, 1.15), (23.3, 0.55), (23.7, 0.45), (24.1, 0.72), (25.45, 0.78), (26.2, 1.65), (30, 1.65)])
+
+STEPS_BACK = [14.75, 15.1, 15.45, 15.8]
+STEPS_RUN = [DROP + k * P / 2 for k in range(4)]
+STEPS_WALK = [26.45 + k * P for k in range(9)]
+STEPS_UP = [1.35, 1.7]
+
+
+def slowmo(t):
+    u = clamp((t - T_TO) / (T_LAND - T_TO))
+    return u + 0.62 * math.sin(2 * math.pi * u) / (2 * math.pi)
+
+
+def body(t):
+    """(bz, gy, eye_y): posição do corpo (z), chão por baixo, altura dos olhos no mundo."""
+    if t < DROP:
+        return BZ_PRE(t), 0.0, 1.65
+    if t < T_TO:
+        u = (t - DROP) / (T_TO - DROP)
+        return lerp(-3.6, -0.1, u * (0.6 + 0.4 * u)), 0.0, 1.65
+    if t < T_LAND:
+        s = slowmo(t)
+        eye = 1.65 + 2.4 * 4 * s * (1 - s) - 1.0 * s - 0.5 * s ** 6
+        return -0.1 + 9.5 * s, lerp(0.0, -1.0, s), eye
+    return BZ_POST(t), -1.0, -1.0 + EYE_POST(t)
+
+
+def camera(t):
+    bz, gy, eye = body(t)
+    breath, rate = 1.0, 0.3
+    if 14.4 < t < 17.0:
+        breath, rate = 1.0 + 3.0 * window(t, 14.6, 16.9, 0.4), 0.3 + 0.9 * window(t, 14.6, 16.9, 0.4)
+    if 24.0 < t < 26.3:
+        breath, rate = 3.0, 1.0
+    dy, dyaw, dp, droll = head_motion(t, breath, rate)
+    sh = 0.0
+    sh += 0.010 * window(t, 8.05, 11.0, 0.2) + 0.018 * window(t, 9.5, 10.6, 0.15)
+    sh += 0.006 * window(t, 0.0, 1.7, 0.2)
+    for tt, a in ((DROP, 0.03), (T_LAND, 0.05), (T_DOOR, 0.025)):
+        if t >= tt:
+            sh += a * math.exp(-(t - tt) / 0.22)
+    if t > DROP:
+        k = SYNC.beat_index(t)
+        if 0 <= k < len(SYNC.beats):
+            sh += 0.006 * math.exp(-(t - SYNC.beats[k]) / 0.08)
+    s1, s2, s3 = shake(t, sh, 4)
+    bob = step_bob(t, STEPS_BACK, 0.03, 0.2) + step_bob(t, STEPS_RUN, 0.07, 0.11) + \
+        step_bob(t, STEPS_WALK, 0.035, 0.2) + step_bob(t, STEPS_UP, 0.02, 0.2)
+    lean = LEAN(t) if t < T_LAND else 0.0
+    pos = (0.02 * math.sin(t * 0.7), eye + dy + bob, bz + lean)
+    return dict(pos=pos, yaw=YAW(t) + dyaw + s1, pitch=PITCH(t) + dp + s2, roll=ROLL(t) + droll + s3,
+                focal=FOCAL(t), bz=bz, gy=gy, eye=eye)
+
+
+# ======================= desenho: céu, ruas, cidade =======================
+def draw_sky(ctx, gctx, cam, light, pulse):
+    hy = cam.horizon_y()
+    top_y = min(hy, H * 3)
+    if hy > -2000:
+        lg = cairo.LinearGradient(0, hy - 1400, 0, hy)
+        lg.add_color_stop_rgb(0, 0.006, 0.006, 0.02)
+        lg.add_color_stop_rgb(0.75, 0.03, 0.02, 0.07)
+        lg.add_color_stop_rgb(1, 0.11, 0.04, 0.15)
+        ctx.set_source(lg)
+        ctx.rectangle(-600, -600, W + 1200, top_y + 600)
+        ctx.fill()
+    # estrelas (direções fixas no céu)
+    for az, el, s, ph in SCENE["stars"]:
+        d = (math.sin(az) * math.cos(el), math.sin(el), math.cos(az) * math.cos(el))
+        p = cam.pt((cam.pos[0] + d[0] * 1000, cam.pos[1] + d[1] * 1000, cam.pos[2] + d[2] * 1000))
+        if p and -50 < p[0] < W + 50 and -50 < p[1] < H + 50:
+            ctx.set_source_rgba(0.85, 0.88, 1.0, 0.35 + 0.25 * math.sin(ph + 0.8 * cam.pos[1]))
+            ctx.arc(p[0], p[1], s, 0, 2 * math.pi)
+            ctx.fill()
+    # skyline distante
+    for x, z, w, top in SCENE["sky"]:
+        c = cam.pos
+        n = math.hypot(x, z)
+        tx, tz = -z / n * w, x / n * w
+        quad = [(x - tx, STREET_Y, z - tz), (x + tx, STREET_Y, z + tz), (x + tx, top, z + tz), (x - tx, top, z - tz)]
+        ctx.set_source_rgb(0.03, 0.025, 0.05)
+        if cam.poly(ctx, quad):
+            ctx.fill()
+    # brilho no horizonte (respira com a batida)
+    if -800 < hy < H + 800:
+        lg = cairo.LinearGradient(0, hy - 260, 0, hy + 120)
+        lg.add_color_stop_rgba(0, 0.6, 0.2, 0.8, 0)
+        lg.add_color_stop_rgba(0.7, 0.6, 0.2, 0.8, (0.10 + 0.05 * pulse) * light)
+        lg.add_color_stop_rgba(1, 0.6, 0.2, 0.8, 0)
+        gctx.set_source(lg)
+        gctx.rectangle(-600, hy - 260, W + 1200, 380)
+        gctx.fill()
+
+
+def draw_streets(ctx, gctx, cam, t, light, pulse, beat_i):
+    sc = SCENE
+    # asfalto escuro (plano da rua) com ruas um pouco mais claras
+    ctx.set_source_rgb(0.012, 0.012, 0.02)
+    if cam.poly(ctx, [(-600, STREET_Y, -600), (600, STREET_Y, -600), (600, STREET_Y, 700), (-600, STREET_Y, 700)]):
+        ctx.fill()
+    ctx.set_source_rgba(0.45, 0.35, 0.85, 0.40 * light)
+    ctx.set_line_width(1.6)
+    for z in sc["streets_x"]:
+        for dz in (-3.5, 3.5):
+            cam.line(ctx, (-215, STREET_Y, z + dz), (215, STREET_Y, z + dz))
+    for x in sc["streets_z"]:
+        for dx in (-3.5, 3.5):
+            cam.line(ctx, (x + dx, STREET_Y, -195), (x + dx, STREET_Y, 335))
+    ctx.stroke()
+    # candeeiros (pulsam na batida)
+    sx, sy, z, ok = cam.project(sc["lamps"])
+    ok &= (sx > -10) & (sx < W + 10) & (sy > -10) & (sy < H + 10)
+    if ok.any():
+        s = np.clip(cam.f * 0.5 / np.maximum(z, 0.1), 1.0, 9)
+        a = clamp(light * (0.45 + 0.5 * pulse))
+        gctx.set_source_rgba(1.0, 0.75, 0.45, a * 0.9)
+        for X, Y, r in zip(sx[ok], sy[ok], s[ok]):
+            gctx.rectangle(X - r * 1.4, Y - r * 1.4, r * 2.8, r * 2.8)
+        gctx.fill()
+        ctx.set_source_rgba(1.0, 0.85, 0.6, a)
+        for X, Y, r in zip(sx[ok], sy[ok], s[ok]):
+            ctx.rectangle(X - r * 0.5, Y - r * 0.5, r, r)
+        ctx.fill()
+    # carros (faróis brancos num sentido, farolins vermelhos no outro)
+    pts, cols = [], []
+    for ax, lane, p0, v in sc["cars"]:
+        if ax == "x":
+            x = (p0 + v * t + 210) % 420 - 210
+            pts.append((x, STREET_Y + 0.4, lane + (1.6 if v > 0 else -1.6)))
+        else:
+            zz = (p0 + v * t + 190) % 520 - 190
+            pts.append((lane + (1.6 if v > 0 else -1.6), STREET_Y + 0.4, zz))
+        cols.append(v > 0)
+    pts, cols = np.array(pts), np.array(cols)
+    sx, sy, z, ok = cam.project(pts)
+    ok &= (sx > -10) & (sx < W + 10) & (sy > -10) & (sy < H + 10)
+    for white in (True, False):
+        m = ok & (cols == white)
+        if not m.any():
+            continue
+        rgb = (0.95, 0.95, 1.0) if white else (1.0, 0.18, 0.2)
+        r = np.clip(cam.f * 0.7 / np.maximum(z, 0.1), 1.2, 10)
+        gctx.set_source_rgba(*rgb, 0.8 * light)
+        for X, Y, rr in zip(sx[m], sy[m], r[m]):
+            gctx.rectangle(X - rr * 1.5, Y - rr, rr * 3, rr * 2)
+        gctx.fill()
+        ctx.set_source_rgba(*rgb, 0.95 * light)
+        for X, Y, rr in zip(sx[m], sy[m], r[m]):
+            ctx.rectangle(X - rr * 0.8, Y - rr * 0.4, rr * 1.6, rr * 0.8)
+        ctx.fill()
+
+
+# ======================= bonecos no mundo =======================
+def draw_char(ctx, gctx, cam, foot, pose, col, alpha=1.0, glow=0.9, tilt=0.0, name=None, tags=None):
+    """Boneco 2D (pose em coordenadas locais, pés em (0,0), ~120 px de altura) posto no mundo em `foot`."""
+    if alpha <= 0.01:
+        return None
+    bb = cam.billboard(foot, 1.78, 120.0)
+    if bb is None:
+        return None
+    x, y, k, z = bb
+    if k > 40 or not (-600 < x < W + 600):
+        return None
+    for c in (ctx, gctx):
+        c.save()
+        c.translate(x, y)
+        c.rotate(tilt)
+        c.scale(k, k)
+    neon.figure(ctx, gctx, pose, col, glow=glow, alpha=alpha, width=2.4)
+    for c in (ctx, gctx):
+        c.restore()
+
+    def to_scr(q):
+        ca, sa = math.cos(tilt), math.sin(tilt)
+        return x + k * (q[0] * ca - q[1] * sa), y + k * (q[0] * sa + q[1] * ca)
+
+    info = dict(head=to_scr(pose["head"]), neck=to_scr(pose["neck"]), k=k, z=z, alpha=alpha, col=col)
+    if name and tags is not None:
+        hx, hy = to_scr((pose["head"][0], pose["head"][1] - 22))
+        tags.append((name, hx, hy, col, alpha, k))
+    return info
+
+
+def mot_pose(t):
+    hop = abs(math.sin(math.pi * (t - 4.0) / P)) if t > 4 else 0
+    p = neon.front_stand(-14 * hop, 0, "up", t)
+    return p
+
+
+def fear_pose(t):
+    p = neon.front_stand(0, 0, "down")
+    if t > 17.5:      # a meio do salto: estica o braço para ti
+        p = S.reach_arm(p, (30, -95), "R")
+        p = S.reach_arm(p, (-30, -95), "L")
+    return p
+
+
+def ego_pose(t):
+    p = neon.front_stand(0, 0, "down")
+    if 11.0 < t < 14.2:
+        p = S.reach_arm(p, (-60, -100), "L")      # aponta para trás de ti
+    if t > 14.2:
+        p = S.reach_arm(p, (-6, -60), "L")
+        p = S.reach_arm(p, (6, -60), "R")         # braços cruzados
+    return p
+
+
+def disc_pose(t):
+    p = neon.front_stand(0, 0, "down")
+    if 16.3 < t < 16.9:
+        p = S.reach_arm(p, (40, -120), "R", ramp(t, 16.3, 16.45))   # aponta em frente
+    return p
+
+
+FEAR_POS = (-0.95, 0.0, -0.18)
+EGO_POS = (1.3, 0.0, -0.1)
+MOT_POS = (1.5, 0.0, -0.15)
+DISC_POS = (0.2, 0.0, -5.9)
+
+
+def draw_actors_A(ctx, gctx, cam, t, pulse, tags, info):
+    """Personagens no telhado A, do mais longe para o mais perto."""
+    items = []
+    for i, (cx, cz) in enumerate(SCENE["crowd"]):
+        a = 0.75 * ramp(t, 10.9, 11.6)
+        items.append(((cx, 0, cz), lambda tt, i=i: neon.front_stand(0, 0, "down"), GREY, a, 0.4, 0, None, None))
+    gD = window(t, 15.95, 40, 0.12)
+    items.append((DISC_POS, disc_pose, DISC, gD, 0.9 + 0.5 * pulse, 0, "DISCIPLINE", "disc"))
+    items.append((FEAR_POS, fear_pose, FEAR, ramp(t, 7.7, 8.0), 0.8 + 0.3 * pulse, 0, "FEAR", "fear"))
+    ego_tilt = -0.16 * window(t, 11.0, 14.0, 0.3)
+    items.append((EGO_POS, ego_pose, EGO, ramp(t, 10.7, 11.0), 0.8 + 0.3 * pulse, ego_tilt, "EGO", "ego"))
+    am = ramp(t, 3.7, 4.0) * (1 - ramp(t, 14.4, 15.2))
+    if 14.4 < t < 15.2:
+        am *= 0.6 + 0.4 * (math.sin(t * 60) > -0.2)
+    items.append((MOT_POS, mot_pose, MOT, am, 0.8 + 0.4 * pulse, 0, "MOTIVATION", "mot"))
+    c = cam.pos
+    items.sort(key=lambda it: -math.dist((it[0][0], 1, it[0][2]), (c[0], c[1], c[2])))
+    for foot, pf, col, a, gl, tilt, name, key in items:
+        r = draw_char(ctx, gctx, cam, foot, pf(t), col, a, gl, tilt, name, tags)
+        if key and r:
+            info[key] = r
+
+
+def draw_door_unit(ctx, gctx, cam, t, light, pulse):
+    """Casinha das escadas no telhado B com a porta dourada "YOUR DREAM"."""
+    bx = Box(-1.7, 1.7, -1.0, 1.7, 15.0, 18.0, face=(0.05, 0.045, 0.06), top=(0.07, 0.065, 0.08),
+             edge=GOLD, edge_a=0.5)
+    bx.draw(ctx, gctx, cam, light, pulse, 0)
+    if cam.pos[2] >= 15.0:
+        return None
+    op = ramp(t, T_DOOR, T_DOOR + 0.5)
+    dz = 14.98
+    hole = [(-0.62, -1.0, dz), (0.62, -1.0, dz), (0.62, 1.25, dz), (-0.62, 1.25, dz)]
+    # interior: o "sonho" (céu dourado, sol, colinas) visto pela porta
+    if op > 0:
+        ctx.save()
+        if cam.poly(ctx, hole):
+            ctx.clip()
+            p0, p1 = cam.pt((0, 1.25, dz)), cam.pt((0, -1.0, dz))
+            pc = cam.pt((0, 0.1, dz))
+            if p0 and p1 and pc:
+                lg = cairo.LinearGradient(0, p0[1], 0, p1[1])
+                lg.add_color_stop_rgb(0, 1.0, 0.78, 0.40)
+                lg.add_color_stop_rgb(0.6, 1.0, 0.92, 0.72)
+                lg.add_color_stop_rgb(1, 1.0, 0.85, 0.55)
+                ctx.set_source(lg)
+                ctx.paint()
+                k = cam.scale_at(pc[2])
+                ctx.set_source_rgba(1, 1, 0.95, 1)
+                ctx.arc(pc[0], pc[1] + 0.2 * k, 0.22 * k, 0, 2 * math.pi)
+                ctx.fill()
+                ctx.set_source_rgba(0.75, 0.45, 0.22, 0.75)
+                ctx.move_to(pc[0] - 2 * k, p1[1])
+                for i in range(9):
+                    xx = pc[0] - 2 * k + i * 0.5 * k
+                    ctx.line_to(xx, pc[1] + (0.3 + 0.12 * math.sin(i * 1.7)) * k)
+                ctx.line_to(pc[0] + 2.5 * k, p1[1])
+                ctx.close_path()
+                ctx.fill()
+        ctx.restore()
+    # folhas da porta a abrir para fora (dobradiças nas laterais)
+    ang = op * 1.75
+    for side in (-1, 1):
+        hx = side * 0.62
+        ex = hx - side * 0.62 * math.cos(ang)
+        ez = dz - 0.62 * math.sin(ang)
+        leaf = [(hx, -1.0, dz - 0.01), (ex, -1.0, ez - 0.01), (ex, 1.25, ez - 0.01), (hx, 1.25, dz - 0.01)]
+        ctx.set_source_rgb(0.16, 0.11, 0.04)
+        if cam.poly(ctx, leaf):
+            ctx.fill()
+        for cc, wd, a in ((gctx, 8 + 6 * pulse, 0.8), (ctx, 2.5, 1.0)):
+            cc.set_source_rgba(*GOLD, a * light)
+            cc.set_line_width(wd)
+            if cam.polyline(cc, leaf, closed=True):
+                cc.stroke()
+    # aro da porta e frincha de luz
+    for cc, wd, a in ((gctx, 14 + 10 * pulse, 0.9), (ctx, 3.5, 1.0)):
+        cc.set_source_rgba(*GOLD, a * light)
+        cc.set_line_width(wd)
+        if cam.polyline(cc, [(-0.7, -1.0, dz), (-0.7, 1.33, dz), (0.7, 1.33, dz), (0.7, -1.0, dz)]):
+            cc.stroke()
+    # letreiro YOUR DREAM
+    ps = cam.pt((0, 1.52, dz - 0.02))
+    if ps:
+        k = cam.scale_at(ps[2])
+        size = 0.30 * k
+        if 4 < size < 400:
+            fade = 1 - 0.85 * ramp(t, T_DOOR + 0.2, T_L1)
+            for cc, a in ((gctx, (0.9 + 0.1 * pulse) * fade), (ctx, fade)):
+                neon._glow_text(cc, None, "YOUR DREAM", ps[0], ps[1] + size * 0.36, size, GOLD, a * light,
+                                size * 0.08, "center", 0, font=FONT, lite=0.45 if cc is ctx else 0.0)
+    # luz da porta no chão do telhado
+    pc = cam.pt((0, -1.0, dz - 1.2))
+    if pc:
+        k = cam.scale_at(pc[2])
+        a = (0.25 + 0.1 * pulse + 0.6 * op) * light
+        rg = cairo.RadialGradient(pc[0], pc[1], 0, pc[0], pc[1], 2.2 * k)
+        rg.add_color_stop_rgba(0, *GOLD, a)
+        rg.add_color_stop_rgba(1, *GOLD, 0)
+        gctx.set_source(rg)
+        gctx.save()
+        gctx.translate(pc[0], pc[1])
+        gctx.scale(1, 0.35)
+        gctx.translate(-pc[0], -pc[1])
+        gctx.arc(pc[0], pc[1], 2.2 * k, 0, 2 * math.pi)
+        gctx.fill()
+        gctx.restore()
+    return cam.pt((0, 0.1, dz))
+
+
+def draw_gap_meter(ctx, gctx, cam, t, out):
+    a = window(t, 1.95, 4.3, 0.25)
+    if a <= 0:
+        return
+    grow = ramp(t, 1.95, 2.5)
+    A, B = np.array((0, 0.03, 0.0)), np.array((0, -0.97, 8.0))
+    E = A + (B - A) * grow
+    n = 14
+    for i in range(n):
+        if i % 2:
+            continue
+        u0, u1 = i / n, (i + 1) / n
+        if u0 > grow:
+            break
+        for cc, wd, al in ((gctx, 7, 0.8), (ctx, 2.5, 1.0)):
+            cc.set_source_rgba(1, 1, 1, al * a)
+            cc.set_line_width(wd)
+            if cam.line(cc, A + (B - A) * u0, A + (B - A) * min(u1, grow)):
+                cc.stroke()
+    for P0 in (A, E):
+        for cc, wd, al in ((gctx, 7, 0.8), (ctx, 2.5, 1.0)):
+            cc.set_source_rgba(1, 1, 1, al * a)
+            cc.set_line_width(wd)
+            if cam.line(cc, P0 + (-0.5, 0, 0), P0 + (0.5, 0, 0)):
+                cc.stroke()
+    pm = cam.pt(tuple(A + (B - A) * 0.5 + (0, 0.25, 0)))
+    if pm:
+        out.append(("gap", pm[0], pm[1], a * ramp(t, 2.2, 2.5)))
+
+
+# ======================= o teu corpo (pés, pernas, mãos) =======================
+def feet(t, bz, gy, eye):
+    """Posições dos pés [(x, y, z)] e se estão visíveis."""
+    if T_TO <= t < T_LAND:          # no ar: pernas a correr no vazio
+        ph = (t - T_TO) * 5.0
+        out = []
+        for side, off in ((-1, 0), (1, math.pi)):
+            s = math.sin(ph + off)
+            out.append((side * 0.16, eye - 1.45 + 0.18 * max(0, s), bz + 0.15 + 0.25 * s))
+        return out
+    if T_LAND <= t < 26.2:
+        return []
+    if DROP <= t < T_TO:
+        ph = (t - DROP) / (P / 2) * math.pi
+        out = []
+        for side, off in ((-1, 0), (1, math.pi)):
+            s = math.sin(ph + off)
+            out.append((side * 0.15, gy + 0.22 * max(0, s), bz + 0.35 * math.cos(ph + off)))
+        return out
+    steps = STEPS_BACK if t < 17 else STEPS_WALK
+    out = []
+    for side in (-1, 1):
+        z = bz + (0.03 if side < 0 else -0.03)
+        lift = 0.0
+        for k, s in enumerate(steps):
+            if (k % 2 == 0) == (side < 0) and s - 0.2 < t < s:
+                lift = 0.12 * math.sin(math.pi * (t - (s - 0.2)) / 0.2)
+        out.append((side * 0.14, gy + lift, z))
+    return out
+
+
+def draw_body(ctx, gctx, cam, t, st, pulse):
+    bz, gy, eye = st["bz"], st["gy"], st["eye"]
+    col = WHITE
+    glow = 0.7 + 0.3 * pulse
+    for f in feet(t, bz, gy, eye):
+        x, y, z = f
+        side = 1 if x > 0 else -1
+        hip = (x * 0.7, eye - 0.78, bz - 0.06)
+        knee = (x * 1.15, y + 0.5, z + 0.16)
+        ank = (x, y + 0.07, z - 0.03)
+        shoe = [(x + 0.055 * math.cos(a) * (1 if math.sin(a) < 0 else 0.9), y + 0.02,
+                 z + 0.06 + (0.16 if math.sin(a) > 0 else 0.10) * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 14)]
+        ctx.set_source_rgba(0.0, 0.0, 0.0, 0.85)
+        if cam.poly(ctx, shoe):
+            ctx.fill()
+        for cc, wd, rgba in ((ctx, 16, (0, 0, 0, 0.7)), (gctx, 10, (*col, 0.6 * glow)), (ctx, 4.5, (*col, 1.0)),
+                             (ctx, 1.8, (1, 1, 1, 1))):
+            cc.set_line_cap(cairo.LINE_CAP_ROUND)
+            cc.set_line_join(cairo.LINE_JOIN_ROUND)
+            cc.set_source_rgba(*rgba)
+            cc.set_line_width(wd)
+            drew = cam.polyline(cc, [hip, knee, ank])
+            drew |= cam.polyline(cc, shoe, closed=True)
+            if drew:
+                cc.stroke()
+
+
+def arm_2d(ctx, gctx, sh, hand, col=WHITE, w=30, alpha=1.0, glow=0.7, fist=True, dark=False):
+    for c, wd, rgba in ((gctx, w * 1.5, (*col, glow * alpha)), (ctx, w + 14, (0, 0, 0, 0.85 * alpha)),
+                        (ctx, w * 0.62, (*((0.02, 0.02, 0.03) if dark else col), alpha)),
+                        (ctx, w * 0.24, (1, 1, 1, alpha * (0.4 if dark else 1.0)))):
+        c.set_line_cap(cairo.LINE_CAP_ROUND)
+        c.set_source_rgba(*rgba)
+        c.set_line_width(wd)
+        c.move_to(*sh)
+        c.line_to(*hand)
+        c.stroke()
+        if fist:
+            c.arc(hand[0], hand[1], wd * 0.95, 0, 2 * math.pi)
+            c.fill()
+    if dark:       # contraluz: aro branco fino à volta do braço
+        ctx.set_source_rgba(1, 0.95, 0.8, 0.9 * alpha)
+        ctx.set_line_width(2.5)
+        dx, dy = hand[0] - sh[0], hand[1] - sh[1]
+        n = math.hypot(dx, dy) + 1e-6
+        nx, ny = -dy / n * w * 0.45, dx / n * w * 0.45
+        ctx.move_to(sh[0] + nx, sh[1] + ny)
+        ctx.line_to(hand[0] + nx, hand[1] + ny)
+        ctx.stroke()
+
+
+def draw_hands(ctx, gctx, cam, t, st, pulse, info):
+    """Mãos/braços em primeira pessoa (no ecrã, por cima da cena; algumas no mundo 3D)."""
+    g = 0.6 + 0.4 * pulse
+    if t < 1.9:          # equilíbrio à beira: mãos abertas aos lados
+        a = 1 - ramp(t, 1.4, 1.9)
+        wob = 20 * math.sin(t * 5)
+        arm_2d(ctx, gctx, (-60, H + 60), (150 + wob, 1640 - 40 * a), alpha=a, glow=g)
+        arm_2d(ctx, gctx, (W + 60, H + 60), (930 - wob, 1660 - 40 * a), alpha=a, glow=g)
+    if 8.0 <= t < 11.1:  # Fear agarra-te o braço esquerdo
+        a = ramp(t, 8.0, 8.25) * (1 - ramp(t, 10.8, 11.1))
+        hand = (360 + 10 * math.sin(t * 9), 1480)
+        sh = (-80, H + 40)
+        arm_2d(ctx, gctx, sh, hand, alpha=a, glow=g)
+        grip = (lerp(sh[0], hand[0], 0.62), lerp(sh[1], hand[1], 0.62))
+        fi = info.get("fear")
+        if fi:
+            ns = fi["neck"]
+            src = (ns[0] + 30 * fi["k"] / 6, ns[1] + 10)
+            pull = ramp(t, 8.0, 8.3)
+            gp = (lerp(src[0], grip[0], pull), lerp(src[1], grip[1], pull))
+            arm_2d(ctx, gctx, src, gp, FEAR, w=26, alpha=a, glow=0.8 * g, fist=False)
+            # mão roxa a apertar: palma + dedos a envolver o antebraço
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            for i in range(4):
+                ang = -0.9 + i * 0.35
+                for c, wd, rgba in ((gctx, 22, (*FEAR, 0.7 * a)), (ctx, 18, (0, 0, 0, 0.8 * a)),
+                                    (ctx, 9, (*FEAR, a)), (ctx, 3, (1, 0.9, 1, a))):
+                    c.set_line_width(wd)
+                    c.set_source_rgba(*rgba)
+                    c.arc(gp[0] + 4, gp[1] + i * 13 - 20, 34, ang - 0.2, ang + 2.3)
+                    c.stroke()
+            for c, rgba in ((ctx, (0, 0, 0, 0.9 * a)), (ctx, (*FEAR, a))):
+                c.set_source_rgba(*rgba)
+                c.arc(gp[0] - 18, gp[1], 26 if rgba[0] == 0 else 20, 0, 2 * math.pi)
+                c.fill()
+    if DROP <= t < T_TO + 0.15:   # corrida: braços a bombear no tempo
+        ph = (t - DROP) / (P / 2) * math.pi
+        for side, off in ((-1, 0), (1, math.pi)):
+            s = math.sin(ph + off)
+            hx = W / 2 + side * (300 - 60 * s)
+            hy = H - 160 - 360 * max(0.0, s)
+            arm_2d(ctx, gctx, (W / 2 + side * 520, H + 80), (hx, hy), glow=g)
+    if T_TO <= t < T_LAND:        # no ar: braços abertos
+        u = ramp(t, T_TO, T_TO + 0.4) * (1 - ramp(t, T_LAND - 0.3, T_LAND))
+        for side in (-1, 1):
+            w = 30 * math.sin(t * 2.3 + side)
+            arm_2d(ctx, gctx, (W / 2 + side * 640, H + 100),
+                   (W / 2 + side * (470 + w * 0.3), lerp(H + 120, 1250 + w, u)), glow=g)
+    if 26.6 < t:                  # estende a mão para a luz (contraluz)
+        u = ramp(t, 26.6, 28.0)
+        arm_2d(ctx, gctx, (W + 80, H + 120), (lerp(1000, 690, u), lerp(H + 100, 1430, u)), w=38,
+               alpha=1.0, glow=0.3, dark=True)
+
+
+def draw_hands_3d(ctx, gctx, cam, t, st, pulse):
+    """Mãos a tocar no chão ao aterrar/rolar e de joelhos."""
+    a = window(t, T_LAND - 0.05, 23.45, 0.06) + window(t, 24.05, 25.6, 0.15)
+    if a <= 0:
+        return
+    bz, gy, eye = st["bz"], st["gy"], st["eye"]
+    zc = bz + (0.55 if t < 24 else 0.45)
+    for side in (-1, 1):
+        palm = (side * 0.26, gy + 0.01, zc)
+        sh = (side * 0.22, eye - 0.25, bz + 0.05)
+        pts = [(palm[0] + 0.07 * math.cos(q), gy + 0.01, palm[2] + 0.08 * math.sin(q)) for q in np.linspace(0, 6.28, 12)]
+        for cc, wd, rgba in ((ctx, 22, (0, 0, 0, 0.8 * a)), (gctx, 14, (*WHITE, 0.6 * a)),
+                             (ctx, 7, (*WHITE, a)), (ctx, 2.5, (1, 1, 1, a))):
+            cc.set_line_cap(cairo.LINE_CAP_ROUND)
+            cc.set_source_rgba(*rgba)
+            cc.set_line_width(wd)
+            d = cam.line(cc, sh, palm)
+            d |= cam.polyline(cc, pts, closed=True)
+            for f in range(4):
+                fa = -0.6 + f * 0.4
+                d |= cam.line(cc, (palm[0] + 0.05 * math.sin(fa), gy + 0.01, palm[2] + 0.06),
+                              (palm[0] + 0.13 * math.sin(fa), gy + 0.01, palm[2] + 0.17))
+            if d:
+                cc.stroke()
+    # pó e onda de choque no chão ao aterrar
+    if T_LAND <= t < T_LAND + 0.6:
+        u = (t - T_LAND) / 0.6
+        ring = [(1.6 * u * math.cos(q), gy + 0.02, bz + 0.6 + 1.6 * u * math.sin(q)) for q in np.linspace(0, 6.28, 28)]
+        for cc, wd, al in ((gctx, 12, 0.8), (ctx, 3, 1.0)):
+            cc.set_source_rgba(*EDGE_B, al * (1 - u))
+            cc.set_line_width(wd)
+            if cam.polyline(cc, ring, closed=True):
+                cc.stroke()
+
+
+# ======================= efeitos no ecrã =======================
+def speed_lines(ctx, gctx, t, cx, cy, strength, seed=3, col=WHITE):
+    if strength <= 0:
+        return
+    r = random.Random(seed)
+    for _ in range(60):
+        a = r.uniform(0, 2 * math.pi)
+        rr = (r.random() + t * r.uniform(1.6, 2.6)) % 1.0
+        r0 = 220 + rr * rr * 1200
+        L = r.uniform(80, 260) * (0.5 + rr)
+        al = strength * clamp(rr * 3) * (1 - rr) * 0.8
+        dx, dy = math.cos(a), math.sin(a)
+        for c, wd, k in ((gctx, 6, al), (ctx, 1.8, al * 0.8)):
+            c.set_source_rgba(*col, k)
+            c.set_line_width(wd)
+            c.move_to(cx + dx * r0, cy + dy * r0)
+            c.line_to(cx + dx * (r0 + L), cy + dy * (r0 + L))
+            c.stroke()
+
+
+def beat_sparks(ctx, gctx, t, cx, cy, strength):
+    """Partículas em cada batida (depois do drop)."""
+    if strength <= 0 or t < DROP:
+        return
+    k = SYNC.beat_index(t)
+    for j in (k, k - 1):
+        if j < 0 or j >= len(SYNC.beats):
+            continue
+        age = t - SYNC.beats[j]
+        if not 0 <= age < 0.7:
+            continue
+        r = random.Random(1000 + j)
+        pal = (EDGE_A, EDGE_B, GOLD, MOT)
+        for _ in range(26):
+            a = r.uniform(0, 2 * math.pi)
+            v = r.uniform(500, 1100)
+            d = 260 + v * age
+            x, y = cx + math.cos(a) * d, cy + math.sin(a) * d + 300 * age * age
+            col = r.choice(pal)
+            al = strength * (1 - age / 0.7)
+            s = r.uniform(2, 5)
+            gctx.set_source_rgba(*col, al)
+            gctx.arc(x, y, s * 2.5, 0, 2 * math.pi)
+            gctx.fill()
+            ctx.set_source_rgba(*col, al)
+            ctx.arc(x, y, s, 0, 2 * math.pi)
+            ctx.fill()
+
+
+def wind(ctx, t, strength, seed=11):
+    if strength <= 0:
+        return
+    r = random.Random(seed)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for _ in range(26):
+        y0 = r.uniform(200, 1800)
+        v = r.uniform(900, 1700)
+        x = (r.uniform(0, 1600) + v * t) % 1700 - 300
+        L = r.uniform(80, 240)
+        ctx.set_source_rgba(0.85, 0.9, 1.0, strength * r.uniform(0.05, 0.16))
+        ctx.set_line_width(r.uniform(1, 2.5))
+        ctx.move_to(x, y0)
+        ctx.line_to(x + L, y0 + L * 0.12)
+        ctx.stroke()
+
+
+def vignette(ctx, k):
+    rg = cairo.RadialGradient(W / 2, H / 2, 380, W / 2, H / 2, 1150)
+    rg.add_color_stop_rgba(0, 0, 0, 0, 0)
+    rg.add_color_stop_rgba(1, 0, 0, 0, clamp(k))
+    ctx.set_source(rg)
+    ctx.paint()
+
+
+# ======================= texto (desenhado depois do zoom, fixo) =======================
+def _text_path(ctx, txt, x, y, size, spacing, font=FONT, italic=False):
+    ctx.select_font_face(font, cairo.FONT_SLANT_ITALIC if italic else cairo.FONT_SLANT_NORMAL,
+                         cairo.FONT_WEIGHT_NORMAL if font == THIN else cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(size)
+    w = sum(ctx.text_extents(ch).x_advance + spacing for ch in txt) - spacing
+    cx = x - w / 2
+    ctx.new_path()
+    for ch in txt:
+        ctx.move_to(cx, y)
+        ctx.text_path(ch)
+        cx += ctx.text_extents(ch).x_advance + spacing
+    return w
+
+
+def label(ctx, txt, x, y, size, col, alpha=1.0, glow=0.6, font=FONT, italic=False, spacing=None, scale=1.0,
+          jitter=0.0, seed=0):
+    """Texto centrado com contorno escuro, halo na cor e núcleo claro (lê-se sobre qualquer fundo)."""
+    if alpha <= 0.01:
+        return
+    sp = size * 0.03 if spacing is None else spacing
+    ctx.save()
+    if jitter:
+        r = random.Random(seed)
+        ctx.translate(r.uniform(-jitter, jitter), r.uniform(-jitter, jitter))
+    ctx.translate(x, y)
+    ctx.scale(scale, scale)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    for wd, a in ((size * 0.42, 0.10 * glow), (size * 0.22, 0.22 * glow)):
+        _text_path(ctx, txt, 0, 0, size, sp, font, italic)
+        ctx.set_source_rgba(*col, a * alpha)
+        ctx.set_line_width(wd)
+        ctx.stroke()
+    _text_path(ctx, txt, 0, 0, size, sp, font, italic)
+    ctx.set_source_rgba(0, 0, 0, 0.85 * alpha)
+    ctx.set_line_width(max(4, size * 0.11))
+    ctx.stroke_preserve()
+    lite = tuple(c + (1 - c) * 0.35 for c in col)
+    ctx.set_source_rgba(*lite, alpha)
+    ctx.fill()
+    ctx.restore()
+
+
+def popk(t, t0, dur=0.25):
+    u = clamp((t - t0) / dur)
+    if u >= 1:
+        return 1.0
+    return max(0.0, 1 + 2.4 * (u - 1) ** 3 + 3.4 * (u - 1) ** 2)
+
+
+def speech_pos(info, key, dy=-150, default=(W / 2, 700)):
+    fi = info.get(key)
+    if not fi:
+        return default
+    hx, hy = fi["head"]
+    return clamp(hx, 250, 740), clamp(hy + dy, 380, 1420)
+
+
+def draw_overlays(ctx, t, pulse, info, marks, tags):
+    for name, hx, hy, col, a, k in tags:
+        if -50 < hx < W + 50 and 300 < hy < 1560 and a > 0.2:
+            label(ctx, name, clamp(hx, 120, 880), hy, 24, col, a * 0.95, 0.5, font=THIN, spacing=4)
+    # gancho
+    a = window(t, -1.0, 1.65, 0.12)
+    label(ctx, "DON'T LOOK DOWN.", W / 2 - 20, 560, 96, WHITE, a, 0.7, jitter=4 * a, seed=int(t * 30))
+    for name, x, y, a in marks:
+        if name == "gap":
+            label(ctx, "GAP: 8 m", clamp(x, 200, 760), clamp(y, 380, 1450), 64, WHITE, a, 0.8)
+    # falas
+    lines = [("mot", "YOU GOT THIS!", 4.45, 7.7, MOT, 0, 66), ("mot", "JUMP!", 5.2, 7.7, MOT, 80, 90),
+             ("fear", "YOU'LL FALL.", 8.3, 10.95, FEAR, 0, 84),
+             ("ego", "PEOPLE ARE WATCHING.", 11.4, 13.95, EGO, 0, 58),
+             ("ego", "DON'T LOOK STUPID.", 12.2, 13.95, EGO, 72, 58)]
+    for key, txt, t0, t1, col, off, size in lines:
+        a = window(t, t0, t1, 0.15)
+        if a <= 0:
+            continue
+        x, y = speech_pos(info, key, -170)
+        if key == "ego" and 12.6 < t < 13.6:      # câmara virada para trás: fala fixa no topo
+            x, y = W / 2 - 40, 470
+        sh = 3 if key == "fear" else 0
+        label(ctx, txt, x, y + off, size * (1 + 0.03 * pulse), col, a, 0.8, scale=popk(t, t0),
+              jitter=sh, seed=int(t * 30))
+    a = window(t, 14.15, 15.4, 0.2)
+    x, y = speech_pos(info, "mot", -170)
+    label(ctx, "...maybe tomorrow", x, y, 54, MOT, a * 0.9, 0.5, font=THIN, italic=True, spacing=1.5)
+    a = window(t, 16.33, 16.98, 0.04)
+    x, y = speech_pos(info, "disc", -120, (W / 2 - 40, 760))
+    label(ctx, "RUN.", x, y, 150 * (1 + 0.04 * pulse), DISC, a, 1.0, scale=popk(t, 16.33, 0.18))
+
+
+def final_phrase(ctx, t, pulse):
+    for i, (t0, parts, y) in enumerate(((T_L1, [("WOULD YOU RISK IT ALL", (0.10, 0.06, 0.03))], 1010),
+                                        (T_L2, [("FOR YOUR ", (0.10, 0.06, 0.03)), ("DREAM?", (0.85, 0.42, 0.0))], 1130))):
+        if t < t0:
+            continue
+        age = t - t0
+        sc = popk(t, t0, 0.3) * (1 + 0.025 * (t - t0)) * (1 + 0.02 * pulse)
+        ctx.save()
+        ctx.translate(W / 2 - 20, y)
+        ctx.scale(sc, sc)
+        neon.phrase_line(ctx, parts, 0, 0, 92, clamp(age / 0.15))
+        ctx.restore()
+
+
+# ======================= frame =======================
+def render_frame(t, surf, glow, final, sheet=None):
+    pulse_raw = SYNC.pulse(t)
+    post = t >= DROP
+    pk = (0.55 + 0.45 * ramp(t, DROP - 0.1, DROP)) * (0.75 if 14.4 < t < 16.95 else 1.0)
+    pulse = pulse_raw * pk
+    beat_i = max(0, SYNC.beat_index(t))
+    st = camera(t)
+    cam = Cam(focal=st["focal"])
+    cam.set(st["pos"], st["yaw"], st["pitch"], st["roll"], focal=st["focal"])
+    quiet = window(t, 14.5, 16.95, 0.4)
+    light = (0.85 - 0.4 * quiet) * (1.0 + 0.15 * post)
+
+    ctx, gctx = cairo.Context(surf), cairo.Context(glow)
+    ctx.set_source_rgb(0.006, 0.006, 0.012)
+    ctx.paint()
+    gctx.set_operator(cairo.OPERATOR_CLEAR)
+    gctx.paint()
+    gctx.set_operator(cairo.OPERATOR_OVER)
+    tags, info, marks = [], {}, []
+    door_scr = None
+    with cam.rolled(ctx, gctx):
+        draw_sky(ctx, gctx, cam, light, pulse)
+        draw_streets(ctx, gctx, cam, t, light, pulse, beat_i)
+        c = cam.pos
+        boxes = sorted(SCENE["boxes"], key=lambda b: -b.dist(c))
+        for b in boxes:
+            if b.kind == "city" and b.dist(c) > 260:
+                pass
+            b.draw(ctx, gctx, cam, light * (1.0 if b.kind == "city" else 1.1), pulse, beat_i)
+            if b.kind == "B":
+                door_scr = draw_door_unit(ctx, gctx, cam, t, light, pulse)
+            if b.kind == "A":
+                draw_gap_meter(ctx, gctx, cam, t, marks)
+                draw_actors_A(ctx, gctx, cam, t, pulse, tags, info)
+        draw_hands_3d(ctx, gctx, cam, t, st, pulse)
+        draw_body(ctx, gctx, cam, t, st, pulse)
+    # efeitos de ecrã (sem roll)
+    run = window(t, DROP, T_TO + 0.9, 0.08)
+    speed_lines(ctx, gctx, t, W / 2, H / 2 - 60, run * (0.6 + 0.4 * pulse))
+    beat_sparks(ctx, gctx, t, W / 2, H / 2, 0.9 * (1 - ramp(t, 28.5, 29.5)))
+    wind(ctx, t, 1.0 - ramp(t, 1.4, 2.2) + 0.6 * window(t, T_TO, T_LAND, 0.4))
+    draw_hands(ctx, gctx, cam, t, st, pulse, info)
+    # explosão de luz da porta
+    op = ramp(t, T_DOOR - 0.05, T_DOOR + 0.6)
+    if op > 0 and door_scr:
+        dx, dy = door_scr[0], door_scr[1]
+        neon.god_rays(ctx, gctx, dx, dy, op * (0.55 + 0.35 * pulse), t, GOLD, n=22, length=1700, seed=4)
+        R = 300 + 1300 * op + 100 * (t - T_DOOR)
+        rg = cairo.RadialGradient(dx, dy, 0, dx, dy, R)
+        rg.add_color_stop_rgba(0, 1.0, 0.95, 0.82, 0.82 * op)
+        rg.add_color_stop_rgba(0.35, 1.0, 0.85, 0.55, 0.5 * op)
+        rg.add_color_stop_rgba(1, 1.0, 0.75, 0.35, 0)
+        ctx.set_source(rg)
+        ctx.paint()
+    vignette(ctx, 0.55 + 0.3 * quiet + 0.15 * window(t, 8.0, 11.0) - 0.4 * op)
+    add_glow_hq(surf, glow, gain=0.95 + (0.35 if not post else 0.75) * pulse, seed=int(t * FPS))
+
+    # composição: zoom-murro na batida (+ forte depois do drop)
+    z = 1 + (0.012 if not post else 0.028) * pulse_raw
+    fctx = cairo.Context(final)
+    fctx.set_source_rgb(0, 0, 0)
+    fctx.paint()
+    fctx.save()
+    fctx.translate(W / 2, H * 0.48)
+    fctx.scale(z, z)
+    fctx.translate(-W / 2, -H * 0.48)
+    fctx.set_source_surface(surf, 0, 0)
+    fctx.paint()
+    fctx.restore()
+    # flashes curtos e moderados
+    fl = 0.0
+    for tt, a in ((DROP, 0.42), (T_LAND, 0.28), (T_DOOR, 0.5), (15.95, 0.18)):
+        if t >= tt:
+            fl += a * math.exp(-(t - tt) / 0.12)
+    if post and t < T_DOOR:
+        fl += 0.05 * pulse_raw
+    if fl > 0.005:
+        fctx.set_source_rgba(1.0, 0.96, 0.88, clamp(fl))
+        fctx.paint()
+    draw_overlays(fctx, t, pulse, info, marks, tags)
+    final_phrase(fctx, t, pulse)
+    from lib.core import draw_text
+    draw_text(fctx, HANDLE, 34, 262, 22, (0.9, 0.9, 0.95, 0.6), 1.5)
+    add_grain(final, 3.0, seed=int(t * FPS))
+
+
+def render_range(args):
+    a, b, path, dump, sheet_frames = args
+    ensure_font()
+    surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    final = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    writer = Writer(path, silent_audio=False, crf=16) if path else None
+    out = {}
+    for f in range(a, b):
+        t = f / FPS
+        render_frame(t, surf, glow, final)
+        if writer:
+            writer.write(final)
+        if dump:
+            os.makedirs(dump, exist_ok=True)
+            final.write_to_png(os.path.join(dump, f"t{t:05.2f}.png"))
+        if f in sheet_frames:
+            p = os.path.join(ROOT, "out", f"_{VER}_f{f:03d}.png")
+            final.write_to_png(p)
+            out[sheet_frames[f]] = p
+        if (f - a) % 60 == 0:
+            print(f"  frame {f} ({t:.1f}s)", flush=True)
+    if writer:
+        writer.close()
+    return out
+
+
+def make_sheet(imgs, path):
+    from PIL import Image, ImageDraw, ImageFont
+    keys = sorted(imgs)
+    tw, th = 270, 480
+    sheet = Image.new("RGB", (tw * len(keys) + 10 * (len(keys) + 1), th + 60), (20, 20, 20))
+    font = ImageFont.truetype(os.path.expanduser("~/.fonts/Oswald-Bold.ttf"), 30)
+    d = ImageDraw.Draw(sheet)
+    for j, k in enumerate(keys):
+        im = Image.open(imgs[k]).convert("RGB").resize((tw, th), Image.LANCZOS)
+        x = 10 + j * (tw + 10)
+        sheet.paste(im, (x, 50))
+        d.text((x + 4, 8), f"{k:g} s", fill=(230, 230, 230), font=font)
+        os.remove(imgs[k])
+    sheet.save(path)
+    print("folha:", path)
+
+
+def main():
+    global SYNC
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--frames", help="só estes tempos (s), separados por vírgula")
+    ap.add_argument("--dump", help="pasta para gravar os frames em PNG")
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--sheet", default=os.path.join(ROOT, "out", VER + "_frames.png"))
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    args = ap.parse_args()
+    ensure_font()
+    SYNC = BeatSync.from_audio(MUSIC, DROP, duration=DURATION + 1, bpm=MUSIC_BPM, music_drop=MUSIC_DROP)
+    print(f"música: BPM {SYNC.bpm}, drop detetado no segundo {SYNC.info['drop']} (usado {MUSIC_DROP}) "
+          f"-> começar no segundo {SYNC.offset:.2f}; drop do vídeo aos {DROP:.2f} s")
+
+    if args.frames:
+        fr = [int(round(float(s) * FPS)) for s in args.frames.split(",")]
+        surf, glow, final = (cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H) for _ in range(3))
+        d = args.dump or os.path.join(ROOT, "out", "_frames")
+        os.makedirs(d, exist_ok=True)
+        for f in fr:
+            render_frame(f / FPS, surf, glow, final)
+            final.write_to_png(os.path.join(d, f"t{f / FPS:05.2f}.png"))
+        print("frames em", d)
+        return
+
+    sheet_t = [0, 3, 9, 15, 17, 21, 25, 29]
+    sheet_f = {int(round(s * FPS)): s for s in sheet_t}
+    n = args.jobs
+    bounds = [round(i * NF / n) for i in range(n + 1)]
+    tmp = os.path.join(ROOT, "out", "_seg")
+    os.makedirs(tmp, exist_ok=True)
+    jobs = [(bounds[i], bounds[i + 1], os.path.join(tmp, f"seg{i}.mp4"), args.dump,
+             {f: s for f, s in sheet_f.items() if bounds[i] <= f < bounds[i + 1]}) for i in range(n)]
+    with mp.get_context("fork").Pool(n) as pool:
+        res = pool.map(render_range, jobs)
+    imgs = {}
+    for r in res:
+        imgs.update(r)
+    lst = os.path.join(tmp, "list.txt")
+    with open(lst, "w") as fh:
+        for j in jobs:
+            fh.write(f"file '{os.path.abspath(j[2])}'\n")
+    # junta, recomprime com grão (x264 slow, crf 21, tune grain) e põe faixa silenciosa
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
+                    "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-tune", "grain", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", args.out], check=True)
+    print("vídeo:", args.out)
+    prev = args.out.replace(".mp4", "_preview_musica.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", args.out, "-ss", f"{SYNC.offset:.3f}",
+                    "-i", MUSIC, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                    "-b:a", "192k", "-shortest", prev], check=True)
+    print("pré-visualização com música:", prev)
+    for j in jobs:
+        os.remove(j[2])
+    os.remove(lst)
+    if imgs:
+        make_sheet(imgs, args.sheet)
+
+
+if __name__ == "__main__":
+    main()

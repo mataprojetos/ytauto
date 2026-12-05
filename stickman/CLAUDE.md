@@ -71,6 +71,15 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   visão em túnel) com a mensagem ao fundo da estrada a crescer; as linhas **somam-se** (nenhuma sai):
   "MORE WILL NEVER / BE ENOUGH. / WHICH ONE ARE YOU?" e depois pop-up LIKE -> LIKED e FOLLOW -> FOLLOWING ✓.
   Stakillaz a começar aos 3,97 s (drop 17,00 s).
+- **Formato FPV 3D (#009 jump, `videos/009_jump_fpv.py`)**: o espectador É a personagem. `lib/cam3d.py` = câmara
+  3D reutilizável (mundo em metros, yaw/pitch/roll, `project` vetorizado, `line/polyline/poly` com recorte no plano
+  próximo, `billboard` para pôr bonecos 2D no mundo, `head_motion` respiração/balanço, `shake`, `step_bob`).
+  Cena: telhados como caixas (`Box`: faces escuras, janelas em 2 grupos a piscar à batida, aro néon), cidade em grelha
+  60 m abaixo (ruas, candeeiros, carros), skyline em anel, estrelas; pernas/pés em 3D, braços no ecrã (`arm_2d`),
+  mãos no chão em 3D. Superfícies opacas apagam o brilho por trás (`occlude`), senão as luzes atravessam paredes.
+  Canais da câmara por chaves `pchip` (YAW/PITCH/ROLL/LEAN/FOCAL); rolar = pitch a dar 360°. Render em paralelo
+  (segmentos por processo, tudo função de t) ~3,5 min. Texto desenhado depois do zoom-murro.
+  Cores: Motivation azul, Fear roxo, Ego azul elétrico, Discipline dourado. Frase: "WOULD YOU RISK IT ALL / FOR YOUR DREAM?".
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
