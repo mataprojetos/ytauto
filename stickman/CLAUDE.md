@@ -92,6 +92,10 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   v4 (pedido do dono): gancho "DON'T LOOK DOWN." **vermelho, a tocar como alarme** (abanões rápidos em rajadas,
   a piscar, triângulo de aviso por cima: `warning`, `label(rot=...)`); frase final **centrada** em W/2 (não deslocar
   para a esquerda) e mais pequena (80) para caber com o crescimento.
+  v5 (pedido do dono: o vídeo coerente com a capa `videos/009_jump_thumb.py`): **corpo coerente** — braços como
+  mangas escuras com contorno branco fino (`sleeve`, `open_hand`, `fist`), iguais às calças; tronco visto de cima
+  quando se olha para baixo (`draw_torso`); gancho enquadrado como a capa (a pique, pés na beira, cantos vermelhos)
+  com seta tracejada até à estrada e "60 m" lá em baixo (`depth_marker`). Capa: mesma cena + "DON'T / LOOK DOWN".
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).

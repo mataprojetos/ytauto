@@ -36,7 +36,7 @@ from lib.cam3d import Cam, head_motion, shake, step_bob  # noqa: E402
 S.set_scale(1.0)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "jump_v4"
+VER = "jump_v5"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -535,18 +535,18 @@ YAW = _deg([(0, 0), (1.9, 0), (4.0, 0), (4.45, 56), (7.55, 52), (7.95, 2),
             (8.0, 0), (8.3, -52), (9.15, -46), (9.55, -6), (10.7, 0), (11.0, 0), (11.4, 56), (12.35, 52),
             (12.8, 150), (13.45, 152), (13.9, 54), (14.05, 56), (14.75, 50), (15.15, 0), (16.0, 0),
             (16.32, -164), (16.62, -166), (16.92, 0), (30, 0)])
-PITCH = _deg([(0, -58), (0.95, -70), (1.12, -69), (1.85, -5), (4.0, -3), (4.45, -6), (7.6, -5), (8.0, -5),
+PITCH = _deg([(0, -74), (0.95, -80), (1.12, -79), (1.85, -5), (4.0, -3), (4.45, -6), (7.6, -5), (8.0, -5),
               (9.15, -9), (9.55, -58), (10.6, -54), (11.05, -7), (12.35, -6), (12.8, -3), (13.45, -3),
               (13.9, -6), (14.6, -10), (15.9, -4), (16.32, -2), (16.62, -2), (16.92, -6), (17.7, -12),
               (18.6, -58), (20.7, -68), (21.9, -24), (22.65, -28), (T_LAND, -32),
               (23.25, -100), (23.6, -250), (24.0, -372), (24.25, -404), (25.4, -405), (26.1, -362), (30, -360)])
-ROLL = _deg([(0, 2), (1.0, -3), (1.9, 0), (8.2, 0), (8.5, -3), (9.6, 2), (10.6, -2), (11.0, 0),
+ROLL = _deg([(0, -7), (1.0, -3), (1.9, 0), (8.2, 0), (8.5, -3), (9.6, 2), (10.6, -2), (11.0, 0),
              (17.9, 0), (18.6, -5), (20.7, 4), (21.9, 0), (22.6, 0), (T_LAND, -5), (23.6, 8), (24.2, 0), (30, 0)])
-LEAN = pchip([(0, 0.02), (1.0, 0.12), (1.9, 0.12), (9.15, 0.12), (9.55, 0.3), (10.6, 0.3), (11.05, 0.12),
+LEAN = pchip([(0, 0.42), (1.0, 0.52), (1.9, 0.12), (9.15, 0.12), (9.55, 0.3), (10.6, 0.3), (11.05, 0.12),
               (30, 0.12)])
-FOCAL = pchip([(0, 640), (1.05, 760), (1.9, 700), (14.6, 700), (15.9, 660), (16.95, 640), (17.0, 600),
+FOCAL = pchip([(0, 600), (1.05, 700), (1.9, 700), (14.6, 700), (15.9, 660), (16.95, 640), (17.0, 600),
                (17.9, 600), (18.8, 690), (23.0, 690), (30, 700)])
-BZ_PRE = pchip([(0, -0.12), (1.0, -0.12), (1.9, -0.6), (14.65, -0.6), (15.9, -3.6), (16.95, -3.6)])
+BZ_PRE = pchip([(0, 0.03), (1.0, 0.03), (1.9, -0.6), (14.65, -0.6), (15.9, -3.6), (16.95, -3.6)])
 BZ_POST = pchip([(T_LAND, 9.4), (24.1, 11.0), (26.4, 11.2), (30, 12.9)])
 EYE_POST = pchip([(T_LAND, 1.15), (23.3, 0.55), (23.7, 0.45), (24.1, 0.72), (24.55, 1.62), (30, 1.65)])
 S0, S1 = 24.15, 26.15          # selfie: a câmara vira-se para ti ("THANK YOU, DISCIPLINE.")
@@ -1042,6 +1042,52 @@ def draw_you_selfie(ctx, gctx, cam, t, st, pulse, info):
         arm_2d(ctx, gctx, sh, (W + 80, H * 0.86), w=max(20, 2.4 * r["k"]), alpha=a, glow=0.6 + 0.4 * pulse)
 
 
+def draw_torso(ctx, gctx, cam, st, pulse):
+    """Tronco visto de cima (barriga/peito), a ligar as calças ao fundo do ecrã, como na capa."""
+    bz, eye = st["bz"], st["eye"]
+    hl, hr = cam.pt((-0.19, eye - 0.78, bz - 0.03)), cam.pt((0.19, eye - 0.78, bz - 0.03))
+    if not hl or not hr or min(hl[1], hr[1]) > H - 30 or abs(hr[0] - hl[0]) > 900:
+        return
+    ctx.move_to(hl[0], hl[1])
+    ctx.curve_to(hl[0] + 40, hl[1] - 30, hr[0] - 40, hr[1] - 30, hr[0], hr[1])
+    ctx.curve_to(hr[0] + 120, hr[1] + 90, hr[0] + 230, max(hr[1] + 100, H - 120), hr[0] + 260, H + 40)
+    ctx.line_to(hl[0] - 260, H + 40)
+    ctx.curve_to(hl[0] - 230, max(hl[1] + 100, H - 120), hl[0] - 120, hl[1] + 90, hl[0], hl[1])
+    ctx.close_path()
+    _outline(ctx, gctx, 1.0, 0.6 + 0.4 * pulse)
+    mx, my = (hl[0] + hr[0]) / 2, (hl[1] + hr[1]) / 2
+    ctx.set_source_rgba(1, 1, 1, 0.5)                   # fecho do casaco
+    ctx.set_line_width(2.5)
+    ctx.move_to(mx, my - 10)
+    ctx.line_to(mx, H + 40)
+    ctx.stroke()
+
+
+def depth_marker(ctx, cam, t):
+    """Gancho: seta tracejada pelo meio do beco até à estrada, com "60 m" lá em baixo (como na capa)."""
+    a = window(t, -1.0, 1.6, 0.15)
+    p = cam.pt((0.0, STREET_Y, 4.0))
+    if a <= 0 or not p:
+        return
+    x1, y1 = p[0], p[1]
+    x0, y0 = x1, max(760, y1 - 300)
+    grow = ramp(t, 0.0, 0.35)
+    y1g = lerp(y0, y1, grow)
+    for wd, rgba in ((16, (0, 0, 0, 0.7 * a)), (6, (1, 1, 1, 0.95 * a))):
+        ctx.set_source_rgba(*rgba)
+        ctx.set_line_width(wd)
+        ctx.set_dash([26, 16])
+        ctx.move_to(x0, y0)
+        ctx.line_to(x1, y1g - 30)
+        ctx.stroke()
+        ctx.set_dash([])
+        ctx.move_to(x1 - 34, y1g - 52)
+        ctx.line_to(x1, y1g)
+        ctx.line_to(x1 + 34, y1g - 52)
+        ctx.stroke()
+    label(ctx, "60 m", x1 + 6, y1g + 95, 86, WHITE, a * grow, 0.8)
+
+
 def arm_2d(ctx, gctx, sh, hand, col=WHITE, w=30, alpha=1.0, glow=0.7, fist=True, dark=False):
     for c, wd, rgba in ((gctx, w * 1.5, (*col, glow * alpha)), (ctx, w + 14, (0, 0, 0, 0.85 * alpha)),
                         (ctx, w * 0.62, (*((0.02, 0.02, 0.03) if dark else col), alpha)),
@@ -1066,19 +1112,90 @@ def arm_2d(ctx, gctx, sh, hand, col=WHITE, w=30, alpha=1.0, glow=0.7, fist=True,
         ctx.stroke()
 
 
+def _outline(ctx, gctx, alpha=1.0, glow=0.6):
+    """Preenche o caminho atual a escuro com contorno branco fino (mesmo estilo das calças e da capa)."""
+    ctx.set_source_rgba(0.04, 0.04, 0.06, alpha)
+    ctx.fill_preserve()
+    path = ctx.copy_path()
+    for wd, rgba in ((14, (1, 1, 1, 0.18 * alpha)), (4, (1, 1, 1, 0.95 * alpha))):
+        ctx.set_source_rgba(*rgba)
+        ctx.set_line_width(wd)
+        ctx.stroke_preserve()
+    ctx.new_path()
+    gctx.new_path()
+    gctx.append_path(path)
+    gctx.set_source_rgba(1, 1, 1, 0.4 * glow * alpha)
+    gctx.set_line_width(8)
+    gctx.stroke()
+
+
+def sleeve(ctx, gctx, pts, widths, alpha=1.0, glow=0.6):
+    """Braço/dedo como faixa com espessura (manga escura), contorno branco fino."""
+    if alpha <= 0.01:
+        return
+    left, right = [], []
+    for i, (p, w) in enumerate(zip(pts, widths)):
+        o = pts[i - 1] if i > 0 else p
+        q = pts[i + 1] if i < len(pts) - 1 else p
+        dx, dy = q[0] - o[0], q[1] - o[1]
+        n = math.hypot(dx, dy) + 1e-6
+        nx, ny = -dy / n * w / 2, dx / n * w / 2
+        left.append((p[0] + nx, p[1] + ny))
+        right.append((p[0] - nx, p[1] - ny))
+    ctx.move_to(*left[0])
+    for q in left[1:]:
+        ctx.line_to(*q)
+    e = pts[-1]
+    a0 = math.atan2(left[-1][1] - e[1], left[-1][0] - e[0])
+    ctx.arc_negative(e[0], e[1], widths[-1] / 2, a0, a0 - math.pi)     # ponta arredondada
+    for q in reversed(right[:-1]):
+        ctx.line_to(*q)
+    ctx.close_path()
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    _outline(ctx, gctx, alpha, glow)
+
+
+def open_hand(ctx, gctx, p, side, alpha=1.0, glow=0.6, k=1.0, spread=0.0, up=-math.pi / 2):
+    """Mão aberta (dedos afastados), no mesmo estilo das mangas."""
+    x, y = p
+    for f in range(5):
+        a = up + side * (-0.9 + (0.38 + spread) * f)
+        ln = (70 if f else 52) * k
+        bx, by = x + 34 * k * math.cos(a), y + 34 * k * math.sin(a)
+        sleeve(ctx, gctx, [(bx, by), (bx + ln * math.cos(a), by + ln * math.sin(a))], [26 * k, 21 * k], alpha, glow)
+    ctx.arc(x, y, 48 * k, 0, 2 * math.pi)
+    _outline(ctx, gctx, alpha, glow)
+
+
+def fist(ctx, gctx, p, alpha=1.0, glow=0.6, k=1.0):
+    ctx.arc(p[0], p[1], 50 * k, 0, 2 * math.pi)
+    _outline(ctx, gctx, alpha, glow)
+    ctx.set_source_rgba(1, 1, 1, 0.6 * alpha)            # nós dos dedos
+    ctx.set_line_width(2.5)
+    for d in (-1, 0, 1):
+        ctx.move_to(p[0] + d * 18 * k, p[1] - 30 * k)
+        ctx.line_to(p[0] + d * 18 * k, p[1] - 12 * k)
+    ctx.stroke()
+
+
 def draw_hands(ctx, gctx, cam, t, st, pulse, info):
-    """Mãos/braços em primeira pessoa (no ecrã, por cima da cena; algumas no mundo 3D)."""
+    """Braços em primeira pessoa: mangas escuras com contorno branco fino (coerentes com as pernas e a capa)."""
     g = 0.6 + 0.4 * pulse
-    if t < 1.9:          # equilíbrio à beira: mãos abertas aos lados
-        a = 1 - ramp(t, 1.4, 1.9)
-        wob = 20 * math.sin(t * 5)
-        arm_2d(ctx, gctx, (-60, H + 60), (150 + wob, 1640 - 40 * a), alpha=a, glow=g)
-        arm_2d(ctx, gctx, (W + 60, H + 60), (930 - wob, 1660 - 40 * a), alpha=a, glow=g)
+    if t < 1.9:          # equilíbrio à beira: braços abertos, mãos abertas (como na capa)
+        off = 520 * ramp(t, 1.35, 1.9)
+        wob = 18 * math.sin(t * 5)
+        for side in (-1, 1):
+            sh = (W / 2 + side * 470, H + 40 + off)
+            el = (W / 2 + side * (500 + wob * side * 0.5), 1640 + off)
+            wr = (W / 2 + side * (410 + wob), 1470 + off + 10 * math.sin(t * 6 + side))
+            sleeve(ctx, gctx, [sh, el, wr], [120, 96, 72], glow=g)
+            open_hand(ctx, gctx, wr, side, glow=g)
     if 8.0 <= t < 11.1:  # Fear agarra-te o braço esquerdo
         a = ramp(t, 8.0, 8.25) * (1 - ramp(t, 10.8, 11.1))
         hand = (360 + 10 * math.sin(t * 9), 1480)
         sh = (-80, H + 40)
-        arm_2d(ctx, gctx, sh, hand, alpha=a, glow=g)
+        sleeve(ctx, gctx, [sh, hand], [120, 76], a, g)
+        open_hand(ctx, gctx, hand, 1, a, g, 0.85, -0.06, up=-math.pi / 2 + 0.5)
         grip = (lerp(sh[0], hand[0], 0.62), lerp(sh[1], hand[1], 0.62))
         fi = info.get("fear")
         if fi:
@@ -1095,37 +1212,38 @@ def draw_hands(ctx, gctx, cam, t, st, pulse, info):
                                     (ctx, 9, (*FEAR, a)), (ctx, 3, (1, 0.9, 1, a))):
                     c.set_line_width(wd)
                     c.set_source_rgba(*rgba)
-                    c.arc(gp[0] + 4, gp[1] + i * 13 - 20, 34, ang - 0.2, ang + 2.3)
+                    c.arc(gp[0] + 4, gp[1] + i * 13 - 20, 46, ang - 0.2, ang + 2.3)
                     c.stroke()
             for c, rgba in ((ctx, (0, 0, 0, 0.9 * a)), (ctx, (*FEAR, a))):
                 c.set_source_rgba(*rgba)
                 c.arc(gp[0] - 18, gp[1], 26 if rgba[0] == 0 else 20, 0, 2 * math.pi)
                 c.fill()
-    if DROP <= t < T_TO + 0.15:   # corrida: braços a bombear no tempo
+    if DROP <= t < T_TO + 0.15:   # corrida: braços a bombear no tempo, punhos fechados
         ph = (t - DROP) / (P / 2) * math.pi
         for side, off in ((-1, 0), (1, math.pi)):
-            s = math.sin(ph + off)
-            hx = W / 2 + side * (300 - 60 * s)
-            hy = H - 160 - 360 * max(0.0, s)
-            arm_2d(ctx, gctx, (W / 2 + side * 520, H + 80), (hx, hy), glow=g)
-    if T_TO <= t < T_LAND:        # no ar: braços abertos
+            s_ = math.sin(ph + off)
+            hand = (W / 2 + side * (300 - 60 * s_), H - 160 - 360 * max(0.0, s_))
+            sh = (W / 2 + side * 520, H + 80)
+            el = ((sh[0] + hand[0]) / 2 + side * 70, (sh[1] + hand[1]) / 2 + 40)
+            sleeve(ctx, gctx, [sh, el, hand], [130, 104, 80], glow=g)
+            fist(ctx, gctx, hand, glow=g)
+    if T_TO <= t < T_LAND:        # no ar: braços abertos, mãos abertas a tremer ao vento
         u = ramp(t, T_TO, T_TO + 0.4) * (1 - ramp(t, T_LAND - 0.3, T_LAND))
         for side in (-1, 1):
-            sl = 40 * math.sin(t * 2.1 + side * 1.3)                 # balanço lento (equilíbrio)
-            fl = 9 * math.sin(t * 23 + side) + 6 * math.sin(t * 31)  # vibração do vento
+            sl = 40 * math.sin(t * 2.1 + side * 1.3)
+            fl = 9 * math.sin(t * 23 + side) + 6 * math.sin(t * 31)
             sh = (W / 2 + side * 600, H + 120)
             elb = (W / 2 + side * (640 + 0.4 * sl), lerp(H + 140, 1560 + 0.5 * sl, u))
             hand = (W / 2 + side * (500 + sl + fl), lerp(H + 160, 1270 - sl + fl, u))
-            arm_2d(ctx, gctx, sh, elb, glow=g, fist=False)
-            arm_2d(ctx, gctx, elb, hand, w=27, glow=g)
-            for k in range(4):                                       # dedos abertos ao vento
-                a = -math.pi / 2 + side * (0.3 + 0.28 * k) + 0.08 * math.sin(t * 19 + k)
-                arm_2d(ctx, gctx, hand, (hand[0] + 34 * math.cos(a), hand[1] + 34 * math.sin(a)), w=9,
-                       glow=g, fist=False)
-    if 26.6 < t:                  # estende a mão para a luz (contraluz)
+            sleeve(ctx, gctx, [sh, elb, hand], [120, 96, 72], glow=g)
+            open_hand(ctx, gctx, hand, side, glow=g, spread=0.04 * math.sin(t * 19))
+    if 26.6 < t:                  # estende a mão para a luz (silhueta escura contra a luz)
         u = ramp(t, 26.6, 28.0)
-        arm_2d(ctx, gctx, (W + 80, H + 120), (lerp(1000, 690, u), lerp(H + 100, 1430, u)), w=38,
-               alpha=1.0, glow=0.3, dark=True)
+        hand = (lerp(1000, 690, u), lerp(H + 100, 1430, u))
+        sh = (W + 80, H + 120)
+        el = ((sh[0] + hand[0]) / 2 + 40, (sh[1] + hand[1]) / 2 + 60)
+        sleeve(ctx, gctx, [sh, el, hand], [130, 104, 78], glow=0.2)
+        open_hand(ctx, gctx, hand, -1, glow=0.2, k=1.05, up=-math.pi / 2 - 0.35)
 
 
 def draw_hands_3d(ctx, gctx, cam, t, st, pulse):
@@ -1364,8 +1482,8 @@ def draw_overlays(ctx, t, pulse, info, marks, tags):
     x, y = speech_pos(info, "mot", -170)
     label(ctx, "...maybe tomorrow", x, y, 54, MOT, a * 0.9, 0.5, font=THIN, italic=True, spacing=1.5)
     a = window(t, S0 + 0.45, S1 - 0.05, 0.12)
-    label(ctx, "THANK YOU,", W / 2 - 40, 470, 84 * (1 + 0.03 * pulse), WHITE, a, 0.7, scale=popk(t, S0 + 0.45))
-    label(ctx, "DISCIPLINE.", W / 2 - 40, 580, 96 * (1 + 0.03 * pulse), DISC, a * ramp(t, S0 + 0.75, S0 + 0.8),
+    label(ctx, "THANK YOU,", W / 2 - 40, 450, 84 * (1 + 0.03 * pulse), WHITE, a, 0.7, scale=popk(t, S0 + 0.45))
+    label(ctx, "DISCIPLINE.", W / 2 - 40, 610, 96 * (1 + 0.03 * pulse), DISC, a * ramp(t, S0 + 0.75, S0 + 0.8),
           0.9, scale=popk(t, S0 + 0.75))
     a = window(t, 16.33, 16.98, 0.04)
     x, y = speech_pos(info, "disc", -120, (W / 2 - 40, 760))
@@ -1434,6 +1552,10 @@ def render_frame(t, surf, glow, final, sheet=None):
         draw_hands_3d(ctx, gctx, cam, t, st, pulse)
         if st["sf"] < 0.05:
             draw_body(ctx, gctx, cam, t, st, pulse)
+            if feet(t, st["bz"], st["gy"], st["eye"]):
+                draw_torso(ctx, gctx, cam, st, pulse)
+        if t < 1.7:
+            depth_marker(ctx, cam, t)
     # efeitos de ecrã (sem roll)
     run = window(t, DROP, T_TO + 0.9, 0.08)
     speed_lines(ctx, gctx, t, W / 2, H / 2 - 60, run * (0.6 + 0.4 * pulse))
@@ -1453,6 +1575,14 @@ def render_frame(t, surf, glow, final, sheet=None):
         ctx.set_source(rg)
         ctx.paint()
     vignette(ctx, 0.55 + 0.3 * quiet + 0.15 * window(t, 8.0, 11.0) - 0.4 * op)
+    ha = window(t, -1.0, 1.75, 0.2)
+    if ha > 0:           # gancho: cantos vermelhos de perigo (como na capa), a respirar com o alarme
+        k_ = 0.5 + 0.12 * math.sin(2 * math.pi * 3.3 * t)
+        rg = cairo.RadialGradient(W / 2, H * 0.55, 420, W / 2, H * 0.55, 1250)
+        rg.add_color_stop_rgba(0, 0.6, 0, 0, 0)
+        rg.add_color_stop_rgba(1, 0.55, 0.0, 0.02, k_ * ha)
+        ctx.set_source(rg)
+        ctx.paint()
     add_glow_hq(surf, glow, gain=0.95 + (0.35 if not post else 0.75) * pulse, seed=int(t * FPS))
 
     # composição: zoom-murro na batida (+ forte depois do drop)

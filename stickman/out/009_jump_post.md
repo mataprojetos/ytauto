@@ -1,6 +1,6 @@
 # Stickman #009 · Jump (FPV): texto para publicar
 
-Vídeo: `out/jump_v4.mp4` (sem áudio) · pré-visualização: `out/jump_v4_preview_musica.mp4` · capa: `out/009_thumb.jpg`
+Vídeo: `out/jump_v5.mp4` (sem áudio) · pré-visualização: `out/jump_v5_preview_musica.mp4` · capa: `out/009_thumb.jpg`
 
 ## Título (87 caracteres)
 Motivation vs Fear vs Ego vs Discipline: Would You Jump? 😱 #pov #motivation #discipline
