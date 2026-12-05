@@ -36,7 +36,7 @@ from lib.cam3d import Cam, head_motion, shake, step_bob  # noqa: E402
 S.set_scale(1.0)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "jump_v2"
+VER = "jump_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -49,7 +49,7 @@ P = 60.0 / MUSIC_BPM
 T_TO = DROP + 2 * P          # 17,93 descolagem
 T_LAND = DROP + 13 * P       # 23,04 aterragem
 T_DOOR = DROP + 20 * P       # 26,29 porta abre
-T_L1, T_L2 = 27.0, 27.75     # linhas da frase final
+T_L1, T_L2 = T_DOOR + 0.15, DROP + 22 * P     # 26,44 e 27,22 (frase mais cedo, v3)
 
 MOT = (0.30, 0.74, 1.0)      # Motivation azul
 FEAR = (0.66, 0.30, 1.0)     # Fear roxo
@@ -548,7 +548,13 @@ FOCAL = pchip([(0, 640), (1.05, 760), (1.9, 700), (14.6, 700), (15.9, 660), (16.
                (17.9, 600), (18.8, 690), (23.0, 690), (30, 700)])
 BZ_PRE = pchip([(0, -0.12), (1.0, -0.12), (1.9, -0.6), (14.65, -0.6), (15.9, -3.6), (16.95, -3.6)])
 BZ_POST = pchip([(T_LAND, 9.4), (24.1, 11.0), (26.4, 11.2), (30, 12.9)])
-EYE_POST = pchip([(T_LAND, 1.15), (23.3, 0.55), (23.7, 0.45), (24.1, 0.72), (25.45, 0.78), (26.2, 1.65), (30, 1.65)])
+EYE_POST = pchip([(T_LAND, 1.15), (23.3, 0.55), (23.7, 0.45), (24.1, 0.72), (24.55, 1.62), (30, 1.65)])
+S0, S1 = 24.15, 26.15          # selfie: a câmara vira-se para ti ("THANK YOU, DISCIPLINE.")
+
+
+def selfie_k(t):
+    return ramp(t, S0, S0 + 0.35) * (1 - ramp(t, S1 - 0.3, S1))
+
 
 STEPS_BACK = [14.75, 15.1, 15.45, 15.8]
 STEPS_RUN = [DROP + k * P / 2 for k in range(4)]
@@ -598,8 +604,15 @@ def camera(t):
         step_bob(t, STEPS_WALK, 0.035, 0.2) + step_bob(t, STEPS_UP, 0.02, 0.2)
     lean = LEAN(t) if t < T_LAND else 0.0
     pos = (0.02 * math.sin(t * 0.7), eye + dy + bob, bz + lean)
-    return dict(pos=pos, yaw=YAW(t) + dyaw + s1, pitch=PITCH(t) + dp + s2, roll=ROLL(t) + droll + s3,
-                focal=FOCAL(t), bz=bz, gy=gy, eye=eye)
+    yaw, pitch, roll = YAW(t) + dyaw + s1, PITCH(t) + dp + s2, ROLL(t) + droll + s3
+    sf = selfie_k(t)
+    if sf > 0:       # telemóvel virado para ti: câmara à frente, a olhar para trás (para o salto que fizeste)
+        sp = (0.32 + 0.02 * math.sin(t * 3), eye + 0.12 + 0.01 * math.sin(t * 5), bz + 1.4)
+        pos = tuple(lerp(a, b, sf) for a, b in zip(pos, sp))
+        yaw = lerp(yaw, math.pi + 0.05 + dyaw, sf)
+        pitch = lerp(pitch, math.radians(-366) + dp, sf)
+        roll = lerp(roll, math.radians(5) + droll, sf)
+    return dict(pos=pos, yaw=yaw, pitch=pitch, roll=roll, focal=FOCAL(t), bz=bz, gy=gy, eye=eye, sf=sf)
 
 
 # ======================= desenho: céu, ruas, cidade =======================
@@ -757,6 +770,8 @@ def ego_pose(t):
 
 def disc_pose(t):
     p = neon.front_stand(0, 0, "down")
+    if S0 + 0.2 < t < S1:
+        p = neon.front_stand(0, 0, "up", t)          # acena-te do outro lado
     if 16.3 < t < 16.9:
         p = S.reach_arm(p, (40, -120), "R", ramp(t, 16.3, 16.45))   # aponta em frente
     return p
@@ -1009,6 +1024,24 @@ def draw_body(ctx, gctx, cam, t, st, pulse):
             ctx.fill()
 
 
+def draw_you_selfie(ctx, gctx, cam, t, st, pulse, info):
+    """Tu, visto pela câmara do telemóvel: braço esticado para a câmara, a outra mão a acenar."""
+    p = dict(neon.front_stand(0, 0, "down"))
+    wave = math.sin(t * 9)
+    nx, ny = p["neck"]
+    p["elbL"] = (nx - 16, ny - 10)
+    p["handL"] = (nx - 24 + 7 * wave, ny - 34)                     # acena
+    a = ramp(st["sf"], 0.55, 0.8)
+    if a <= 0:
+        return
+    r = draw_char(ctx, gctx, cam, (0.0, st["gy"], st["bz"]), p, WHITE, a, 0.8 + 0.4 * pulse)
+    if r:
+        info["you"] = r
+        nx, ny = r["neck"]
+        sh = (nx + 9 * r["k"], ny + 4 * r["k"])
+        arm_2d(ctx, gctx, sh, (W + 80, H * 0.86), w=max(20, 2.4 * r["k"]), alpha=a, glow=0.6 + 0.4 * pulse)
+
+
 def arm_2d(ctx, gctx, sh, hand, col=WHITE, w=30, alpha=1.0, glow=0.7, fist=True, dark=False):
     for c, wd, rgba in ((gctx, w * 1.5, (*col, glow * alpha)), (ctx, w + 14, (0, 0, 0, 0.85 * alpha)),
                         (ctx, w * 0.62, (*((0.02, 0.02, 0.03) if dark else col), alpha)),
@@ -1097,7 +1130,7 @@ def draw_hands(ctx, gctx, cam, t, st, pulse, info):
 
 def draw_hands_3d(ctx, gctx, cam, t, st, pulse):
     """Mãos a tocar no chão ao aterrar/rolar e de joelhos."""
-    a = window(t, T_LAND - 0.05, 23.45, 0.06) + window(t, 24.05, 25.6, 0.15)
+    a = window(t, T_LAND - 0.05, 23.45, 0.06) + window(t, 24.05, 24.35, 0.08)
     if a <= 0:
         return
     bz, gy, eye = st["bz"], st["gy"], st["eye"]
@@ -1290,6 +1323,10 @@ def draw_overlays(ctx, t, pulse, info, marks, tags):
     a = window(t, 14.15, 15.4, 0.2)
     x, y = speech_pos(info, "mot", -170)
     label(ctx, "...maybe tomorrow", x, y, 54, MOT, a * 0.9, 0.5, font=THIN, italic=True, spacing=1.5)
+    a = window(t, S0 + 0.45, S1 - 0.05, 0.12)
+    label(ctx, "THANK YOU,", W / 2 - 40, 470, 84 * (1 + 0.03 * pulse), WHITE, a, 0.7, scale=popk(t, S0 + 0.45))
+    label(ctx, "DISCIPLINE.", W / 2 - 40, 580, 96 * (1 + 0.03 * pulse), DISC, a * ramp(t, S0 + 0.75, S0 + 0.8),
+          0.9, scale=popk(t, S0 + 0.75))
     a = window(t, 16.33, 16.98, 0.04)
     x, y = speech_pos(info, "disc", -120, (W / 2 - 40, 760))
     label(ctx, "RUN.", x, y, 150 * (1 + 0.04 * pulse), DISC, a, 1.0, scale=popk(t, 16.33, 0.18))
@@ -1352,8 +1389,11 @@ def render_frame(t, surf, glow, final, sheet=None):
                     q.draw(ctx, gctx, cam, light, pulse, beat_i)
                 draw_gap_meter(ctx, gctx, cam, t, marks)
                 draw_actors_A(ctx, gctx, cam, t, pulse, tags, info)
+        if st["sf"] > 0.02:
+            draw_you_selfie(ctx, gctx, cam, t, st, pulse, info)
         draw_hands_3d(ctx, gctx, cam, t, st, pulse)
-        draw_body(ctx, gctx, cam, t, st, pulse)
+        if st["sf"] < 0.05:
+            draw_body(ctx, gctx, cam, t, st, pulse)
     # efeitos de ecrã (sem roll)
     run = window(t, DROP, T_TO + 0.9, 0.08)
     speed_lines(ctx, gctx, t, W / 2, H / 2 - 60, run * (0.6 + 0.4 * pulse))

@@ -86,6 +86,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   nos cantos, andares recuados e antenas com luz vermelha a piscar à batida; prédio de destino com muro baixo de aro
   rosa, juntas no chão, ar condicionado com ventoinha (`Fan`), depósito de água (`Prism`), antena e letreiro vertical
   "HOTEL" (`Sign`). Sapatilhas vistas de cima (`_shoe_pts`) e calças como faixas; braços no salto a abanar ao vento.
+  v3 (pedido do dono): **selfie** depois de aterrar (24,15–26,15 s): a câmara vira-se para a personagem principal
+  (boneco branco, braço esticado para a câmara, a outra mão a acenar), Discipline a acenar do outro lado,
+  texto "THANK YOU, / DISCIPLINE."; frase final mais cedo (26,44 s e 27,22 s, logo a seguir à porta abrir).
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
