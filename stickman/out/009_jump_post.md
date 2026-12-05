@@ -2,8 +2,13 @@
 
 Vídeo: `out/jump_v5.mp4` (sem áudio) · pré-visualização: `out/jump_v5_preview_musica.mp4` · capa: `out/009_thumb.jpg`
 
-## Título (87 caracteres)
-Motivation vs Fear vs Ego vs Discipline: Would You Jump? 😱 #pov #motivation #discipline
+## Título (86 caracteres, introspetivo, pedido do dono)
+Your dream is 8 meters away. Which voice do you listen to? 🤔 #pov #mindset #discipline
+
+Alternativas:
+- The voice that got you across wasn't the loudest one 🧠 #pov #discipline #mindset (80)
+- What's really stopping you from jumping? 🧠 #pov #mindset #discipline (68)
+- Fear, Ego, Motivation… only one voice ever gets you across 🧠 #pov #discipline #mindset (86)
 
 ## Descrição
 POV: you're on the edge of a rooftop. Your dream is 8 meters away.
