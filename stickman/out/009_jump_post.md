@@ -2,13 +2,9 @@
 
 Vídeo: `out/jump_v5.mp4` (sem áudio) · pré-visualização: `out/jump_v5_preview_musica.mp4` · capa: `out/009_thumb.jpg`
 
-## Título (85 caracteres; frase introspetiva que serve para qualquer sonho, pedido do dono)
+## Título (85 caracteres; escolhido pelo dono)
 Most dreams don't die from failing. They die at the edge. 🧠 #mindset #discipline #pov
 
-Alternativas:
-- You'll never feel ready. That's exactly why you have to jump. 🧠 #mindset #discipline (84)
-- The fall was never the scary part. Staying was. 🧠 #mindset #discipline #pov (75)
-- Motivation leaves when it gets hard. Discipline stays. 🧠 #mindset #discipline #pov (82)
 
 ## Descrição
 POV: you're on the edge of a rooftop. Your dream is 8 meters away.
