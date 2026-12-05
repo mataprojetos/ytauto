@@ -36,7 +36,7 @@ from lib.cam3d import Cam, head_motion, shake, step_bob  # noqa: E402
 S.set_scale(1.0)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "jump_v3"
+VER = "jump_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -1253,7 +1253,7 @@ def _text_path(ctx, txt, x, y, size, spacing, font=FONT, italic=False):
 
 
 def label(ctx, txt, x, y, size, col, alpha=1.0, glow=0.6, font=FONT, italic=False, spacing=None, scale=1.0,
-          jitter=0.0, seed=0):
+          jitter=0.0, seed=0, rot=0.0, lite=0.35):
     """Texto centrado com contorno escuro, halo na cor e núcleo claro (lê-se sobre qualquer fundo)."""
     if alpha <= 0.01:
         return
@@ -1263,6 +1263,10 @@ def label(ctx, txt, x, y, size, col, alpha=1.0, glow=0.6, font=FONT, italic=Fals
         r = random.Random(seed)
         ctx.translate(r.uniform(-jitter, jitter), r.uniform(-jitter, jitter))
     ctx.translate(x, y)
+    if rot:
+        ctx.translate(0, -size * 0.35)
+        ctx.rotate(rot)
+        ctx.translate(0, size * 0.35)
     ctx.scale(scale, scale)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
     for wd, a in ((size * 0.42, 0.10 * glow), (size * 0.22, 0.22 * glow)):
@@ -1274,8 +1278,38 @@ def label(ctx, txt, x, y, size, col, alpha=1.0, glow=0.6, font=FONT, italic=Fals
     ctx.set_source_rgba(0, 0, 0, 0.85 * alpha)
     ctx.set_line_width(max(4, size * 0.11))
     ctx.stroke_preserve()
-    lite = tuple(c + (1 - c) * 0.35 for c in col)
+    lite = tuple(c + (1 - c) * lite for c in col)
     ctx.set_source_rgba(*lite, alpha)
+    ctx.fill()
+    ctx.restore()
+
+
+RED = (1.0, 0.10, 0.10)
+
+
+def warning(ctx, x, y, size, col, alpha, rot=0.0):
+    """Triângulo de aviso com "!" (emergência), a abanar com o texto."""
+    if alpha <= 0.01:
+        return
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rot)
+    h = size
+    ctx.move_to(0, -h * 0.6)
+    ctx.line_to(h * 0.62, h * 0.48)
+    ctx.line_to(-h * 0.62, h * 0.48)
+    ctx.close_path()
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    for wd, rgba in ((size * 0.45, (*col, 0.12 * alpha)), (size * 0.25, (*col, 0.25 * alpha)),
+                     (size * 0.16, (0, 0, 0, 0.85 * alpha)), (size * 0.09, (*col, alpha))):
+        ctx.set_source_rgba(*rgba)
+        ctx.set_line_width(wd)
+        ctx.stroke_preserve()
+    ctx.new_path()
+    ctx.set_source_rgba(1, 0.85, 0.85, alpha)
+    ctx.rectangle(-h * 0.055, -h * 0.25, h * 0.11, h * 0.42)
+    ctx.fill()
+    ctx.arc(0, h * 0.32, h * 0.07, 0, 2 * math.pi)
     ctx.fill()
     ctx.restore()
 
@@ -1301,7 +1335,13 @@ def draw_overlays(ctx, t, pulse, info, marks, tags):
             label(ctx, name, clamp(hx, 120, 880), hy, 24, col, a * 0.95, 0.5, font=THIN, spacing=4)
     # gancho
     a = window(t, -1.0, 1.65, 0.12)
-    label(ctx, "DON'T LOOK DOWN.", W / 2 - 20, 560, 96, WHITE, a, 0.7, jitter=4 * a, seed=int(t * 30))
+    if a > 0:      # alarme: vermelho, a tocar como um telefone (abanões rápidos em rajadas) e a piscar
+        burst = (t % 0.6) / 0.6
+        ring = math.sin(2 * math.pi * 11 * t) * (0.16 * (1 - burst) if burst < 0.7 else 0.0)
+        blink = 0.75 + 0.25 * (math.sin(2 * math.pi * 3.3 * t) > 0)
+        sc = 1 + 0.06 * math.exp(-burst * 6)
+        warning(ctx, W / 2, 400, 70, RED, a * blink, ring * 0.8)
+        label(ctx, "DON'T LOOK DOWN.", W / 2, 560, 100, RED, a * blink, 1.0, rot=ring, scale=sc, lite=0.12)
     for name, x, y, a in marks:
         if name == "gap":
             label(ctx, "GAP: 8 m", clamp(x, 200, 760), clamp(y, 380, 1450), 64, WHITE, a, 0.8)
@@ -1340,9 +1380,9 @@ def final_phrase(ctx, t, pulse):
         age = t - t0
         sc = popk(t, t0, 0.3) * (1 + 0.025 * (t - t0)) * (1 + 0.02 * pulse)
         ctx.save()
-        ctx.translate(W / 2 - 20, y)
+        ctx.translate(W / 2, y)
         ctx.scale(sc, sc)
-        neon.phrase_line(ctx, parts, 0, 0, 92, clamp(age / 0.15))
+        neon.phrase_line(ctx, parts, 0, 0, 80, clamp(age / 0.15))
         ctx.restore()
 
 
