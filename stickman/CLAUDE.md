@@ -106,6 +106,15 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Luta coreografada por batidas (`FIGHT`: socos teus no tempo forte, bloqueios, esquivas com a câmara a inclinar).
   Cores: EXCUSES vermelho-escuro, Fear roxo, Ego azul elétrico, Drugs verde ácido (só luz verde, nada de drogas reais),
   Motivation azul, Discipline dourado. Frase: "HOW MANY TIMES / WOULD YOU / GET UP?". Render ~4 min (4 processos).
+  v2 (pedido do dono): **um personagem de cada vez**: deitado, a câmara vira a cabeça para cada voz (`SHOTS`: FEAR à
+  esquerda, EGO à direita, DRUGS aos pés, MOTIVATION fora das cordas com zoom; árbitro só quando olhas para cima),
+  vozes em 3D (billboards) com reflexo na lona, arrasto de movimento nas viragens (`ring.smear`).
+  **Bonecos de capuz preenchidos** (`lib/hoodie.py`): corpo cheio, capuz com a cara na sombra e olhos, **nome no
+  peito** como camisola (em vez de etiqueta por cima). Estilo escolhido pelo dono: **"flat" = sem néon** (cor sólida
+  + contorno escuro; `HD.STYLE = "flat"`; há também "soft" e "neon"). **Árbitro de boxe** (`hoodie.referee`: camisa
+  clara de manga curta, laço preto, calças e sapatos pretos, sem capuz). As tuas luvas brancas e mangas escuras,
+  sem néon. **Plateia e ringue com mais pormenor** (escolha do dono): camisolas de cores, braços no ar a festejar
+  (mais depois do drop), painéis "THE PSYCH ARENA" na saia do ringue, 3 almofadas por poste.
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
