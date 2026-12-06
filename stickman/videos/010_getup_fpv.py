@@ -1,0 +1,822 @@
+"""Stickman #010 · "GET UP." em primeira pessoa (FPV) num ringue de boxe néon.
+
+O espectador É o lutador: está KO no chão a olhar para os holofotes, o árbitro conta ("6…", "7…").
+Vira a cabeça: o adversário EXCUSES (enorme, vermelho-escuro) saltita confiante no canto.
+A contagem estica (câmara lenta) e inclinam-se sobre ti FEAR ("STAY DOWN."), EGO ("YOU DIDN'T EVEN WANT
+THIS."), DRUGS (luz verde: "SOMETHING TO NUMB THE PAIN…"); MOTIVATION grita da bancada e desaparece.
+Na pausa da música, quase escuro, a mão dourada da DISCIPLINE: "GET UP." Drop (14,69 s): agarras a mão,
+levantas-te, o "9" estilhaça, luvas à frente da cara. Luta ao ritmo (bloqueios, esquivas, socos no tempo
+forte), soco final em câmara lenta, EXCUSES desfaz-se em faíscas. Holofote em ti, braços no ar:
+"HOW MANY TIMES / WOULD YOU / GET UP?" e corte seco.
+
+Cena 3D (lib/cam3d.py + lib/ring.py). Pulsação às batidas reais da música (lib/beats.py).
+Música: X-COOL (music/x_cool.mp3) a começar no 0 -> drop aos 14,69 s (medido: pausa 13,4–14,4 s; 82,6 BPM).
+
+    python3 stickman/videos/010_getup_fpv.py                       # -> out/getup_v1.mp4 + preview + folha
+    python3 stickman/videos/010_getup_fpv.py --frames 0,2,7 --dump /tmp/f
+"""
+import argparse
+import math
+import multiprocessing as mp
+import os
+import random
+import subprocess
+import sys
+
+import cairo
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+from lib.core import FONT, FPS, H, THIN, W, Writer, clamp, draw_text, ensure_font, lerp, pchip, ramp, window  # noqa: E402
+from lib.fx import add_glow_hq, add_grain  # noqa: E402
+from lib import stick as S  # noqa: E402
+from lib import neon  # noqa: E402
+from lib import ring as RG  # noqa: E402
+from lib.ring import label  # noqa: E402
+from lib.beats import BeatSync  # noqa: E402
+from lib.cam3d import Cam, shake  # noqa: E402
+
+S.set_scale(1.0)
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+VER = "getup_v1"
+OUT = os.path.join(ROOT, "out", VER + ".mp4")
+MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
+MUSIC_DROP, MUSIC_BPM = 14.69, 82.6
+HANDLE = "@ThePsychArena"
+
+DURATION = 30.0
+NF = int(DURATION * FPS)
+DROP = MUSIC_DROP            # música a começar no 0 -> drop do vídeo = drop da música
+P = 60.0 / MUSIC_BPM         # 0,726 s
+
+
+def B(k):
+    return DROP + k * P
+
+
+EXC = (0.80, 0.07, 0.10)     # EXCUSES vermelho-escuro
+FEAR = (0.66, 0.30, 1.0)     # roxo
+EGO = (0.20, 0.45, 1.0)      # azul elétrico
+DRUGS = (0.62, 1.0, 0.12)    # verde ácido doentio
+MOT = (0.30, 0.74, 1.0)      # azul
+DISC = (1.0, 0.78, 0.28)     # dourado
+GOLD = (1.0, 0.80, 0.34)
+WHITE = (0.96, 0.97, 1.0)
+
+SYNC = None
+SYNC2 = None
+ARENA = None
+
+# ---------- tempos ----------
+T_TURN0, T_TURN1 = 1.05, 3.75          # vira a cabeça para o EXCUSES e volta
+T_FEAR, T_EGO, T_DRUGS, T_MOT = 4.3, 6.2, 8.9, 10.7
+T_8, T_9 = 8.0, 12.0
+T_DARK = 13.4
+T_DISC = 13.55
+T_FIGHT_END = B(13)                    # 24,13 começa o soco final
+T_KO = B(14)                           # 24,86 impacto final
+T_SPOT = B(16)                         # 26,31 holofote em ti
+T_L1, T_L2, T_L3 = B(16.5), B(17.5), B(18.5)   # 26,7 · 27,4 · 28,1
+
+# luta: (batida, tipo) — "L"/"R"/"UL" socos teus; "block"; "slipL"/"slipR" esquivas
+FIGHT = [(2, "block"), (3, "R"), (4, "slipR"), (5, "L"), (6, "R"), (7, "block"), (8, "slipL"),
+         (9, "L"), (10, "R"), (11, "UL"), (12, "R")]
+EVENTS = [(B(k), ty) for k, ty in FIGHT]
+HITS = [tt for tt, ty in EVENTS if ty in ("L", "R", "UL")] + [T_KO]
+
+
+# ======================= tempo "esticado" =======================
+def amb(t):
+    """Tempo do ambiente: abranda na contagem (4–13,4 s) para o tempo parecer esticar."""
+    if t < 4:
+        return t
+    if t < T_DARK:
+        return 4 + (t - 4) * 0.35
+    return 4 + (T_DARK - 4) * 0.35 + (t - T_DARK)
+
+
+# ======================= câmara =======================
+PITCH = pchip([(0, 1.18), (T_TURN0, 1.18), (1.7, 0.75), (2.25, 0.10), (3.2, 0.12), (T_TURN1 + 0.55, 0.88),
+               (T_DARK, 0.95), (DROP - 0.05, 1.0), (DROP + 0.42, 0.02), (T_SPOT, 0.0), (T_SPOT + 0.9, 0.24),
+               (30, 0.26)])
+YAW = pchip([(0, 0.0), (T_TURN0, 0.0), (2.25, 0.62), (3.2, 0.60), (T_TURN1 + 0.55, 0.04), (DROP, 0.0), (30, 0.0)])
+ROLL = pchip([(0, 0.05), (T_TURN0, 0.05), (2.25, 0.40), (3.2, 0.40), (T_TURN1 + 0.55, 0.07), (DROP, 0.04),
+              (DROP + 0.45, 0.0), (30, 0.0)])
+EYE_Y = pchip([(0, 0.28), (DROP - 0.02, 0.28), (DROP + 0.4, 1.72), (30, 1.72)])
+
+
+def slip(t):
+    """Esquivas: devolve (roll, yaw, dx, dy)."""
+    r = yw = dx = dy = 0.0
+    for tt, ty in EVENTS:
+        if ty.startswith("slip"):
+            s = 1 if ty == "slipR" else -1
+            k = ramp(t, tt - 0.2, tt - 0.02) * (1 - ramp(t, tt + 0.12, tt + 0.42))
+            r += 0.26 * s * k
+            yw += -0.08 * s * k
+            dx += 0.28 * s * k
+            dy -= 0.16 * k
+    return r, yw, dx, dy
+
+
+def camera(t):
+    a = amb(t)
+    lying = 1 - ramp(t, DROP, DROP + 0.4)
+    # tontura (deitado) e respiração
+    wob = (0.035 if t < 4 else 0.022) * lying
+    yaw = YAW(t) + wob * math.sin(a * 1.7) + 0.01 * math.sin(t * 0.9)
+    pitch = PITCH(t) + wob * math.sin(a * 1.3 + 1) * 0.8 + 0.012 * math.sin(t * 2.2)
+    roll = ROLL(t) + wob * math.sin(a * 1.1 + 2)
+    # tremor: pancada no gancho, levantar no drop, impactos
+    amt = 0.018 * (1 - ramp(t, 0, 1.2)) + 0.03 * window(t, DROP, DROP + 0.45, 0.05)
+    for tt, ty in EVENTS:
+        if t >= tt:
+            amt += (0.035 if ty == "block" else 0.018 if ty in ("L", "R", "UL") else 0) * math.exp(-(t - tt) / 0.12)
+    if t >= T_KO:
+        amt += 0.05 * math.exp(-(t - T_KO) / 0.25)
+    sy, sp, sr = shake(t, amt, 3)
+    sr_, syw, sdx, sdy = slip(t)
+    yaw += sy + syw
+    pitch += sp
+    roll += sr + sr_
+    # posição: deitado a meio do ringue; depois avança atrás do EXCUSES
+    z = -0.8 + 0.85 * ramp(t, 15.2, 24.0)
+    bob = 0.03 * math.sin(2 * math.pi * (t - DROP) / P) * ramp(t, DROP + 0.4, DROP + 0.8) * (1 - ramp(t, T_FIGHT_END, T_KO))
+    y = EYE_Y(t) + bob + sdy
+    x = sdx
+    # dobra os joelhos para o soco final e "cresce" no fim
+    pos = (x, y, z)
+    focal = 760 + 120 * (1 - ramp(t, 0, 1.0)) * 0 + 40 * window(t, T_FIGHT_END, T_KO + 0.6, 0.3)
+    return dict(pos=pos, yaw=yaw, pitch=pitch, roll=roll, focal=focal, lying=lying)
+
+
+# ======================= EXCUSES =======================
+EXC_CORNER = (2.0, 0.0, 2.05)
+
+
+def exc_state(t):
+    """Posição (pés), pose local, tilt, alpha, escala vertical e as luvas dele (pontos locais + crescimento)."""
+    a = amb(t)
+    if t < DROP:
+        hop = abs(math.sin(math.pi * a / 0.42))
+        foot = EXC_CORNER
+        gl, gr = (-13, -98 + 4 * hop), (13, -97 + 4 * hop)
+        p = neon.front_hold_pose(-10 * hop, 0, gl, gr, 0.15, 1.3, 20)
+        return dict(foot=foot, pose=p, tilt=0.05 * math.sin(a * 2.4), alpha=1.0, sy=1.0, gloves=[(gl, 1.0), (gr, 1.0)])
+    # luta
+    rec = 0.0
+    tilt = 0.0
+    for tt in HITS:
+        if t >= tt and tt < T_KO:
+            u = t - tt
+            rec += 0.22 * (1 - math.exp(-u / 0.12))
+            tilt += -0.22 * math.exp(-u / 0.18) * (1 if tt in HITS[1::2] else -1)
+    ez = 1.75 + rec + 0.25 * ramp(t, 15.2, 24.0)
+    bounce = abs(math.sin(math.pi * (t - DROP) / P)) * (1 - ramp(t, T_FIGHT_END - 0.3, T_FIGHT_END))
+    gl, gr = [-14, -99], [14, -98]
+    gls, grs = 1.0, 1.0
+    for tt, ty in EVENTS:          # ataques dele
+        if ty == "block":
+            k = ramp(t, tt - 0.22, tt - 0.02) * (1 - ramp(t, tt + 0.08, tt + 0.32))
+            gr = [lerp(gr[0], 2, k), lerp(gr[1], -92, k)]
+            grs *= 1 + 3.2 * k
+        elif ty.startswith("slip"):
+            s = 1 if ty == "slipR" else -1         # tu inclinas para s; o gancho passa pelo outro lado
+            k = ramp(t, tt - 0.24, tt + 0.05) * (1 - ramp(t, tt + 0.1, tt + 0.4))
+            g = [lerp(gl[0], -s * 46, k), lerp(gl[1], -96, k)] if s > 0 else None
+            if s > 0:
+                gl = g
+                gls *= 1 + 1.6 * k
+            else:
+                gr = [lerp(gr[0], 46, k), lerp(gr[1], -96, k)]
+                grs *= 1 + 1.6 * k
+    p = neon.front_hold_pose(-8 * bounce, 0, tuple(gl), tuple(gr), 0.22, 1.3, 22)
+    alpha = 1.0
+    for tt in HITS[:-1]:      # pisca quando leva
+        if 0 <= t - tt < 0.22:
+            alpha = 0.35 if int((t - tt) * 30) % 2 == 0 else 1.0
+    if t > 20:                # cada vez mais instável
+        if (int(t * 30) * 7919) % 23 == 0:
+            alpha *= 0.4
+    sy = 1.0
+    fall = 0.0
+    if t >= T_KO:
+        u = t - T_KO
+        fall = ramp(t, T_KO, T_KO + 1.0)
+        sy = 1 - 0.55 * fall
+        tilt = -0.5 * fall
+        ez += 0.5 * fall
+        alpha = (1 - ramp(t, T_KO + 0.45, T_KO + 1.3))
+        if u > 0.4:
+            alpha *= 0.55 + 0.45 * (int(u * 30) % 3 != 0)
+    return dict(foot=(0.0, 0.0, ez), pose=p, tilt=tilt, alpha=alpha, sy=sy, fall=fall,
+                gloves=[(tuple(gl), gls), (tuple(gr), grs)])
+
+
+def draw_exc(ctx, gctx, cam, t, pulse, info):
+    if T_TURN1 + 0.5 < t < DROP:
+        return
+    st = exc_state(t)
+    bb = cam.billboard(st["foot"], 2.6, 120.0)
+    if bb is None or st["alpha"] <= 0.01:
+        return
+    x, y, k, z = bb
+    if not (-500 < x < W + 500):
+        return
+    tilt, sy = st["tilt"], st["sy"]
+
+    def to_scr(q):
+        ca, sa = math.cos(tilt), math.sin(tilt)
+        qx, qy = q[0], q[1] * sy
+        return x + k * (qx * ca - qy * sa), y + k * (qx * sa + qy * ca)
+
+    info["exc"] = dict(head=to_scr(st["pose"]["head"]), chest=to_scr(st["pose"]["neck"]), k=k,
+                       pose=st["pose"], to_scr=to_scr, alpha=st["alpha"])
+    for c in (ctx, gctx):
+        c.save()
+        c.translate(x, y)
+        c.rotate(tilt)
+        c.scale(k, k * sy)
+    a = st["alpha"]
+    neon.figure(ctx, gctx, st["pose"], EXC, glow=0.9 + 0.5 * pulse, alpha=a, width=4.6)
+    for c in (ctx, gctx):
+        c.restore()
+    # luvas dele (círculos vermelhos, crescem quando vêm na tua direção)
+    for (q, g) in sorted(st["gloves"], key=lambda it: it[1]):
+        gx, gy = to_scr(q)
+        rr = k * 8.5 * g
+        gctx.set_source_rgba(*EXC, 0.8 * a)
+        gctx.arc(gx, gy, rr * 1.25, 0, 2 * math.pi)
+        gctx.fill()
+        ctx.set_source_rgba(0.12, 0.01, 0.02, a)
+        ctx.arc(gx, gy, rr, 0, 2 * math.pi)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(1.0, 0.3, 0.3, a)
+        ctx.set_line_width(max(3, rr * 0.09))
+        ctx.stroke()
+    # nome a brilhar
+    hx, hy = to_scr((0, st["pose"]["head"][1] - 26))
+    info["exc_tag"] = (hx, hy, k, a)
+
+
+# ======================= vozes (inclinadas sobre ti) =======================
+def slide(t, t0, t1, d=0.45):
+    """0 fora, 1 dentro (entra/sai deslizando)."""
+    return ramp(t, t0, t0 + d) * (1 - ramp(t, t1 - d, t1))
+
+
+VOICES = {
+    # nome: (cor, anca, cabeça, entra, sai)
+    "FEAR": (FEAR, (-200, 1060), (250, 900), T_FEAR, T_DARK),
+    "EGO": (EGO, (1250, 300), (780, 560), T_EGO, T_DARK),
+    "DRUGS": (DRUGS, (-200, 1900), (250, 1330), T_DRUGS, T_DARK),
+}
+REF = ((1250, 1900), (800, 1300))
+ORB = (470, 1060)
+
+
+def voice_hands(name, t, xf):
+    a = amb(t)
+    if name == "FEAR":       # mãos para baixo, a empurrar-te
+        return (RG.to_local(xf, (330, 1100 + 10 * math.sin(a * 3))), RG.to_local(xf, (450, 1010)))
+    if name == "EGO":        # aponta-te o dedo
+        return (RG.to_local(xf, (640, 820 + 8 * math.sin(a * 4))), (20, -50))
+    if name == "DRUGS":      # estende a luz verde
+        return (RG.to_local(xf, (ORB[0] - 30, ORB[1] + 40)), RG.to_local(xf, (ORB[0] + 30, ORB[1] + 50)))
+    return None
+
+
+def draw_voices(ctx, gctx, t, pulse, info):
+    dark = 1 - 0.85 * ramp(t, T_DARK - 0.6, T_DARK)
+    for name, (col, hip, head, t0, t1) in VOICES.items():
+        s = slide(t, t0, t1 + 0.4, 0.5)
+        if s <= 0.01:
+            continue
+        off = (1 - s) * 520
+        dx, dy = head[0] - hip[0], head[1] - hip[1]
+        n = math.hypot(dx, dy)
+        ox, oy = -dx / n * off, -dy / n * off
+        sway = 10 * math.sin(amb(t) * 2 + len(name))
+        h2 = (hip[0] + ox, hip[1] + oy)
+        hd = (head[0] + ox + sway, head[1] + oy)
+        xf = RG.lean_xf(h2, hd, 6.4)
+        pose = RG.lean_pose(voice_hands(name, t, xf), arm=1.8)
+        RG.lean_figure(ctx, gctx, xf, pose, col, alpha=dark * min(1, s * 1.5), glow=0.8 + 0.4 * pulse, width=3.6)
+        info[name] = dict(head=RG.to_screen(xf, pose["head"]), a=dark * s, xf=xf)
+        if name == "DRUGS":
+            ga = s * dark * (0.75 + 0.25 * math.sin(amb(t) * 6))
+            for rr, aa in ((150, 0.10), (90, 0.22), (45, 0.5)):
+                rg = cairo.RadialGradient(ORB[0], ORB[1], 0, ORB[0], ORB[1], rr * (1 + 0.15 * pulse))
+                rg.add_color_stop_rgba(0, 0.85, 1.0, 0.5, aa * ga)
+                rg.add_color_stop_rgba(1, *DRUGS, 0)
+                ctx.set_source(rg)
+                ctx.paint()
+            gctx.set_source_rgba(*DRUGS, 0.9 * ga)
+            gctx.arc(ORB[0], ORB[1], 50, 0, 2 * math.pi)
+            gctx.fill()
+            ctx.set_source_rgba(0.9, 1.0, 0.7, ga)
+            ctx.arc(ORB[0], ORB[1], 20, 0, 2 * math.pi)
+            ctx.fill()
+
+
+def ref_count(t):
+    if t < 0.82:
+        return 6
+    if t < T_8:
+        return 7
+    if t < T_9:
+        return 8
+    return 9
+
+
+def draw_ref(ctx, gctx, cam, t, pulse, st):
+    """Árbitro (branco) inclinado do canto inferior direito, mãos a contar. Sai do quadro quando viras a cabeça."""
+    if t >= DROP + 0.2:
+        return
+    turn = clamp((YAW(t) / 0.62))
+    lift = (1 - st["lying"])
+    off_x, off_y = -900 * turn, 700 * turn + 1600 * lift
+    dark = 1 - ramp(t, T_DARK - 0.6, T_DARK)
+    if dark <= 0.01:
+        return
+    a = amb(t)
+    hip = (REF[0][0] + off_x, REF[0][1] + off_y)
+    head = (REF[1][0] + off_x + 8 * math.sin(a * 2), REF[1][1] + off_y)
+    xf = RG.lean_xf(hip, head, 6.2)
+    n = ref_count(t)
+    # pancada de cada número: a mão desce para ti
+    tn = max(x for x in (0.0, 0.82, T_8, T_9) if x <= t)
+    hit = math.exp(-(t - tn) / 0.25)
+    h1 = (560 + off_x, 1060 + off_y + 40 * hit)
+    h2 = (760 + off_x, 1010 + off_y + 50 * hit)
+    pose = RG.lean_pose((RG.to_local(xf, (h1[0], h1[1] + 80)), RG.to_local(xf, (h2[0], h2[1] + 80))), arm=2.0)
+    RG.lean_figure(ctx, gctx, xf, pose, WHITE, alpha=dark, glow=0.7 + 0.3 * pulse, width=3.4)
+    gl = 0.8 + 0.5 * pulse
+    RG.count_hand(ctx, gctx, h1[0], h1[1], 165, 5, -0.15, dark, WHITE, gl)
+    RG.count_hand(ctx, gctx, h2[0], h2[1], 165, n - 5, 0.15, dark, WHITE, gl)
+
+
+def draw_disc(ctx, gctx, t, pulse):
+    """DISCIPLINE (dourado) entra no escuro e estende a mão. No drop puxa-te e desaparece."""
+    s = ramp(t, T_DISC, T_DISC + 0.55) * (1 - ramp(t, DROP + 0.05, DROP + 0.25))
+    if s <= 0.01:
+        return None
+    up = ramp(t, DROP - 0.05, DROP + 0.3)
+    off = (1 - ramp(t, T_DISC, T_DISC + 0.55)) * 500
+    head = (790, 420 - off - 1100 * up)
+    xf = RG.lean_xf((760, -150), head, 6.6)
+    hand = (540, 880 - off * 0.3 - 1100 * up)
+    wrist = (hand[0] + 8, hand[1] - 70)
+    pose = RG.lean_pose((RG.to_local(xf, wrist), (22, -52)), arm=2.2)
+    RG.lean_figure(ctx, gctx, xf, pose, DISC, alpha=s, glow=1.0 + 0.5 * pulse, width=3.8)
+    RG.open_hand(ctx, gctx, hand, 1.9, math.pi / 2, s, 1.0, GOLD, (0.10, 0.07, 0.02))
+    return hand
+
+
+def draw_mot(ctx, gctx, cam, t, pulse, info):
+    """MOTIVATION (azul) na bancada de cima, braços no ar a gritar; depois desaparece."""
+    a = ramp(t, T_MOT, T_MOT + 0.3) * (1 - ramp(t, 12.0, 12.35))
+    if 11.7 < t < 12.35:
+        a *= 0.5 + 0.5 * (int(t * 30) % 2)
+    if a <= 0.01:
+        return
+    foot = (0.6, 5.45, 12.3)
+    bb = cam.billboard(foot, 1.78, 120)
+    if bb is None:
+        return
+    x, y, k, z = bb
+    p = neon.front_stand(-6 * abs(math.sin(t * 9)), 0, "up", t * 3)
+    for c in (ctx, gctx):
+        c.save()
+        c.translate(x, y)
+        c.scale(k * 1.6, k * 1.6)
+    neon.figure(ctx, gctx, p, MOT, glow=1.0 + 0.4 * pulse, alpha=a, width=3.6)
+    for c in (ctx, gctx):
+        c.restore()
+    info["MOT"] = dict(head=(x, y + k * 1.6 * p["head"][1]), a=a)
+
+
+# ======================= as tuas luvas =======================
+GUARD_L, GUARD_R = (300, 1420), (785, 1460)
+
+
+def punch_k(t, tt, slow=False):
+    if slow:
+        return ramp(t, tt - 0.72, tt) * (1 - ramp(t, tt + 0.35, tt + 1.2))
+    if t < tt - 0.13:
+        return 0.0
+    if t < tt:
+        u = (t - (tt - 0.13)) / 0.13
+        return 1 - (1 - u) ** 3
+    if t < tt + 0.06:
+        return 1.0
+    return 1 - ramp(t, tt + 0.06, tt + 0.3)
+
+
+def draw_gloves(ctx, gctx, t, pulse, info, disc_hand):
+    g = 0.6 + 0.5 * pulse
+    if t < DROP - 0.35:
+        return
+    if t < DROP + 0.25:       # a tua luva sobe e agarra a mão dourada
+        u = ramp(t, DROP - 0.35, DROP)
+        hand = disc_hand or (540, 1010)
+        gx, gy = lerp(720, hand[0] + 30, u), lerp(2150, hand[1] + 230, u)
+        if t > DROP:
+            gy += 900 * ramp(t, DROP, DROP + 0.3)
+        cuff = RG.glove(ctx, gctx, gx, gy, 1.15, -0.25, 1, glow=g)
+        RG.forearm(ctx, gctx, (900, 2300), cuff, 170, 110, glow=g)
+        RG.glove(ctx, gctx, gx, gy, 1.15, -0.25, 1, glow=g)
+        return
+    up = ramp(t, DROP + 0.2, DROP + 0.5)
+    bob = 16 * math.sin(2 * math.pi * (t - DROP) / P) + 14 * pulse
+    L = [GUARD_L[0], GUARD_L[1] + bob + (1 - up) * 600, 1.0, 0.18]
+    Rr = [GUARD_R[0], GUARD_R[1] + bob * 0.8 + (1 - up) * 650, 1.05, -0.18]
+    ex = info.get("exc")
+    head = ex["head"] if ex else (540, 700)
+    chest = ex["chest"] if ex else (540, 820)
+    for tt, ty in EVENTS + [(T_KO, "KO")]:
+        if ty == "block":
+            k = ramp(t, tt - 0.2, tt - 0.04) * (1 - ramp(t, tt + 0.15, tt + 0.4))
+            L[0], L[1], L[2] = lerp(L[0], 450, k), lerp(L[1], 1090, k), lerp(L[2], 1.3, k)
+            Rr[0], Rr[1], Rr[2] = lerp(Rr[0], 640, k), lerp(Rr[1], 1100, k), lerp(Rr[2], 1.35, k)
+            L[3], Rr[3] = lerp(L[3], 0.05, k), lerp(Rr[3], -0.05, k)
+        elif ty in ("L", "R", "UL", "KO"):
+            k = punch_k(t, tt, slow=(ty == "KO"))
+            if k <= 0:
+                continue
+            G = L if ty in ("L", "UL") else Rr
+            tgt = chest if ty == "UL" else head
+            tx, ty_ = tgt[0] + (-20 if G is L else 20), tgt[1] + (40 if ty == "UL" else 10)
+            G[0], G[1] = lerp(G[0], tx, k), lerp(G[1], ty_, k)
+            G[2] = lerp(G[2], 0.42 if ty != "KO" else 0.5, k)
+            G[3] = lerp(G[3], 0.0, k)
+    # braços no ar no fim
+    arms = ramp(t, T_SPOT + 0.1, T_SPOT + 0.7)
+    if arms > 0:
+        L[0], L[1], L[2], L[3] = lerp(L[0], 175, arms), lerp(L[1], 470, arms), lerp(L[2], 1.05, arms), lerp(L[3], -0.3, arms)
+        Rr[0], Rr[1], Rr[2], Rr[3] = lerp(Rr[0], 905, arms), lerp(Rr[1], 450, arms), lerp(Rr[2], 1.05, arms), lerp(Rr[3], 0.3, arms)
+    order = sorted([(L, -1, (-60, 2250)), (Rr, 1, (1140, 2250))], key=lambda it: -it[0][2])
+    for G, side, base in order:
+        if arms > 0:
+            base = (lerp(base[0], -160 if side < 0 else 1240, arms), lerp(base[1], 1700, arms))
+        cuff = RG.glove(ctx, gctx, G[0], G[1], G[2], G[3], side, glow=g)
+        w1 = 104 * G[2]
+        RG.forearm(ctx, gctx, base, cuff, 190, w1, glow=g)
+        RG.glove(ctx, gctx, G[0], G[1], G[2], G[3], side, glow=g)
+
+
+# ======================= alvos dos holofotes =======================
+def spot_targets(t, beat_i):
+    if t < DROP:
+        return [((0.15, -0.8), 1.0), ((0.3, -0.5), 0.8), ((-0.3, -1.0), 0.8)]
+    if t >= T_SPOT:
+        return [((0.0, -0.05), 1.3)]
+    out = []
+    for j in range(4):
+        ph = j * 1.57 + beat_i * 0.9
+        out.append(((1.7 * math.sin(ph), 0.6 + 1.5 * math.cos(ph)), 0.9))
+    return out
+
+
+# ======================= frame =======================
+SHARDS = RG.shards(9, 340, 160, 400, 380)
+
+
+def big_number(ctx, txt, x, y, size, alpha, col=WHITE, scale=1.0, glow=0.9):
+    label(ctx, txt, x, y, size, col, alpha, glow, scale=scale, lite=0.5)
+
+
+def draw_count(ctx, t, pulse):
+    """Número gigante da contagem (fixo no ecrã)."""
+    if t >= DROP + 0.9:
+        return
+    n = ref_count(t)
+    tn = max(x for x in (0.0, 0.82, T_8, T_9) if x <= t)
+    age = t - tn
+    pop = 1 + 0.35 * math.exp(-age / 0.12) + 0.06 * pulse
+    turn = clamp(YAW(t) / 0.62)
+    a = 1 - 0.45 * turn
+    dark = 1 - 0.6 * ramp(t, T_DARK - 0.3, T_DARK)
+    y = 520 - 120 * turn
+    sz = 330 - 110 * turn
+    txt = f"{n}" if t < DROP else "9"
+    slow = window(t, 4.0, T_DARK, 0.6)
+    col = WHITE if n < 9 else (1.0, 0.85, 0.85)
+    if t < DROP:
+        big_number(ctx, txt, 540, y, sz, a * dark, col, pop * (1 + 0.03 * slow * math.sin(t * 2)))
+        if slow > 0:            # contagem em câmara lenta: "eco" do número a crescer devagar
+            ea = 0.18 * slow * dark
+            big_number(ctx, txt, 540, y + 20, sz, ea, col, pop * (1.12 + 0.08 * math.sin(amb(t) * 3)), 0.4)
+    else:
+        age = t - DROP
+
+        def draw(c, al):
+            big_number(c, "9", 540, 520, 330, al, (1.0, 0.85, 0.85), 1.0)
+        RG.shatter_text(ctx, SHARDS, age, draw)
+
+
+def draw_texts(ctx, t, pulse, info):
+    # nomes
+    for name, col in (("FEAR", FEAR), ("EGO", EGO), ("DRUGS", DRUGS)):
+        fi = info.get(name)
+        if fi and fi["a"] > 0.2:
+            hx, hy = fi["head"]
+            label(ctx, name, clamp(hx, 130, 870), hy - 110, 30, col, fi["a"], 0.6, font=THIN, spacing=5)
+    if info.get("MOT"):
+        hx, hy = info["MOT"]["head"]
+        label(ctx, "MOTIVATION", clamp(hx, 170, 860), hy - 60, 26, MOT, info["MOT"]["a"], 0.6, font=THIN, spacing=4)
+        p = neon.pop(t - T_MOT - 0.15, 0.25)
+        label(ctx, "GET UP!!", clamp(hx, 250, 820), hy - 110, 92, MOT, info["MOT"]["a"] * clamp(p), 1.0,
+              scale=p * (1 + 0.04 * math.sin(t * 40)))
+    et = info.get("exc_tag")
+    if et and t < T_KO + 1.0:
+        hx, hy, k, a = et
+        sz = clamp(k * 14, 40, 110)
+        label(ctx, "EXCUSES", clamp(hx, 200, 860), clamp(hy, 330, 1500), sz, EXC, a * (0.85 + 0.15 * pulse),
+              1.2 + 0.6 * pulse, lite=0.25)
+    # falas (uma de cada vez, ao centro, na cor de quem fala)
+    lines = [
+        (T_FEAR + 0.35, T_EGO + 0.25, FEAR, ["STAY DOWN."], 760),
+        (T_EGO + 0.35, T_DRUGS + 0.2, EGO, ["YOU DIDN'T", "EVEN WANT THIS."], 820),
+        (T_DRUGS + 0.4, T_MOT + 0.1, DRUGS, ["SOMETHING TO", "NUMB THE PAIN…"], 800),
+    ]
+    for t0, t1, col, txt, y in lines:
+        a = window(t, t0, t1, 0.2) * (1 - ramp(t, T_DARK - 0.6, T_DARK))
+        if a <= 0:
+            continue
+        p = neon.pop(t - t0, 0.3)
+        for j, s in enumerate(txt):
+            label(ctx, s, 540, y + j * 92, 84, col, a, 0.9 + 0.4 * pulse, scale=p, lite=0.3)
+    # DISCIPLINE: "GET UP."
+    a = ramp(t, T_DISC + 0.4, T_DISC + 0.6) * (1 - ramp(t, DROP, DROP + 0.12))
+    if a > 0:
+        p = neon.pop(t - T_DISC - 0.4, 0.3)
+        label(ctx, "DISCIPLINE", 540, 1470, 30, DISC, a, 0.6, font=THIN, spacing=5)
+        label(ctx, "GET UP.", 540, 1390, 150, GOLD, a, 1.2 + 0.5 * pulse, scale=p, lite=0.35)
+
+
+def final_phrase(ctx, t, pulse):
+    rows = [(T_L1, "HOW MANY TIMES", WHITE, 96, 760), (T_L2, "WOULD YOU", WHITE, 96, 880),
+            (T_L3, "GET UP?", GOLD, 170, 1060)]
+    grow = 1 + 0.05 * ramp(t, T_L1, 30)
+    for t0, txt, col, sz, y in rows:
+        if t < t0:
+            continue
+        p = neon.pop(t - t0, 0.28)
+        a = clamp((t - t0) / 0.12)
+        label(ctx, txt, 540, y, sz, col, a, 0.9 + 0.5 * pulse, scale=p * grow, lite=0.4 if col is GOLD else 0.6)
+
+
+def render_frame(t, surf, glow, final, tmp, small):
+    pulse_raw = SYNC.pulse(t)
+    post = t >= DROP
+    half = 0.45 * SYNC2.pulse(t, 0.09) * SYNC.energy(t) if post else 0.0
+    pk = 0.6 if not post else 1.0
+    pulse = clamp(max(pulse_raw, half) * pk)
+    beat_i = max(0, SYNC.beat_index(t))
+    st = camera(t)
+    cam = Cam(focal=st["focal"])
+    cam.set(st["pos"], st["yaw"], st["pitch"], st["roll"], focal=st["focal"])
+    dark = window(t, T_DARK, DROP + 0.05, 0.35)
+    light = (0.8 + 0.25 * post) * (1 - 0.8 * dark) * (1 - 0.35 * ramp(t, 9.0, T_DARK))
+    targets = spot_targets(t, beat_i)
+
+    ctx, gctx = cairo.Context(surf), cairo.Context(glow)
+    ctx.set_source_rgb(0.006, 0.006, 0.014)
+    ctx.paint()
+    gctx.set_operator(cairo.OPERATOR_CLEAR)
+    gctx.paint()
+    gctx.set_operator(cairo.OPERATOR_OVER)
+    info = {}
+    A = ARENA
+    flash_crowd = 0.0
+    if post:
+        flash_crowd = 0.5 + 0.5 * ramp(t, T_SPOT, T_SPOT + 0.5)
+    with cam.rolled(ctx, gctx):
+        A.haze(ctx, cam, light, pulse)
+        A.truss(ctx, gctx, cam, t, light, pulse, beat_i)
+        A.ring(ctx, gctx, cam, t, light, pulse, beat_i)   # chão da arena + lona (desenha o chão primeiro)
+        A.crowd(ctx, gctx, cam, t, light, pulse, beat_i, flash_crowd)
+        A.balcony(ctx, gctx, cam, light, pulse)
+        draw_mot(ctx, gctx, cam, t, pulse, info)
+        A.ring(ctx, gctx, cam, t, light, pulse, beat_i)   # lona por cima das filas baixas
+        A.pools(ctx, cam, targets, light, pulse)
+        A.ropes(ctx, gctx, cam, t, light, pulse, beat_i)
+        A.beams(ctx, gctx, cam, targets, light, pulse, beat_i, strength=1.0 + 0.6 * ramp(t, T_SPOT, T_SPOT + 0.4))
+        draw_exc(ctx, gctx, cam, t, pulse, info)
+        draw_voices(ctx, gctx, t, pulse, info)
+        draw_ref(ctx, gctx, cam, t, pulse, st)
+    disc_hand = draw_disc(ctx, gctx, t, pulse)
+    # faíscas: impactos e o EXCUSES a desfazer-se
+    ex = info.get("exc")
+    for tt in HITS:
+        age = t - tt
+        if 0 <= age < 0.6 and ex:
+            hx, hy = ex["head"]
+            big = tt == T_KO
+            RG.burst(ctx, gctx, hx, hy + 20, age * (0.5 if big else 1), int(tt * 100),
+                     [(1, 0.9, 0.6), EXC, WHITE], 60 if big else 26, (500, 1300) if big else (300, 900),
+                     life=0.6 if not big else 1.2)
+    if t >= T_KO + 0.3 and t < T_KO + 2.2:
+        st_e = exc_state(T_KO + 0.35)
+        bb = cam.billboard(st_e["foot"], 2.6, 120.0)
+        if bb:
+            x, y, k, z = bb
+            r = random.Random(77)
+            pts = []
+            for a_, b_ in (("neck", "hip"), ("hip", "kneeL"), ("kneeL", "footL"), ("hip", "kneeR"), ("kneeR", "footR"),
+                           ("neck", "elbL"), ("elbL", "handL"), ("neck", "elbR"), ("elbR", "handR"), ("head", "head")):
+                for _ in range(9):
+                    u = r.random()
+                    pa, pb = st_e["pose"][a_], st_e["pose"][b_]
+                    pts.append((pa[0] + (pb[0] - pa[0]) * u, (pa[1] + (pb[1] - pa[1]) * u) * st_e["sy"]))
+            for j, (qx, qy) in enumerate(pts):
+                d0 = T_KO + 0.3 + r.random() * 0.6
+                age = t - d0
+                if age < 0:
+                    continue
+                RG.burst(ctx, gctx, x + k * qx, y + k * qy, age, 500 + j, [(1, 0.55, 0.2), EXC, (1, 0.9, 0.6)],
+                         3, (60, 260), life=1.0, grav=-120, size=(2, 5))
+    # holofote em ti no fim
+    sp = ramp(t, T_SPOT - 0.05, T_SPOT + 0.4)
+    if sp > 0:
+        neon.god_rays(ctx, gctx, W / 2, -200, sp * (0.4 + 0.3 * pulse), t, (1.0, 0.95, 0.85), n=16, length=2300, seed=6)
+        rg = cairo.RadialGradient(W / 2, -100, 0, W / 2, -100, 1500)
+        rg.add_color_stop_rgba(0, 1, 0.97, 0.9, 0.55 * sp)
+        rg.add_color_stop_rgba(1, 1, 0.9, 0.7, 0)
+        ctx.set_source(rg)
+        ctx.paint()
+    draw_gloves(ctx, gctx, t, pulse, info, disc_hand)
+    # riscos de velocidade no levantar e no soco final
+    sl = window(t, DROP, DROP + 0.5, 0.06) + 0.7 * window(t, T_KO - 0.5, T_KO + 0.25, 0.1)
+    if sl > 0:
+        r = random.Random(4)
+        for _ in range(50):
+            a = r.uniform(0, 2 * math.pi)
+            rr = (r.random() + t * r.uniform(1.8, 2.8)) % 1.0
+            r0, L = 240 + rr * rr * 1200, r.uniform(80, 260) * (0.5 + rr)
+            al = sl * clamp(rr * 3) * (1 - rr) * 0.7
+            for c, wd in ((gctx, 6), (ctx, 1.8)):
+                c.set_source_rgba(*WHITE, al)
+                c.set_line_width(wd)
+                c.move_to(W / 2 + math.cos(a) * r0, H / 2 + math.sin(a) * r0)
+                c.line_to(W / 2 + math.cos(a) * (r0 + L), H / 2 + math.sin(a) * (r0 + L))
+                c.stroke()
+    # partículas em cada batida (depois do drop)
+    if post and t < T_SPOT + 3:
+        for j in (beat_i, beat_i - 1):
+            if 0 <= j < len(SYNC.beats):
+                RG.burst(ctx, gctx, W / 2, H * 0.45, t - SYNC.beats[j], 2000 + j,
+                         [(1.0, 0.25, 0.65), (0.2, 0.85, 1.0), GOLD], 16, (600, 1100), life=0.6, grav=200,
+                         alpha=0.6, size=(2, 4))
+    # visão em túnel: escurece as bordas durante a contagem; escuro na pausa
+    tun = 0.5 + 0.35 * ramp(t, 4.0, T_DARK) - 0.3 * post
+    RG.vignette(ctx, tun + 0.1 * pulse * (1 - post), inner=lerp(420, 220, ramp(t, 4, T_DARK)) if not post else 420)
+    if dark > 0:
+        ctx.set_source_rgba(0, 0, 0, 0.55 * dark)
+        ctx.paint()
+    add_glow_hq(surf, glow, gain=0.95 + (0.3 if not post else 0.7) * pulse, seed=int(t * FPS))
+    # visão desfocada/dupla (pancada), a pulsar com a batida
+    lying = st["lying"]
+    dv = lying * ((0.9 - 0.5 * ramp(t, 0.5, 4.0)) + 0.25 * pulse) * (1 - 0.7 * dark)
+    bl = lying * (0.45 * (1 - ramp(t, 0.6, 4.0)) + 0.18 + 0.2 * pulse) * (1 - 0.6 * dark)
+    RG.dizzy(surf, tmp, small, dv, bl, t)
+
+    # composição: zoom-murro na batida
+    z = 1 + (0.012 if not post else 0.028) * pulse_raw
+    fctx = cairo.Context(final)
+    fctx.set_source_rgb(0, 0, 0)
+    fctx.paint()
+    fctx.save()
+    fctx.translate(W / 2, H * 0.48)
+    fctx.scale(z, z)
+    fctx.translate(-W / 2, -H * 0.48)
+    fctx.set_source_surface(surf, 0, 0)
+    fctx.paint()
+    fctx.restore()
+    fl = 0.0
+    for tt, a in ([(DROP, 0.42), (T_KO, 0.45), (T_SPOT, 0.3)] + [(h, 0.12) for h in HITS[:-1]]
+                  + [(tt, 0.08) for tt, ty in EVENTS if ty == "block"]):
+        if t >= tt:
+            fl += a * math.exp(-(t - tt) / 0.1)
+    if fl > 0.005:
+        fctx.set_source_rgba(1.0, 0.96, 0.9, clamp(fl, 0, 0.6))
+        fctx.paint()
+    draw_count(fctx, t, pulse)
+    draw_texts(fctx, t, pulse, info)
+    final_phrase(fctx, t, pulse)
+    draw_text(fctx, HANDLE, 34, 262, 22, (0.9, 0.9, 0.95, 0.6), 1.5)
+    add_grain(final, 3.0, seed=int(t * FPS))
+
+
+def _surfaces():
+    s = [cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H) for _ in range(4)]
+    return s + [cairo.ImageSurface(cairo.FORMAT_ARGB32, W // 8 + 1, H // 8 + 1)]
+
+
+def render_range(args):
+    a, b, path, sheet_frames = args
+    ensure_font()
+    surf, glow, final, tmp, small = _surfaces()
+    writer = Writer(path, silent_audio=False, crf=16) if path else None
+    out = {}
+    for f in range(a, b):
+        t = f / FPS
+        render_frame(t, surf, glow, final, tmp, small)
+        if writer:
+            writer.write(final)
+        if f in sheet_frames:
+            p = os.path.join(ROOT, "out", f"_{VER}_f{f:03d}.png")
+            final.write_to_png(p)
+            out[sheet_frames[f]] = p
+        if (f - a) % 60 == 0:
+            print(f"  frame {f} ({t:.1f}s)", flush=True)
+    if writer:
+        writer.close()
+    return out
+
+
+def make_sheet(imgs, path):
+    from PIL import Image, ImageDraw, ImageFont
+    keys = sorted(imgs)
+    tw, th = 270, 480
+    sheet = Image.new("RGB", (tw * len(keys) + 10 * (len(keys) + 1), th + 60), (20, 20, 20))
+    font = ImageFont.truetype(os.path.expanduser("~/.fonts/Oswald-Bold.ttf"), 30)
+    d = ImageDraw.Draw(sheet)
+    for j, k in enumerate(keys):
+        im = Image.open(imgs[k]).convert("RGB").resize((tw, th), Image.LANCZOS)
+        x = 10 + j * (tw + 10)
+        sheet.paste(im, (x, 50))
+        d.text((x + 4, 8), f"{k:g} s", fill=(230, 230, 230), font=font)
+        os.remove(imgs[k])
+    sheet.save(path)
+    print("folha:", path)
+
+
+def setup():
+    global SYNC, SYNC2, ARENA
+    ensure_font()
+    SYNC = BeatSync.from_audio(MUSIC, DROP, duration=DURATION + 1, bpm=MUSIC_BPM, music_drop=MUSIC_DROP)
+    SYNC2 = BeatSync.grid(MUSIC_BPM * 2, DROP, DURATION + 1)
+    ARENA = RG.Arena(3)
+    print(f"música: BPM {SYNC.bpm} (deteção librosa {SYNC.info['bpm']}), drop detetado {SYNC.info['drop']} s "
+          f"(usado {MUSIC_DROP}) -> começar no segundo {SYNC.offset:.2f}; drop do vídeo aos {DROP:.2f} s")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--frames", help="só estes tempos (s), separados por vírgula")
+    ap.add_argument("--dump", help="pasta para os PNG de --frames")
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("--sheet", default=os.path.join(ROOT, "out", VER + "_frames.png"))
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
+    args = ap.parse_args()
+    setup()
+
+    if args.frames:
+        surf, glow, final, tmp, small = _surfaces()
+        d = args.dump or os.path.join(ROOT, "out", "_frames")
+        os.makedirs(d, exist_ok=True)
+        for s in args.frames.split(","):
+            f = int(round(float(s) * FPS))
+            render_frame(f / FPS, surf, glow, final, tmp, small)
+            final.write_to_png(os.path.join(d, f"t{f / FPS:05.2f}.png"))
+        print("frames em", d)
+        return
+
+    sheet_t = [0, 2, 7, 12, 14, 15, 20, 25, 29]
+    sheet_f = {int(round(s * FPS)): s for s in sheet_t}
+    n = args.jobs
+    bounds = [round(i * NF / n) for i in range(n + 1)]
+    tmpd = os.path.join(ROOT, "out", "_seg")
+    os.makedirs(tmpd, exist_ok=True)
+    jobs = [(bounds[i], bounds[i + 1], os.path.join(tmpd, f"seg{i}.mp4"),
+             {f: s for f, s in sheet_f.items() if bounds[i] <= f < bounds[i + 1]}) for i in range(n)]
+    with mp.get_context("fork").Pool(n) as pool:
+        res = pool.map(render_range, jobs)
+    imgs = {}
+    for r in res:
+        imgs.update(r)
+    lst = os.path.join(tmpd, "list.txt")
+    with open(lst, "w") as fh:
+        for j in jobs:
+            fh.write(f"file '{os.path.abspath(j[2])}'\n")
+    # final SEM áudio
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "23", "-tune", "grain", "-pix_fmt", "yuv420p",
+                    "-an", "-movflags", "+faststart", args.out], check=True)
+    print("vídeo:", args.out)
+    prev = args.out.replace(".mp4", "_preview_musica.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", args.out, "-ss", f"{max(0.0, SYNC.offset):.3f}",
+                    "-i", MUSIC, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac",
+                    "-b:a", "192k", "-t", f"{DURATION:.2f}", prev], check=True)
+    print("pré-visualização com música:", prev)
+    for j in jobs:
+        os.remove(j[2])
+    os.remove(lst)
+    if imgs:
+        make_sheet(imgs, args.sheet)
+
+
+if __name__ == "__main__":
+    main()
