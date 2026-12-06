@@ -694,3 +694,79 @@ def smear(surf, tmp, dx, dy, n=6, alpha=0.2):
         f = i / n
         c.set_source_surface(tmp, -dx * f, -dy * f)
         c.paint_with_alpha(alpha * (1 - 0.5 * f))
+
+
+def glove_side(ctx, x, y, s, col, rot=0.0, alpha=1.0, line=(0.03, 0.03, 0.05)):
+    """Luva de boxe de perfil (sem néon), a apontar para a ESQUERDA: nós dos dedos à esquerda, punho à direita.
+    (x, y) = centro da luva; s = escala (1 -> ~260 px de comprimento)."""
+    fill = tuple(0.06 + 0.62 * c for c in col)
+    dark = tuple(0.03 + 0.4 * c for c in col)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(rot)
+    ctx.scale(s, s)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+
+    def shape(c):
+        c.move_to(60, -78)
+        c.curve_to(10, -102, -110, -96, -128, -20)        # topo até aos nós
+        c.curve_to(-140, 40, -96, 92, -20, 90)            # frente e baixo
+        c.curve_to(30, 88, 62, 70, 70, 46)
+        c.close_path()
+    # punho (cuff)
+    ctx.rectangle(48, -70, 92, 118)
+    ctx.set_source_rgba(*fill, alpha)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*line, alpha)
+    ctx.set_line_width(7)
+    ctx.stroke()
+    ctx.set_source_rgba(0.95, 0.95, 0.95, 0.85 * alpha)       # faixa branca no punho
+    ctx.rectangle(62, -70, 16, 118)
+    ctx.fill()
+    shape(ctx)
+    ctx.set_source_rgba(*fill, alpha)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*line, alpha)
+    ctx.set_line_width(7)
+    ctx.stroke()
+    # polegar por cima
+    ctx.move_to(-30, -62)
+    ctx.curve_to(-10, -100, 50, -96, 58, -60)
+    ctx.set_source_rgba(*dark, alpha)
+    ctx.set_line_width(5)
+    ctx.stroke()
+    # brilho do couro e costura
+    ctx.move_to(-96, -38)
+    ctx.curve_to(-80, -74, -20, -84, 20, -76)
+    ctx.set_source_rgba(1, 1, 1, 0.35 * alpha)
+    ctx.set_line_width(10)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.stroke()
+    ctx.move_to(-110, 10)
+    ctx.curve_to(-100, 60, -50, 78, 20, 72)
+    ctx.set_source_rgba(*dark, alpha)
+    ctx.set_line_width(4)
+    ctx.stroke()
+    ctx.restore()
+
+
+def sweat(ctx, x, y, age, seed, n=14, life=0.8, alpha=1.0, dirx=-1.0):
+    """Gotas de suor a voar (direção dirx), com gravidade."""
+    if not 0 <= age < life:
+        return
+    r = random.Random(seed)
+    for _ in range(n):
+        a = math.pi + r.uniform(-0.9, 0.9) if dirx < 0 else r.uniform(-0.9, 0.9)
+        v = r.uniform(400, 1000)
+        px = x + math.cos(a) * v * age
+        py = y + math.sin(a) * v * age + 900 * age * age
+        sz = r.uniform(5, 13) * (1 - 0.4 * age / life)
+        al = alpha * (1 - age / life)
+        ctx.save()
+        ctx.translate(px, py)
+        ctx.rotate(math.atan2(math.sin(a) * v + 1800 * age, math.cos(a) * v) + math.pi / 2)
+        ctx.scale(0.7, 1.25)
+        ctx.arc(0, 0, sz, 0, 2 * math.pi)
+        ctx.restore()
+        ctx.set_source_rgba(0.75, 0.9, 1.0, 0.85 * al)
+        ctx.fill()

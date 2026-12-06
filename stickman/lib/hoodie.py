@@ -191,7 +191,7 @@ def draw(ctx, gctx, p, col, name=None, alpha=1.0, glow=0.9, stripes=False, glove
         gctx.arc(hx, hy, r, 0, 2 * math.pi)
         gctx.stroke()
         ctx.arc(hx, hy, r, 0, 2 * math.pi)
-        ctx.set_source_rgba(*(_dark(gc, 0.45) if gloves else fill), alpha)
+        ctx.set_source_rgba(*((gc if style == "flat" else _dark(gc, 0.45)) if gloves else fill), alpha)
         ctx.fill_preserve()
         ctx.set_source_rgba(*gc, alpha)
         ctx.set_line_width(OL)

@@ -115,6 +115,14 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   clara de manga curta, laço preto, calças e sapatos pretos, sem capuz). As tuas luvas brancas e mangas escuras,
   sem néon. **Plateia e ringue com mais pormenor** (escolha do dono): camisolas de cores, braços no ar a festejar
   (mais depois do drop), painéis "THE PSYCH ARENA" na saia do ringue, 3 almofadas por poste.
+  v3 (pedido do dono): **gancho** 0–1,25 s (`render_hook`): grande plano lateral em câmara lenta da luva do EXCUSES
+  (`ring.glove_side`, de perfil) a acertar-te na cara (tu = capuz cinzento "YOU"), congela no impacto (flash, onda
+  de choque, raios, faíscas, suor `ring.sweat`), a cabeça vai para trás e cais para o FPV deitado.
+  **Contagem a começar no 1** (`COUNTS`: 1…9 com intervalos cada vez maiores, o 9 aos 12,3 s). Árbitro conta sem
+  cruzar os braços: 1–5 uma mão, 6–9 duas, cada braço do seu lado, cotovelos para fora (`neon._outer_joint`).
+  **Luta dinâmica**: a câmara roda à volta do EXCUSES (órbita lenta + balanço), avança e roda os ombros em cada soco
+  teu (zoom no impacto), recua e baixa a cabeça nos bloqueios, cabeça a balançar ao ritmo; soco final com a câmara
+  a inclinar e a dar a volta devagar.
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
