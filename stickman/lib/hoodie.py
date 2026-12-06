@@ -100,7 +100,7 @@ STYLE = "neon"
 
 
 def draw(ctx, gctx, p, col, name=None, alpha=1.0, glow=0.9, stripes=False, gloves=None, eyes=True,
-         name_col=None, style=None, rot0=0.0):
+         name_col=None, style=None, rot0=0.0, belt=False):
     """Desenha o boneco de capuz. gloves = cor das luvas de boxe (None = punhos simples).
     style: "neon" (contorno néon com brilho), "soft" (néon reduzido) ou "flat" (sem néon: corpo de cor sólida
     com contorno escuro)."""
@@ -173,6 +173,26 @@ def draw(ctx, gctx, p, col, name=None, alpha=1.0, glow=0.9, stripes=False, glove
         ctx.line_to(mx - vx * 10, my - vy * 10)
         ctx.line_to(mx - vx * 8 + ux * 6, my - vy * 8 + uy * 6)
         ctx.stroke()
+    if belt and name:                               # cinto dos calções com o nome (lê-se mesmo com braços à frente)
+        bx, by = bot[0] + ux * 4, bot[1] + uy * 4
+        ctx.save()
+        ctx.translate(bx, by)
+        ctx.rotate(math.atan2(uy, ux) + math.pi / 2)
+        ctx.rectangle(-HIPW - 1, -4.2, 2 * HIPW + 2, 8.4)
+        ctx.set_source_rgba(0.04, 0.04, 0.05, alpha)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0.95, 0.8, 0.3, alpha)
+        ctx.set_line_width(0.8)
+        ctx.stroke()
+        ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        bs = min(_fit_text(ctx, name, 2 * HIPW - 3, 6.5), 6.5)
+        ctx.set_font_size(bs)
+        e = ctx.text_extents(name)
+        ctx.move_to(-e.x_advance / 2, bs * 0.36)
+        ctx.text_path(name)
+        ctx.set_source_rgba(1.0, 0.85, 0.35, alpha)
+        ctx.fill()
+        ctx.restore()
     q = dict(p)
     q["shL"] = (top[0] - vx * SHOULDER * 0.62 - ux * 4, top[1] - vy * SHOULDER * 0.62 - uy * 4)
     q["shR"] = (top[0] + vx * SHOULDER * 0.62 - ux * 4, top[1] + vy * SHOULDER * 0.62 - uy * 4)
@@ -417,4 +437,93 @@ def referee(ctx, gctx, p, alpha=1.0, glow=0.5, style=None):
     ctx.close_path()
     ctx.set_source_rgba(0.08, 0.06, 0.05, alpha)
     ctx.fill()
+    ctx.restore()
+
+
+def profile(ctx, k, col, name=None, alpha=1.0, glove=(0.92, 0.92, 0.95), facing=1, guard=1.0, line=(0.03, 0.03, 0.05)):
+    """Boneco de capuz DE PERFIL (sem néon), a olhar para `facing` (+1 direita). Origem = pescoço, escala k.
+    Tronco e capuz de lado (um olho só), braço da frente em guarda com a luva perto do queixo."""
+    fill = tuple(0.06 + 0.62 * c for c in col)
+    back = tuple(0.04 + 0.42 * c for c in col)
+    ctx.save()
+    ctx.scale(k * facing, k)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+
+    def outline(fc, w=2 * OL):
+        ctx.set_source_rgba(*fc, alpha)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(*line, alpha)
+        ctx.set_line_width(w)
+        ctx.stroke()
+
+    def limb(pts, w, fc):
+        for wd, c in ((w + 2 * OL, line), (w, fc)):
+            ctx.set_source_rgba(*c, alpha)
+            ctx.set_line_width(wd)
+            ctx.move_to(*pts[0])
+            for q in pts[1:]:
+                ctx.line_to(*q)
+            ctx.stroke()
+    # braço de trás (mais escuro)
+    limb([(4, 6), (20, 26), (24, 4 - 18 * guard)], ARM_W, back)
+    ctx.arc(24, 4 - 18 * guard, 8.2, 0, 2 * math.pi)
+    outline(tuple(0.7 * c for c in glove))
+    # tronco de lado (ligeiramente inclinado para a frente)
+    ctx.move_to(-11, -2)
+    ctx.curve_to(-14, 20, -13, 40, -11, 60)
+    ctx.line_to(11, 60)
+    ctx.curve_to(13, 40, 15, 18, 12, -2)
+    ctx.close_path()
+    outline(fill)
+    if name:
+        ctx.save()
+        ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        sz = min(_fit_text(ctx, name, 20, 10), 10)
+        ctx.set_font_size(sz)
+        e = ctx.text_extents(name)
+        if facing < 0:
+            ctx.scale(-1, 1)
+        ctx.move_to(-e.x_advance / 2, 44 + sz * 0.36)
+        ctx.text_path(name)
+        ctx.set_source_rgba(0, 0, 0, 0.9 * alpha)
+        ctx.set_line_width(sz * 0.16)
+        ctx.stroke_preserve()
+        ctx.set_source_rgba(1, 1, 1, alpha)
+        ctx.fill()
+        ctx.restore()
+    # capuz de perfil: cabeça redonda, capuz a cair para trás, abertura da cara virada para a frente
+    ctx.save()
+    ctx.translate(2, -20)
+    ctx.move_to(-15, 14)
+    ctx.curve_to(-22, -2, -16, -22, 0, -19)
+    ctx.curve_to(14, -18, 18, -6, 17, 4)
+    ctx.curve_to(16, 13, 10, 18, 2, 18)
+    ctx.curve_to(-6, 22, -12, 22, -15, 14)
+    ctx.close_path()
+    outline(fill)
+    ctx.save()                                   # abertura da cara (sombra)
+    ctx.translate(9.5, 1.5)
+    ctx.scale(0.62, 1.0)
+    ctx.arc(0, 0, 9.5, 0, 2 * math.pi)
+    ctx.restore()
+    ctx.set_source_rgba(0, 0, 0, alpha)
+    ctx.fill()
+    ctx.save()                                   # um olho
+    ctx.translate(12.2, 0.5)
+    ctx.scale(0.55, 0.75)
+    ctx.arc(0, 0, 2.3, 0, 2 * math.pi)
+    ctx.restore()
+    ctx.set_source_rgba(0.95, 0.95, 1.0, alpha)
+    ctx.fill()
+    ctx.move_to(-8, -14)                         # costura do capuz
+    ctx.curve_to(-2, -6, 0, 6, -2, 16)
+    ctx.set_source_rgba(*line, 0.45 * alpha)
+    ctx.set_line_width(0.9)
+    ctx.stroke()
+    ctx.restore()
+    # braço da frente em guarda: ombro -> cotovelo em baixo -> luva junto ao queixo
+    limb([(-2, 6), (14, 30), (22, 6 - 22 * guard)], ARM_W, fill)
+    ctx.arc(22, 6 - 22 * guard, 8.5, 0, 2 * math.pi)
+    outline(glove)
     ctx.restore()

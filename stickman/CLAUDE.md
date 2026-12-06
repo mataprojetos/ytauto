@@ -123,6 +123,11 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   **Luta dinâmica**: a câmara roda à volta do EXCUSES (órbita lenta + balanço), avança e roda os ombros em cada soco
   teu (zoom no impacto), recua e baixa a cabeça nos bloqueios, cabeça a balançar ao ritmo; soco final com a câmara
   a inclinar e a dar a volta devagar.
+  v4 (pedido do dono): no gancho **tu de perfil a sério** (`hoodie.profile`: tronco e capuz de lado, um olho, guarda
+  em baixo, "YOU" no tronco); nome do EXCUSES também no **cinto dos calções** (`hoodie.draw(..., belt=True)`) para se
+  ler mesmo com as luvas à frente do peito; a tua guarda mais baixa. **Tarjas "LIKE & FOLLOW!!"** na bancada
+  (`ring.banner`: pano a ondular em tiras com texto afim, paus nas pontas), duas atrás do adversário (x ±2,9 m).
+  Frase final trocada (pedido do dono): **"DON'T MAKE / EXCUSES. / YOU'VE GOT THIS!"** (linhas a somar, ≤760 px).
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
