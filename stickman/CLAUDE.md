@@ -71,6 +71,41 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   visão em túnel) com a mensagem ao fundo da estrada a crescer; as linhas **somam-se** (nenhuma sai):
   "MORE WILL NEVER / BE ENOUGH. / WHICH ONE ARE YOU?" e depois pop-up LIKE -> LIKED e FOLLOW -> FOLLOWING ✓.
   Stakillaz a começar aos 3,97 s (drop 17,00 s).
+- **Formato FPV 3D (#009 jump, `videos/009_jump_fpv.py`)**: o espectador É a personagem. `lib/cam3d.py` = câmara
+  3D reutilizável (mundo em metros, yaw/pitch/roll, `project` vetorizado, `line/polyline/poly` com recorte no plano
+  próximo, `billboard` para pôr bonecos 2D no mundo, `head_motion` respiração/balanço, `shake`, `step_bob`).
+  Cena: telhados como caixas (`Box`: faces escuras, janelas em 2 grupos a piscar à batida, aro néon), cidade em grelha
+  60 m abaixo (ruas, candeeiros, carros), skyline em anel, estrelas; pernas/pés em 3D, braços no ecrã (`arm_2d`),
+  mãos no chão em 3D. Superfícies opacas apagam o brilho por trás (`occlude`), senão as luzes atravessam paredes.
+  Canais da câmara por chaves `pchip` (YAW/PITCH/ROLL/LEAN/FOCAL); rolar = pitch a dar 360°. Render em paralelo
+  (segmentos por processo, tudo função de t) ~3,5 min. Texto desenhado depois do zoom-murro.
+  Cores: Motivation azul, Fear roxo, Ego azul elétrico, Discipline dourado. Frase: "WOULD YOU RISK IT ALL / FOR YOUR DREAM?".
+  v2 (pedido do dono): **sem olhar para trás durante o salto** (a câmara olha para o vazio e depois para a aterragem);
+  **prédios mais bem feitos**: janelas em grelha por andar (`Box`; `detail=True` nos prédios perto = janelas 3D com
+  caixilho, vidros apagados, linhas de andar e cornija), faces laterais mais escuras e degradê vertical, faixas néon
+  nos cantos, andares recuados e antenas com luz vermelha a piscar à batida; prédio de destino com muro baixo de aro
+  rosa, juntas no chão, ar condicionado com ventoinha (`Fan`), depósito de água (`Prism`), antena e letreiro vertical
+  "HOTEL" (`Sign`). Sapatilhas vistas de cima (`_shoe_pts`) e calças como faixas; braços no salto a abanar ao vento.
+  v3 (pedido do dono): **selfie** depois de aterrar (24,15–26,15 s): a câmara vira-se para a personagem principal
+  (boneco branco, braço esticado para a câmara, a outra mão a acenar), Discipline a acenar do outro lado,
+  texto "THANK YOU, / DISCIPLINE."; frase final mais cedo (26,44 s e 27,22 s, logo a seguir à porta abrir).
+  v4 (pedido do dono): gancho "DON'T LOOK DOWN." **vermelho, a tocar como alarme** (abanões rápidos em rajadas,
+  a piscar, triângulo de aviso por cima: `warning`, `label(rot=...)`); frase final **centrada** em W/2 (não deslocar
+  para a esquerda) e mais pequena (80) para caber com o crescimento.
+  v5 (pedido do dono: o vídeo coerente com a capa `videos/009_jump_thumb.py`): **corpo coerente** — braços como
+  mangas escuras com contorno branco fino (`sleeve`, `open_hand`, `fist`), iguais às calças; tronco visto de cima
+  quando se olha para baixo (`draw_torso`); gancho enquadrado como a capa (a pique, pés na beira, cantos vermelhos)
+  com seta tracejada até à estrada e "60 m" lá em baixo (`depth_marker`). Capa: mesma cena + "DON'T / LOOK DOWN".
+- **FPV no ringue (#010 getup, `videos/010_getup_fpv.py`)**: X-COOL a começar no 0 (drop 14,69 s). `lib/ring.py` =
+  ringue de boxe néon 3D reutilizável (`Arena`: treliça com latas de luz a piscar em 2 grupos, cubo pendurado,
+  bancadas em anel com cabeças/telemóveis/flashes, varanda néon, lona e cordas néon, feixes dos holofotes e poças de
+  luz com alvos que mudam à batida) + corpo próprio no estilo do #009 (`glove` luva vista por trás com traço branco,
+  `forearm`, `open_hand`, `count_hand` n dedos), `lean_figure`/`lean_pose` (boneco inclinado sobre ti visto do chão:
+  a cabeça cai no ponto dado, braços quase esticados), `label`, `burst` (faíscas), `shards`/`shatter_text` (número a
+  estilhaçar), `dizzy` (visão desfocada/dupla) e `vignette`. Tempo "esticado" (`amb`) na contagem em câmara lenta.
+  Luta coreografada por batidas (`FIGHT`: socos teus no tempo forte, bloqueios, esquivas com a câmara a inclinar).
+  Cores: EXCUSES vermelho-escuro, Fear roxo, Ego azul elétrico, Drugs verde ácido (só luz verde, nada de drogas reais),
+  Motivation azul, Discipline dourado. Frase: "HOW MANY TIMES / WOULD YOU / GET UP?". Render ~4 min (4 processos).
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
@@ -86,7 +121,7 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 
 ## Entrega final (pedido do dono, 28/11/2026)
 Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separados e prontos a copiar:
-1. **Título** (personagens "A vs B vs C…: <prova>" + emoji + 2–3 hashtags; **máximo 100 caracteres**, contar antes de entregar).
+1. **Título**: **frase introspetiva sobre o tema que se aplique a outras coisas da vida** (sem descrever a cena, sem números do vídeo), + emoji + 2–3 hashtags; **máximo 100 caracteres**, contar antes de entregar (decisão do dono, 05/12/2026, #009: "Most dreams don't die from failing. They die at the edge."; antes era "A vs B vs C…: <prova>").
 2. **Descrição** (uma linha curta por personagem com o que lhe aconteceu, "Only one…", pergunta final "Which one are you? 👇", hashtags).
 3. **Etiquetas** (separadas por vírgulas, incluir "ThePsychArena").
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
@@ -96,4 +131,4 @@ Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post
 ## Biblioteca de músicas
 - Variar a música entre vídeos (pedido do dono). Cada faixa em `stickman/music/` com: nome/artista (para o dono procurar na app), BPM e segundo do drop.
 - `stakillaz.mp3` · Stakillaz · ~129 BPM · drop aos 20,97 s.
-- `x_cool.mp3` · **X-COOL** (nome a procurar na app; nome definido pelo dono) · ~83 BPM (≈167 em tempo duplo) · drop aos 14,70 s, com uma pausa curta antes (~13,5 s) · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
+- `x_cool.mp3` · **X-COOL** (nome a procurar na app; nome definido pelo dono) · **82,6 BPM** (≈165 em tempo duplo; medido no #010) · drop aos **14,69 s** (o `beats.py` deteta-o sozinho), pausa 13,4–14,4 s · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
