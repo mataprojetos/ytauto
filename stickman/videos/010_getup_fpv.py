@@ -40,7 +40,7 @@ S.set_scale(1.0)
 HD.STYLE = "flat"          # bonecos sem néon: cor sólida + contorno escuro (escolha do dono, v2)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getup_v3"
+VER = "getup_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.69, 82.6
@@ -290,7 +290,7 @@ def draw_exc(ctx, gctx, cam, t, pulse, info):
     a = st["alpha"]
     if t >= DROP:
         HD.reflection(ctx, gctx, x, y, k, st["pose"], EXC, 0.16 * a, tilt, sy)
-    HD.billboard(ctx, gctx, x, y, k, st["pose"], EXC, "EXCUSES", a, 0.0, tilt, sy)
+    HD.billboard(ctx, gctx, x, y, k, st["pose"], EXC, "EXCUSES", a, 0.0, tilt, sy, belt=True)
     # luvas de boxe dele (crescem quando vêm na tua direção)
     for (q, g) in sorted(st["gloves"], key=lambda it: it[1]):
         gx, gy = to_scr(q)
@@ -477,7 +477,7 @@ def draw_disc(ctx, gctx, t, pulse):
 
 
 # ======================= as tuas luvas =======================
-GUARD_L, GUARD_R = (300, 1420), (785, 1460)
+GUARD_L, GUARD_R = (250, 1500), (835, 1530)
 
 
 def punch_k(t, tt, slow=False):
@@ -602,17 +602,14 @@ def render_hook(t, surf, glow, final, tmp, small):
     after = max(0.0, t - T_IMPACT - 0.1)          # 0,1 s congelado no impacto
     snap = 1 - math.exp(-after / 0.18) if t > T_IMPACT + 0.1 else 0.0
     face = (470, 860)
-    # tu (de lado, à esquerda): capuz, "YOU" no peito; a cabeça roda para trás com o soco
-    k = 12.5
-    p = neon.front_hold_pose(0, 0, (-16, -70), (12, -84), 0.1, 1.3, 20)
-    hx, hy = face[0] - 330 * snap, face[1] + 120 * snap
-    rot = -0.55 * snap + 0.04 * math.sin(t * 3)
+    # tu (de PERFIL, à esquerda, a olhar para a direita): o soco atira-te a cabeça para trás
+    k = 9.5
+    nx, ny = face[0] - 11.5 * k - 300 * snap, face[1] + 18.5 * k + 110 * snap   # pescoço (cara em `face`)
+    rot = -0.6 * snap + 0.03 * math.sin(t * 3)
     ctx.save()
-    ctx.translate(hx, hy)
+    ctx.translate(nx, ny)
     ctx.rotate(rot)
-    ctx.translate(-k * p["head"][0], -k * p["head"][1])
-    ctx.scale(k, k)
-    HD.draw(ctx, gctx, p, HERO, "YOU", 1.0, 0.0, gloves=(0.92, 0.92, 0.95))
+    HD.profile(ctx, k, HERO, "YOU", guard=0.25 - 0.5 * snap)
     ctx.restore()
     # luva do EXCUSES (de perfil) a entrar pela direita, com o braço vermelho
     gx = lerp(1180, face[0] + 250, approach) - 260 * snap
@@ -757,15 +754,17 @@ def draw_texts(ctx, t, pulse, info):
 
 
 def final_phrase(ctx, t, pulse):
-    rows = [(T_L1, "HOW MANY TIMES", WHITE, 96, 760), (T_L2, "WOULD YOU", WHITE, 96, 880),
-            (T_L3, "GET UP?", GOLD, 170, 1060)]
+    rows = [(T_L1, "DON'T MAKE", WHITE, 100, 760), (T_L2, "EXCUSES.", (1.0, 0.32, 0.30), 160, 910),
+            (T_L3, "YOU'VE GOT THIS!", GOLD, 112, 1075)]
     grow = 1 + 0.05 * ramp(t, T_L1, 30)
+    from lib.core import text_width
     for t0, txt, col, sz, y in rows:
         if t < t0:
             continue
+        sz = min(sz, sz * 760 / max(1.0, text_width(ctx, txt, sz, sz * 0.03)))   # cabe em ~760 px (fora dos botões)
         p = neon.pop(t - t0, 0.28)
         a = clamp((t - t0) / 0.12)
-        label(ctx, txt, 540, y, sz, col, a, 0.9 + 0.5 * pulse, scale=p * grow, lite=0.4 if col is GOLD else 0.6)
+        label(ctx, txt, 540, y, sz, col, a, 0.9 + 0.5 * pulse, scale=p * grow, lite=0.4 if col is not WHITE else 0.6)
 
 
 def render_frame(t, surf, glow, final, tmp, small):
@@ -800,6 +799,8 @@ def render_frame(t, surf, glow, final, tmp, small):
         A.truss(ctx, gctx, cam, t, light, pulse, beat_i)
         A.ring(ctx, gctx, cam, t, light, pulse, beat_i)   # chão da arena + lona (desenha o chão primeiro)
         A.crowd(ctx, gctx, cam, t, light, pulse, beat_i, flash_crowd, cheer=0.3 + 0.7 * post)
+        for bx in (-2.9, 2.9):           # tarjas dos adeptos
+            RG.banner(ctx, cam, t + bx, light, pulse, bx, 1.9, 3.1, 8.6, 4.6)
         A.balcony(ctx, gctx, cam, light, pulse)
         A.ring(ctx, gctx, cam, t, light, pulse, beat_i)   # lona por cima das filas baixas
         A.pools(ctx, cam, targets, light, pulse)

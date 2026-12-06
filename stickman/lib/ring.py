@@ -770,3 +770,74 @@ def sweat(ctx, x, y, age, seed, n=14, life=0.8, alpha=1.0, dirx=-1.0):
         ctx.restore()
         ctx.set_source_rgba(0.75, 0.9, 1.0, 0.85 * al)
         ctx.fill()
+
+
+def banner(ctx, cam, t, light, pulse, cx, y0, y1, z, width, text="LIKE & FOLLOW!!", n=14,
+           cloth=(0.95, 0.95, 0.92), ink=(0.85, 0.08, 0.12), alpha=1.0):
+    """Tarja de pano na bancada (virada para o ringue, normal -z), a ondular ao vento, com texto pintado.
+    Desenha-se em tiras verticais, cada uma com a sua transformação afim (o texto ondula com o pano)."""
+    x0 = cx - width / 2
+    Wl, Hl = 1000.0, 200.0
+
+    def wave(f):
+        return 0.07 * math.sin(f * 9 + t * 4) + 0.03 * math.sin(f * 23 - t * 6)
+    # medir o texto uma vez (unidades locais)
+    ctx.save()
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(150)
+    e = ctx.text_extents(text)
+    ctx.restore()
+    tsz = 150 * min(1.0, (Wl * 0.9) / max(1.0, e.x_advance))
+    for i in range(n):
+        f0, f1 = i / n, (i + 1) / n
+        xa, xb = x0 + width * f0, x0 + width * f1
+        wa, wb = wave(f0), wave(f1)
+        q = [(xa, y1 + wa, z + wa * 0.5), (xb, y1 + wb, z + wb * 0.5), (xb, y0 + wb, z + wb * 0.5), (xa, y0 + wa, z + wa * 0.5)]
+        P = [cam.pt(v) for v in q]
+        if any(v is None for v in P) or min(v[2] for v in P) < 0.5:
+            continue
+        shade = 0.82 + 0.18 * math.cos(f0 * 9 + t * 4)
+        ctx.move_to(P[0][0], P[0][1])
+        for v in P[1:]:
+            ctx.line_to(v[0], v[1])
+        ctx.close_path()
+        col = tuple(c * shade * (0.75 + 0.25 * light) for c in cloth)
+        ctx.set_source_rgba(*col, alpha)
+        ctx.fill()
+        # texto desta tira: afinidade (canto inferior esquerdo, direita, cima)
+        o, xr, yu = P[3], P[2], P[0]
+        sw = Wl / n
+        try:
+            m = cairo.Matrix((xr[0] - o[0]) / sw, (xr[1] - o[1]) / sw, (yu[0] - o[0]) / Hl, (yu[1] - o[1]) / Hl,
+                             o[0], o[1])
+            ctx.save()
+            ctx.move_to(P[0][0], P[0][1])
+            for v in P[1:]:
+                ctx.line_to(v[0], v[1])
+            ctx.close_path()
+            ctx.clip()
+            ctx.transform(m)
+            ctx.translate(-i * sw, 0)
+            # local: x 0..1000 da esquerda para a direita, y 0 em baixo, 200 em cima -> virar o y
+            ctx.translate(0, Hl)
+            ctx.scale(1, -1)
+            ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+            ctx.set_font_size(tsz)
+            ee = ctx.text_extents(text)
+            ctx.move_to(Wl / 2 - ee.x_advance / 2, Hl / 2 + tsz * 0.36)
+            ctx.text_path(text)
+            ctx.set_source_rgba(*(c * shade for c in ink), alpha)
+            ctx.fill()
+            ctx.set_source_rgba(0.1, 0.1, 0.12, 0.9 * alpha)      # orla
+            ctx.rectangle(0, 6, Wl, 10)
+            ctx.rectangle(0, Hl - 16, Wl, 10)
+            ctx.fill()
+            ctx.restore()
+        except cairo.Error:
+            ctx.restore()
+    # paus nas pontas (os adeptos a segurar)
+    ctx.set_source_rgba(0.15, 0.15, 0.18, alpha)
+    ctx.set_line_width(max(1.5, cam.f * 0.05 / max(1.0, abs(z - cam.pos[2]))))
+    for xx, f in ((x0, 0.0), (x0 + width, 1.0)):
+        if cam.line(ctx, (xx, y0 - 0.5, z), (xx, y1 + wave(f) + 0.1, z)):
+            ctx.stroke()
