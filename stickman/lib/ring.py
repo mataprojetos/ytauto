@@ -26,6 +26,8 @@ APRON = 3.6
 FLOOR_Y = -1.2
 TRUSS_Y = 7.6
 WHITE = (0.96, 0.97, 1.0)
+CROWD_COLS = ((0.9, 0.2, 0.2), (0.2, 0.45, 0.95), (0.95, 0.85, 0.85), (0.15, 0.15, 0.18), (0.95, 0.6, 0.15),
+              (0.4, 0.8, 0.4), (0.6, 0.3, 0.8), (0.85, 0.85, 0.2))
 ROPE_COLS = ((1.0, 0.25, 0.65), (0.95, 0.95, 1.0), (0.2, 0.85, 1.0))   # de cima para baixo
 CORNER_COLS = {(1, 1): (1.0, 0.15, 0.15), (-1, -1): (0.25, 0.55, 1.0), (1, -1): WHITE, (-1, 1): WHITE}
 
@@ -94,7 +96,7 @@ def _outline(ctx, gctx, alpha=1.0, glow=0.6, col=WHITE, fill=(0.035, 0.035, 0.05
     gctx.stroke()
 
 
-def forearm(ctx, gctx, base, cuff, w0=150, w1=104, alpha=1.0, glow=0.6, col=WHITE):
+def forearm(ctx, gctx, base, cuff, w0=150, w1=104, alpha=1.0, glow=0.6, col=WHITE, fill=(0.035, 0.035, 0.05)):
     dx, dy = cuff[0] - base[0], cuff[1] - base[1]
     n = math.hypot(dx, dy) + 1e-6
     nx, ny = -dy / n, dx / n
@@ -103,7 +105,7 @@ def forearm(ctx, gctx, base, cuff, w0=150, w1=104, alpha=1.0, glow=0.6, col=WHIT
     ctx.line_to(cuff[0] - nx * w1 / 2, cuff[1] - ny * w1 / 2)
     ctx.line_to(base[0] - nx * w0 / 2, base[1] - ny * w0 / 2)
     ctx.close_path()
-    _outline(ctx, gctx, alpha, glow, col)
+    _outline(ctx, gctx, alpha, glow, col, fill)
 
 
 def glove(ctx, gctx, x, y, s=1.0, rot=0.0, side=1, alpha=1.0, glow=0.6, col=WHITE, fill=(0.035, 0.035, 0.05)):
@@ -463,7 +465,8 @@ class Arena:
             ctx.arc(x, yv, rr * 0.8, 0, 2 * math.pi)
             ctx.fill()
 
-    def crowd(self, ctx, gctx, cam, t, light, pulse, beat_i, flash=0.0):
+    def crowd(self, ctx, gctx, cam, t, light, pulse, beat_i, flash=0.0, cheer=0.3):
+        """Plateia: cabeça + ombros com camisolas de cores (luz da arena), braços no ar a festejar."""
         sx, sy, z, ok = cam.project(self.heads)
         m = ok & (sx > -80) & (sx < W + 80) & (sy > -80) & (sy < H + 120)
         if not m.any():
@@ -471,17 +474,36 @@ class Arena:
         idx = np.nonzero(m)[0]
         idx = idx[np.argsort(-z[idx])]
         rr = np.clip(cam.f * 0.12 / np.maximum(z[idx], 0.1), 1.5, 40)
-        ctx.set_source_rgba(0.012, 0.012, 0.02, 1)
+        pal = CROWD_COLS
+        lk = 0.30 + 0.12 * pulse
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         for i, r_ in zip(idx, rr):
             x, y = sx[i], sy[i]
-            ctx.new_sub_path()
-            ctx.arc(x, y, r_, 0, 2 * math.pi)
-            ctx.new_sub_path()
+            tint = self.tint[i]
+            col = pal[int(tint * len(pal)) % len(pal)]
+            # braços no ar (parte da plateia; mais depois do drop), a abanar à batida
+            if tint > 1 - 0.35 * cheer - 0.1 and r_ > 2.5:
+                w = math.sin(t * 7 + self.seed[i]) * 0.35 + 0.25 * pulse
+                ctx.set_source_rgba(*(c * lk * light for c in col), 1)
+                ctx.set_line_width(max(1.0, r_ * 0.7))
+                for sd in (-1, 1):
+                    ctx.move_to(x + sd * 1.3 * r_, y + 1.9 * r_)
+                    ctx.line_to(x + sd * (1.9 + w * sd) * r_, y - 1.4 * r_)
+                ctx.stroke()
+            # ombros (camisola de cor) e cabeça escura
+            ctx.new_path()
             ctx.arc(x, y + 2.6 * r_, 1.9 * r_, math.pi, 2 * math.pi)
-        ctx.fill_preserve()
-        ctx.set_source_rgba(0.45, 0.35, 0.75, 0.22 * light)
-        ctx.set_line_width(1.2)
-        ctx.stroke()
+            ctx.close_path()
+            ctx.set_source_rgba(*(0.02 + c * lk * light for c in col), 1)
+            ctx.fill()
+            ctx.arc(x, y, r_, 0, 2 * math.pi)
+            ctx.set_source_rgba(0.03, 0.025, 0.03, 1)
+            ctx.fill()
+            if r_ > 3:          # contraluz no topo da cabeça
+                ctx.arc(x, y, r_, math.pi * 1.15, math.pi * 1.85)
+                ctx.set_source_rgba(0.6, 0.55, 0.8, 0.35 * light)
+                ctx.set_line_width(max(1.0, r_ * 0.18))
+                ctx.stroke()
         # telemóveis / flashes
         ph = idx[self.phone[idx]]
         for i in ph:
@@ -532,6 +554,8 @@ class Arena:
             if cam.poly(ctx, quad):
                 ctx.set_source_rgba(0.02, 0.02, 0.035, 1)
                 ctx.fill()
+            # painel com o nome da arena (faixa clara + texto)
+            self._apron_panel(ctx, cam, side, light, pulse)
         # lona
         if cam.poly(ctx, [(-A, 0, -A), (A, 0, -A), (A, 0, A), (-A, 0, A)]):
             ctx.set_source_rgba(0.035, 0.035, 0.07, 1)
@@ -550,6 +574,42 @@ class Arena:
             c.set_line_width(w_)
             if cam.polyline(c, circ, closed=True):
                 c.stroke()
+
+    def _apron_panel(self, ctx, cam, side, light, pulse):
+        A = APRON
+        f0, f1, y0, y1 = 0.18, 0.82, -0.85, -0.25
+        P = [_sq_pt(A + 0.01, side, f, 0) for f in (f0, f1)]
+        quad = [(P[0][0], y1, P[0][2]), (P[1][0], y1, P[1][2]), (P[1][0], y0, P[1][2]), (P[0][0], y0, P[0][2])]
+        if not cam.poly(ctx, quad):
+            return
+        ctx.set_source_rgba(0.08, 0.08, 0.11, 1)
+        ctx.fill()
+        # texto: afinidade a partir de 3 cantos projetados
+        o, xa, ya = cam.pt(quad[3]), cam.pt(quad[2]), cam.pt(quad[0])
+        if not (o and xa and ya) or min(o[2], xa[2], ya[2]) < 0.3:
+            return
+        Wl, Hl = 1000.0, 100.0
+        mtx = cairo.Matrix((xa[0] - o[0]) / Wl, (xa[1] - o[1]) / Wl, (ya[0] - o[0]) / Hl, (ya[1] - o[1]) / Hl,
+                           o[0], o[1])
+        ctx.save()
+        try:
+            ctx.transform(mtx)
+        except cairo.Error:
+            ctx.restore()
+            return
+        ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(62)
+        txt = "THE PSYCH ARENA"
+        e = ctx.text_extents(txt)
+        ctx.move_to(500 - e.x_advance / 2, 72)
+        ctx.text_path(txt)
+        ctx.set_source_rgba(0.92, 0.92, 0.96, (0.55 + 0.1 * pulse) * light)
+        ctx.fill()
+        ctx.set_source_rgba(1.0, 0.25, 0.65, 0.8 * light)
+        ctx.rectangle(30, 8, 940, 5)
+        ctx.rectangle(30, 88, 940, 5)
+        ctx.fill()
+        ctx.restore()
 
     def pools(self, ctx, cam, targets, light, pulse, col=(1.0, 0.95, 0.85)):
         ctx.save()
@@ -572,11 +632,12 @@ class Arena:
             ctx.set_line_width(3)
             if cam.line(ctx, (cx, 0, cz), (cx, 1.45, cz)):
                 ctx.stroke()
-            for c, wd, a in ((gctx, 22, 0.7 * k), (ctx, 10, 1.0)):
-                c.set_source_rgba(*col, a * light)
-                c.set_line_width(wd)
-                if cam.line(c, (cx, 0.35, cz), (cx, 1.35, cz)):
-                    c.stroke()
+            for h in (0.5, 0.9, 1.3):
+                for c, wd, a in ((gctx, 20, 0.5 * k), (ctx, 16, 1.0)):
+                    c.set_source_rgba(*(col if c is gctx else tuple(0.1 + 0.75 * v for v in col)), a * light)
+                    c.set_line_width(wd)
+                    if cam.line(c, (cx, h - 0.13, cz), (cx, h + 0.13, cz)):
+                        c.stroke()
         for j, h in enumerate((1.3, 0.9, 0.5)):
             col = ROPE_COLS[j]
             pts = [(cx, h, cz) for cx, cz in corners]
@@ -618,3 +679,18 @@ def _sq_pt(hs, side, f, y):
     s = -hs + 2 * hs * f
     x, z = ((s, -hs), (hs, s), (-s, hs), (-hs, -s))[side]
     return (x, y, z)
+
+
+def smear(surf, tmp, dx, dy, n=6, alpha=0.2):
+    """Arrasto de movimento (viragens rápidas de câmara): cópias deslocadas ao longo do movimento."""
+    if abs(dx) + abs(dy) < 6:
+        return
+    tc = cairo.Context(tmp)
+    tc.set_operator(cairo.OPERATOR_SOURCE)
+    tc.set_source_surface(surf, 0, 0)
+    tc.paint()
+    c = cairo.Context(surf)
+    for i in range(1, n + 1):
+        f = i / n
+        c.set_source_surface(tmp, -dx * f, -dy * f)
+        c.paint_with_alpha(alpha * (1 - 0.5 * f))
