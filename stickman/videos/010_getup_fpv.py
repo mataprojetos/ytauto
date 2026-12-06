@@ -40,7 +40,7 @@ S.set_scale(1.0)
 HD.STYLE = "flat"          # bonecos sem néon: cor sólida + contorno escuro (escolha do dono, v2)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "getup_v2"
+VER = "getup_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 MUSIC_DROP, MUSIC_BPM = 14.69, 82.6
@@ -71,8 +71,11 @@ ARENA = None
 
 # ---------- tempos ----------
 T_TURN0, T_TURN1 = 1.05, 3.75          # vira a cabeça para o EXCUSES e volta
-T_FEAR, T_EGO, T_DRUGS, T_MOT = 4.15, 6.05, 8.85, 10.55
-T_8, T_9 = 8.0, 12.1
+T_HOOK = 1.25                          # gancho: grande plano lateral da luva do EXCUSES a acertar-te
+T_IMPACT = 0.42
+T_FEAR, T_EGO, T_DRUGS, T_MOT = 5.45, 7.15, 9.4, 10.85
+# contagem do árbitro a começar no 1; o tempo "estica" (intervalos cada vez maiores)
+COUNTS = [(1.6, 1), (2.3, 2), (3.3, 3), (4.8, 4), (6.0, 5), (7.6, 6), (8.8, 7), (10.5, 8), (12.3, 9)]
 T_DARK = 13.4
 T_DISC = 13.55
 T_FIGHT_END = B(13)                    # 24,13 começa o soco final
@@ -102,15 +105,16 @@ def amb(t):
 # (tempo, yaw, pitch, roll, focal) — chaves repetidas = plano parado
 UP = (0.02, 1.08, 0.05, 760)
 SHOTS = [
-    (0.0, 0.0, 1.12, 0.05, 760), (1.05, 0.0, 1.12, 0.05, 760),
-    (1.6, 0.62, 0.10, 0.40, 760), (3.2, 0.60, 0.12, 0.40, 760),            # EXCUSES no canto
-    (3.6, *UP), (4.15, *UP),                                                # árbitro: "7"
-    (4.45, -1.05, 0.34, -0.30, 760), (6.0, -1.02, 0.36, -0.30, 760),       # FEAR (esquerda)
-    (6.35, 1.0, 0.34, 0.30, 760), (7.75, 0.98, 0.36, 0.30, 760),           # EGO (direita)
-    (8.05, *UP), (8.75, *UP),                                               # árbitro: "8"
-    (9.05, -0.32, 0.20, -0.12, 760), (10.45, -0.30, 0.22, -0.12, 760),     # DRUGS (aos pés)
-    (10.8, 0.22, 0.10, 0.06, 900), (11.1, 0.22, 0.12, 0.06, 1500), (11.85, 0.21, 0.13, 0.06, 1520),  # MOTIVATION
-    (12.15, *UP), (DROP - 0.05, 0.0, 1.0, 0.04, 760),                       # árbitro: "9" + escuro
+    (T_HOOK, -0.25, 0.35, -0.45, 760),                                      # cais para trás (vindo do gancho)
+    (1.65, *UP), (3.0, *UP),                                                # árbitro: "1", "2"
+    (3.35, 0.62, 0.10, 0.40, 760), (4.4, 0.60, 0.12, 0.40, 760),           # EXCUSES no canto ("3")
+    (4.7, *UP), (5.2, *UP),                                                 # árbitro: "4"
+    (5.5, -1.05, 0.34, -0.30, 760), (6.95, -1.02, 0.36, -0.30, 760),       # FEAR (esquerda) ("5")
+    (7.25, 1.0, 0.34, 0.30, 760), (8.45, 0.98, 0.36, 0.30, 760),           # EGO (direita) ("6")
+    (8.75, *UP), (9.15, *UP),                                               # árbitro: "7"
+    (9.45, -0.32, 0.20, -0.12, 760), (10.65, -0.30, 0.22, -0.12, 760),     # DRUGS (aos pés) ("8")
+    (10.95, 0.22, 0.10, 0.06, 900), (11.25, 0.22, 0.12, 0.06, 1500), (11.95, 0.21, 0.13, 0.06, 1520),  # MOTIVATION
+    (12.25, *UP), (DROP - 0.05, 0.0, 1.0, 0.04, 760),                       # árbitro: "9" + escuro
     (DROP + 0.42, 0.0, 0.02, 0.0, 760), (T_SPOT, 0.0, 0.0, 0.0, 760), (T_SPOT + 0.9, 0.0, 0.24, 0.0, 760),
     (30, 0.0, 0.26, 0.0, 760)]
 YAW = pchip([(k[0], k[1]) for k in SHOTS])
@@ -138,11 +142,11 @@ def slip(t):
 def camera(t):
     a = amb(t)
     lying = 1 - ramp(t, DROP, DROP + 0.4)
-    wob = (0.03 if t < 4 else 0.016) * lying          # tontura
+    wob = (0.035 if t < 4 else 0.016) * lying         # tontura
     yaw = YAW(t) + wob * math.sin(a * 1.7) + 0.008 * math.sin(t * 0.9)
     pitch = PITCH(t) + wob * math.sin(a * 1.3 + 1) * 0.8 + 0.01 * math.sin(t * 2.2)
     roll = ROLL(t) + wob * math.sin(a * 1.1 + 2)
-    amt = 0.018 * (1 - ramp(t, 0, 1.2)) + 0.03 * window(t, DROP, DROP + 0.45, 0.05)
+    amt = 0.03 * (1 - ramp(t, T_HOOK, T_HOOK + 1.4)) + 0.03 * window(t, DROP, DROP + 0.45, 0.05)
     for tt, ty in EVENTS:
         if t >= tt:
             amt += (0.035 if ty == "block" else 0.018 if ty in ("L", "R", "UL") else 0) * math.exp(-(t - tt) / 0.12)
@@ -154,9 +158,49 @@ def camera(t):
     pitch += sp
     roll += sr + sr_
     z = -0.8 + 0.85 * ramp(t, 15.2, 24.0)
-    bob = 0.03 * math.sin(2 * math.pi * (t - DROP) / P) * ramp(t, DROP + 0.4, DROP + 0.8) * (1 - ramp(t, T_FIGHT_END, T_KO))
-    pos = (sdx, EYE_Y(t) + bob + sdy, z)
-    focal = FOCAL(t) + 40 * window(t, T_FIGHT_END, T_KO + 0.6, 0.3)
+    fight = ramp(t, DROP + 0.4, DROP + 0.9) * (1 - ramp(t, T_SPOT - 0.2, T_SPOT + 0.5))
+    ph = 2 * math.pi * (t - DROP) / P
+    bob = 0.05 * math.sin(ph) * fight * (1 - 0.7 * ramp(t, T_FIGHT_END, T_KO))
+    focal = FOCAL(t)
+    x = sdx
+    if fight > 0:
+        # cabeça a mexer: balanço lateral (weave) e inclinação ao ritmo
+        yaw += fight * 0.05 * math.sin(ph / 2)
+        roll += fight * 0.05 * math.sin(ph / 2 + 1.0)
+        pitch += fight * 0.02 * math.sin(ph)
+        # a câmara roda à volta do EXCUSES (paralaxe da plateia e das cordas)
+        E = exc_state(t)["foot"]
+        D = E[2] - z
+        lunge = 0.0
+        for tt, ty in EVENTS + [(T_KO, "KO")]:
+            if ty in ("L", "R", "UL", "KO"):        # acompanha o teu soco: avança, roda os ombros, zoom
+                k = punch_k(t, tt, slow=(ty == "KO"))
+                s_ = -1 if ty in ("L", "UL") else 1
+                lunge += (0.45 if ty != "KO" else 0.7) * k
+                yaw += 0.06 * s_ * k
+                roll += -0.08 * s_ * k
+                focal += (110 if ty != "KO" else 220) * k
+                if ty == "UL":
+                    pitch += 0.07 * k
+                hit = t - tt
+                if 0 <= hit < 0.25 and ty != "KO":
+                    focal += 60 * (1 - hit / 0.25)
+            elif ty == "block":                      # leva no bloqueio: recua e baixa a cabeça
+                k = ramp(t, tt - 0.15, tt) * (1 - ramp(t, tt + 0.1, tt + 0.45))
+                lunge -= 0.3 * k
+                pitch -= 0.06 * k
+                focal -= 50 * k
+        orbit = 0.32 * math.sin(2 * math.pi * (t - DROP) / (8 * P)) + 0.12 * math.sin(2 * math.pi * (t - DROP) / (3 * P))
+        orbit *= fight
+        if t > T_FIGHT_END:                          # soco final: câmara inclina e dá a volta devagar
+            ko = ramp(t, T_FIGHT_END, T_KO + 0.4)
+            orbit += 0.25 * ko
+            roll += 0.16 * ko * (1 - ramp(t, T_KO + 0.8, T_SPOT))
+        Dd = max(1.0, D - lunge * fight)
+        x = E[0] - Dd * math.sin(orbit) + sdx
+        z = E[2] - Dd * math.cos(orbit)
+        yaw += orbit
+    pos = (x, EYE_Y(t) + bob + sdy, z)
     return dict(pos=pos, yaw=yaw, pitch=pitch, roll=roll, focal=focal, lying=lying)
 
 
@@ -225,7 +269,7 @@ def exc_state(t):
 
 
 def draw_exc(ctx, gctx, cam, t, pulse, info):
-    if 3.35 < t < DROP:
+    if t < DROP and not (2.95 < t < 4.7):
         return
     st = exc_state(t)
     bb = cam.billboard(st["foot"], 2.6, 120.0)
@@ -269,9 +313,9 @@ def around(yaw, d):
 
 # nome: (cor, pés no mundo, altura m, aparece, desaparece)
 VOICES = {
-    "FEAR": (FEAR, around(-1.02, 1.7), 1.95, T_FEAR, 6.15),
-    "EGO": (EGO, around(0.98, 1.7), 1.95, 6.05, 7.9),
-    "DRUGS": (DRUGS, around(-0.30, 1.5), 1.9, 8.85, 10.6),
+    "FEAR": (FEAR, around(-1.02, 1.7), 1.95, T_FEAR, 7.1),
+    "EGO": (EGO, around(0.98, 1.7), 1.95, T_EGO, 8.6),
+    "DRUGS": (DRUGS, around(-0.30, 1.5), 1.9, T_DRUGS, 10.8),
 }
 MOT_FOOT = (0.95, 0.0, 3.4)
 
@@ -282,9 +326,9 @@ def voice_pose(name, t):
         push = 6 * math.sin(a * 5)
         return neon.front_hold_pose(0, 0, (-22, -50 + push), (22, -52 + push), 0.25, 1.3, 20)
     if name == "EGO":        # braços cruzados e depois aponta-te o dedo
-        if t < 6.9:
+        if t < 7.9:
             return neon.front_hold_pose(0, 0, (9, -80), (-9, -79), 0.0, 1.3, 18)
-        k = ramp(t, 6.9, 7.05)
+        k = ramp(t, 7.9, 8.05)
         return neon.front_hold_pose(0, 0, (lerp(9, -14, k), lerp(-80, -60, k)), (lerp(-9, 30, k), lerp(-79, -64, k)),
                                     0.0, 1.3, 18)
     if name == "DRUGS":      # agachado, estende-te a luz verde
@@ -324,8 +368,8 @@ def draw_voices(ctx, gctx, cam, t, pulse, info):
 
 def draw_mot(ctx, gctx, cam, t, pulse, info):
     """MOTIVATION (azul) do lado de fora das cordas, aos saltos a gritar; depois desaparece."""
-    a = ramp(t, T_MOT, T_MOT + 0.25) * (1 - ramp(t, 11.75, 12.05))
-    if 11.55 < t < 12.05:
+    a = ramp(t, T_MOT, T_MOT + 0.25) * (1 - ramp(t, 11.85, 12.15))
+    if 11.65 < t < 12.15:
         a *= 0.45 + 0.55 * (int(t * 30) % 2)
     if a <= 0.01:
         return
@@ -339,13 +383,19 @@ def draw_mot(ctx, gctx, cam, t, pulse, info):
 
 
 def ref_count(t):
-    if t < 0.82:
-        return 6
-    if t < T_8:
-        return 7
-    if t < T_9:
-        return 8
-    return 9
+    n = 0
+    for tt, k in COUNTS:
+        if t >= tt:
+            n = k
+    return n
+
+
+def count_time(t):
+    tn = -9.0
+    for tt, k in COUNTS:
+        if t >= tt:
+            tn = tt
+    return tn
 
 
 REF = ((1250, 1900), (760, 1180))
@@ -371,11 +421,20 @@ def draw_ref(ctx, gctx, cam, t, pulse, st):
     head = (REF[1][0] + off_x + 8 * math.sin(a * 2), REF[1][1] + off_y)
     xf = RG.lean_xf(hip, head, 8.0)
     n = ref_count(t)
-    tn = max(x for x in (0.0, 0.82, T_8, T_9) if x <= t)
+    tn = count_time(t)
     hit = math.exp(-(t - tn) / 0.25)
-    h1 = (500 + off_x, 1000 + off_y + 40 * hit)
-    h2 = (680 + off_x, 930 + off_y + 50 * hit)
-    pose = RG.lean_pose((RG.to_local(xf, (h1[0], h1[1] + 60)), RG.to_local(xf, (h2[0], h2[1] + 60))), arm=2.0)
+    # 1–5: uma mão (a do lado de dentro); 6–9: duas mãos lado a lado. Cada braço do seu lado, cotovelo para fora.
+    two = n > 5
+    hR = (650 + off_x, 960 + off_y + 50 * hit)                    # mão principal (mais perto do centro)
+    hL = (470 + off_x, 1030 + off_y + 40 * hit) if two else None
+    tR = RG.to_local(xf, (hR[0], hR[1] + 55))
+    tL = RG.to_local(xf, (hL[0], hL[1] + 55)) if two else (-16, -18)       # sem contar: braço em baixo
+    if tL[0] > tR[0]:
+        tL, tR = tR, tL
+    pose = RG.lean_pose((tL, tR), arm=2.0)
+    L1 = max(21 * 1.3, max(math.dist(pose["neck"], tL), math.dist(pose["neck"], tR)) / 2 * 1.05)
+    for s_, tg in (("L", tL), ("R", tR)):
+        pose["elb" + s_], pose["hand" + s_] = neon._outer_joint(pose["neck"], tg, L1, L1, 0.0)
     (hx, hy), ang, k = xf
     ctx.save()
     ctx.translate(hx, hy)
@@ -383,8 +442,9 @@ def draw_ref(ctx, gctx, cam, t, pulse, st):
     ctx.scale(k, k)
     HD.referee(ctx, gctx, pose, dark, style="flat")
     ctx.restore()
-    RG.count_hand(ctx, gctx, h1[0], h1[1], 120, 5, -0.15, dark, LINE, 0.0, HD.REF_SKIN)
-    RG.count_hand(ctx, gctx, h2[0], h2[1], 120, n - 5, 0.15, dark, LINE, 0.0, HD.REF_SKIN)
+    if two:
+        RG.count_hand(ctx, gctx, hL[0], hL[1], 115, 5, -0.12, dark, LINE, 0.0, HD.REF_SKIN)
+    RG.count_hand(ctx, gctx, hR[0], hR[1], 115, n - 5 if two else n, 0.12, dark, LINE, 0.0, HD.REF_SKIN)
 
 
 def draw_disc(ctx, gctx, t, pulse):
@@ -468,7 +528,7 @@ def draw_gloves(ctx, gctx, t, pulse, info, disc_hand):
             tgt = chest if ty == "UL" else head
             tx, ty_ = tgt[0] + (-20 if G is L else 20), tgt[1] + (40 if ty == "UL" else 10)
             G[0], G[1] = lerp(G[0], tx, k), lerp(G[1], ty_, k)
-            G[2] = lerp(G[2], 0.42 if ty != "KO" else 0.5, k)
+            G[2] = lerp(G[2], 0.58 if ty != "KO" else 0.62, k)
             G[3] = lerp(G[3], 0.0, k)
     # braços no ar no fim
     arms = ramp(t, T_SPOT + 0.1, T_SPOT + 0.7)
@@ -498,6 +558,140 @@ def spot_targets(t, beat_i):
     return out
 
 
+
+# ======================= gancho: grande plano lateral do soco =======================
+HERO = (0.34, 0.36, 0.44)            # tu: capuz cinzento-escuro, luvas brancas, "YOU" no peito
+
+
+def render_hook(t, surf, glow, final, tmp, small):
+    """0–1,25 s: de lado, em câmara lenta, a luva do EXCUSES acerta-te na cara; a cabeça vai para trás."""
+    pulse_raw = SYNC.pulse(t)
+    pulse = 0.6 * pulse_raw
+    beat_i = max(0, SYNC.beat_index(t))
+    # câmara de lado (fundo da arena desfocado), a aproximar devagar e a tremer no impacto
+    sh = 0.0 if t < T_IMPACT else 0.05 * math.exp(-(t - T_IMPACT) / 0.18)
+    sy_, sp_, sr_ = shake(t, sh, 7)
+    cam = Cam(focal=700)
+    cam.set((-0.2, 1.55, -2.6), 0.08 + sy_ + 0.05 * t, 0.06 + sp_, -0.06 + sr_ + 0.05 * t, focal=700 + 60 * t)
+    ctx, gctx = cairo.Context(surf), cairo.Context(glow)
+    ctx.set_source_rgb(0.006, 0.006, 0.014)
+    ctx.paint()
+    gctx.set_operator(cairo.OPERATOR_CLEAR)
+    gctx.paint()
+    gctx.set_operator(cairo.OPERATOR_OVER)
+    A = ARENA
+    targets = [((0.0, 0.0), 1.0), ((0.6, 0.3), 0.8)]
+    with cam.rolled(ctx, gctx):
+        A.haze(ctx, cam, 0.9, pulse)
+        A.truss(ctx, gctx, cam, t, 0.9, pulse, beat_i)
+        A.ring(ctx, gctx, cam, t, 0.9, pulse, beat_i)
+        A.crowd(ctx, gctx, cam, t, 0.9, pulse, beat_i, 0.6, cheer=0.6)
+        A.ring(ctx, gctx, cam, t, 0.9, pulse, beat_i)
+        A.ropes(ctx, gctx, cam, t, 0.9, pulse, beat_i)
+        A.beams(ctx, gctx, cam, targets, 0.9, pulse, beat_i)
+    add_glow_hq(surf, glow, gain=0.9, seed=int(t * FPS))
+    RG.dizzy(surf, tmp, small, 0.0, 1.0, t)               # profundidade de campo: fundo desfocado
+    RG.dizzy(surf, tmp, small, 0.0, 0.8, t)
+    ctx = cairo.Context(surf)
+    gctx.set_operator(cairo.OPERATOR_CLEAR)
+    gctx.paint()
+    gctx.set_operator(cairo.OPERATOR_OVER)
+    # tempo do soco: aproxima-se em câmara lenta, impacto, congela, a cabeça vai para trás
+    u = clamp(t / T_IMPACT)
+    approach = u ** 2.2
+    after = max(0.0, t - T_IMPACT - 0.1)          # 0,1 s congelado no impacto
+    snap = 1 - math.exp(-after / 0.18) if t > T_IMPACT + 0.1 else 0.0
+    face = (470, 860)
+    # tu (de lado, à esquerda): capuz, "YOU" no peito; a cabeça roda para trás com o soco
+    k = 12.5
+    p = neon.front_hold_pose(0, 0, (-16, -70), (12, -84), 0.1, 1.3, 20)
+    hx, hy = face[0] - 330 * snap, face[1] + 120 * snap
+    rot = -0.55 * snap + 0.04 * math.sin(t * 3)
+    ctx.save()
+    ctx.translate(hx, hy)
+    ctx.rotate(rot)
+    ctx.translate(-k * p["head"][0], -k * p["head"][1])
+    ctx.scale(k, k)
+    HD.draw(ctx, gctx, p, HERO, "YOU", 1.0, 0.0, gloves=(0.92, 0.92, 0.95))
+    ctx.restore()
+    # luva do EXCUSES (de perfil) a entrar pela direita, com o braço vermelho
+    gx = lerp(1180, face[0] + 250, approach) - 260 * snap
+    gy = lerp(780, face[1] - 10, approach) + 60 * snap
+    grot = 0.08 - 0.3 * snap
+    ctx.save()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for wd, col in ((250, LINE), (236, tuple(0.06 + 0.62 * c for c in EXC))):
+        ctx.set_source_rgba(*col, 1)
+        ctx.set_line_width(wd)
+        ctx.move_to(gx + 170, gy + 10)
+        ctx.line_to(gx + 900, gy + 140)
+        ctx.stroke()
+    ctx.restore()
+    RG.glove_side(ctx, gx, gy, 1.55, EXC, grot)
+    # riscos de velocidade horizontais na aproximação
+    if t < T_IMPACT:
+        r = random.Random(12)
+        for _ in range(34):
+            yy = r.uniform(300, 1500)
+            L = r.uniform(200, 600)
+            xx = gx + 200 + r.uniform(0, 500)
+            ctx.set_source_rgba(1, 1, 1, 0.25 * u)
+            ctx.set_line_width(r.uniform(2, 5))
+            ctx.move_to(xx, yy)
+            ctx.line_to(xx + L, yy)
+            ctx.stroke()
+    # impacto: onda de choque, faíscas, suor
+    ia = t - T_IMPACT
+    cx_, cy_ = face[0] + 70, face[1] - 20
+    if ia >= 0:
+        for j, (r0, wd) in enumerate(((60, 26), (20, 12))):
+            R = r0 + 1400 * (ia ** 0.6)
+            a_ = max(0.0, 1 - ia / 0.45)
+            ctx.set_source_rgba(1, 1, 1, 0.8 * a_)
+            ctx.set_line_width(wd * a_ + 1)
+            ctx.arc(cx_, cy_, R * (1 - 0.3 * j), 0, 2 * math.pi)
+            ctx.stroke()
+        RG.burst(ctx, gctx, cx_, cy_, ia, 31, [(1, 0.95, 0.7), (1, 0.6, 0.2), WHITE], 50, (600, 1600), life=0.7,
+                 grav=500, size=(3, 8))
+        RG.sweat(ctx, cx_ - 40, cy_, ia, 5, 18, 0.9)
+        # raios de impacto (estilo banda desenhada)
+        a_ = max(0.0, 1 - ia / 0.25)
+        if a_ > 0:
+            r = random.Random(3)
+            for _ in range(16):
+                an = r.uniform(0, 2 * math.pi)
+                r0, r1 = r.uniform(90, 140), r.uniform(260, 520)
+                ctx.set_source_rgba(1, 0.95, 0.6, 0.9 * a_)
+                ctx.set_line_width(r.uniform(5, 12))
+                ctx.move_to(cx_ + math.cos(an) * r0, cy_ + math.sin(an) * r0)
+                ctx.line_to(cx_ + math.cos(an) * r1, cy_ + math.sin(an) * r1)
+                ctx.stroke()
+    add_glow_hq(surf, glow, gain=1.0, seed=int(t * FPS) + 1)
+    # transição: a visão desfoca e cais (o FPV começa em T_HOOK)
+    wh = ramp(t, T_HOOK - 0.35, T_HOOK)
+    RG.dizzy(surf, tmp, small, 0.8 * wh, 0.9 * wh, t)
+    RG.vignette(cairo.Context(surf), 0.55 + 0.3 * wh)
+    # composição + zoom-murro no impacto
+    z = 1 + 0.06 * math.exp(-max(0, ia) / 0.15) * (ia >= 0) + 0.012 * pulse_raw + 0.04 * t
+    fctx = cairo.Context(final)
+    fctx.set_source_rgb(0, 0, 0)
+    fctx.paint()
+    fctx.save()
+    fctx.translate(cx_, cy_)
+    fctx.scale(z, z)
+    fctx.translate(-cx_, -cy_)
+    fctx.set_source_surface(surf, 0, 0)
+    fctx.paint()
+    fctx.restore()
+    fl = 0.55 * math.exp(-ia / 0.08) if ia >= 0 else 0.0
+    fl += 0.6 * ramp(t, T_HOOK - 0.15, T_HOOK)
+    if fl > 0.005:
+        fctx.set_source_rgba(1, 0.97, 0.92, clamp(fl, 0, 0.75))
+        fctx.paint()
+    draw_text(fctx, HANDLE, 34, 262, 22, (0.9, 0.9, 0.95, 0.6), 1.5)
+    add_grain(final, 3.0, seed=int(t * FPS))
+
+
 # ======================= frame =======================
 SHARDS = RG.shards(9, 340, 160, 400, 380)
 
@@ -511,7 +705,9 @@ def draw_count(ctx, t, pulse):
     if t >= DROP + 0.9:
         return
     n = ref_count(t)
-    tn = max(x for x in (0.0, 0.82, T_8, T_9) if x <= t)
+    if n == 0:
+        return
+    tn = count_time(t)
     age = t - tn
     pop = 1 + 0.35 * math.exp(-age / 0.12) + 0.06 * pulse
     turn = 1 - looking_up(t) if t < DROP else 0.0
@@ -538,10 +734,10 @@ def draw_count(ctx, t, pulse):
 def draw_texts(ctx, t, pulse, info):
     # falas: uma de cada vez, em baixo (por cima das pernas), na cor de quem fala. Nomes estão no peito.
     lines = [
-        (T_FEAR + 0.35, 6.05, FEAR, ["STAY DOWN."]),
-        (6.4, 7.8, EGO, ["YOU DIDN'T", "EVEN WANT THIS."]),
-        (9.1, 10.5, DRUGS, ["SOMETHING TO", "NUMB THE PAIN…"]),
-        (10.95, 11.8, MOT, ["GET UP!!"]),
+        (5.75, 7.0, FEAR, ["STAY DOWN."]),
+        (7.45, 8.5, EGO, ["YOU DIDN'T", "EVEN WANT THIS."]),
+        (9.7, 10.7, DRUGS, ["SOMETHING TO", "NUMB THE PAIN…"]),
+        (11.15, 11.95, MOT, ["GET UP!!"]),
     ]
     for t0, t1, col, txt in lines:
         a = window(t, t0, t1, 0.18)
@@ -573,6 +769,8 @@ def final_phrase(ctx, t, pulse):
 
 
 def render_frame(t, surf, glow, final, tmp, small):
+    if t < T_HOOK:
+        return render_hook(t, surf, glow, final, tmp, small)
     pulse_raw = SYNC.pulse(t)
     post = t >= DROP
     half = 0.45 * SYNC2.pulse(t, 0.09) * SYNC.energy(t) if post else 0.0
@@ -683,8 +881,8 @@ def render_frame(t, surf, glow, final, tmp, small):
     add_glow_hq(surf, glow, gain=0.95 + (0.3 if not post else 0.7) * pulse, seed=int(t * FPS))
     # visão desfocada/dupla (pancada), a pulsar com a batida
     lying = st["lying"]
-    dv = lying * ((0.9 - 0.5 * ramp(t, 0.5, 4.0)) + 0.25 * pulse) * (1 - 0.7 * dark)
-    bl = lying * (0.45 * (1 - ramp(t, 0.6, 4.0)) + 0.18 + 0.2 * pulse) * (1 - 0.6 * dark)
+    dv = lying * ((0.95 - 0.55 * ramp(t, T_HOOK, 4.6)) + 0.25 * pulse) * (1 - 0.7 * dark)
+    bl = lying * (0.5 * (1 - ramp(t, T_HOOK, 4.6)) + 0.18 + 0.2 * pulse) * (1 - 0.6 * dark)
     RG.dizzy(surf, tmp, small, dv, bl, t)
     if t < DROP + 0.5:     # arrasto nas viragens rápidas da cabeça
         d = 1 / FPS
@@ -704,7 +902,7 @@ def render_frame(t, surf, glow, final, tmp, small):
     fctx.paint()
     fctx.restore()
     fl = 0.0
-    for tt, a in ([(DROP, 0.42), (T_KO, 0.45), (T_SPOT, 0.3)] + [(h, 0.12) for h in HITS[:-1]]
+    for tt, a in ([(T_HOOK, 0.5), (DROP, 0.42), (T_KO, 0.45), (T_SPOT, 0.3)] + [(h, 0.12) for h in HITS[:-1]]
                   + [(tt, 0.08) for tt, ty in EVENTS if ty == "block"]):
         if t >= tt:
             fl += a * math.exp(-(t - tt) / 0.1)
