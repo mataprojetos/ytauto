@@ -24,7 +24,7 @@ from stickman.lib.core import FPS, H, W, clamp, draw_text, ensure_font, lerp, pc
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "out")
-NAME = "avalanche_v2"
+NAME = "avalanche_v3"
 DUR = 35.0
 DROP = 15.0
 MUSIC = os.path.join(ROOT, "music", "electrosouls.mp3")
@@ -65,11 +65,22 @@ def _mount_noise(x, z):
     return (2.2 * lp.vnoise(x, z, 9, 1) + 1.2 * lp.vnoise(x, z, 4, 2)) * damp * top
 
 
-RADII = np.concatenate([[2.2, 4.0], np.linspace(6.5, RM * 1.15, 30), [150, 190, 240, 300, 380, 480, 620, 800]])
+RADII = np.concatenate([[2.2, 4.0], np.linspace(6.5, RM * 1.15, 30),
+                        [150, 175, 205, 240, 280, 330, 390, 460, 540, 640, 760, 900, 1080, 1300, 1600,
+                         2000, 2600, 3400, 4500]])
+
+
+def h_valley(x, z):
+    """Vale à volta da montanha: colinas suaves que crescem para longe e sobem para as serras do fundo."""
+    r = np.hypot(x, z)
+    k = np.clip((r - RM * 1.08) / 70, 0, 1)
+    hills = 14 * lp.vnoise(x, z, 150, 7) + 6 * lp.vnoise(x, z, 50, 8) + 2.5 * lp.vnoise(x, z, 18, 9)
+    rise = 60 * np.clip((r - 900) / 2500, 0, 1) ** 1.4
+    return k * (hills * np.clip(r / 400, 0.4, 2.5) + rise)
 
 
 def h_mesh(x, z):
-    return h_mount(x, z) + _mount_noise(x, z)
+    return h_mount(x, z) + _mount_noise(x, z) + h_valley(x, z)
 
 
 def hpath(r):
@@ -101,11 +112,28 @@ def build_scene():
     valley = r > RM * 1.12
     alb = np.tile(np.array([0.80, 0.86, 0.98]), (len(T), 1))
     alb[rock] = (0.22, 0.23, 0.29)
-    alb[valley] = (0.62, 0.68, 0.82)
+    patch = lp.vnoise(cen[:, 0], cen[:, 2], 90, 11) + 0.4 * lp.vnoise(cen[:, 0], cen[:, 2], 30, 12)
+    alb[valley] = (0.70, 0.76, 0.90)
+    alb[valley & (patch > 0.45)] = (0.30, 0.33, 0.40)          # manchas de rocha/terra sem neve
+    alb[valley & (N[:, 1] < 0.88)] *= 0.8                      # encostas das colinas mais escuras
     C = lp.shade(N, alb, MOON, jitter=0.06, seed=1)
     mount = lp.Mesh(V, T, C)
-    rng = lp.ranges_mesh(46, 1500, 120, 330, MOON, seed=4)
-    rng2 = lp.ranges_mesh(30, 2600, 260, 520, MOON, seed=8, albedo=(0.45, 0.5, 0.64))
+    rng0 = lp.ranges_mesh(22, 720, 55, 125, MOON, seed=2, base_y=-15)       # montanhas vizinhas
+    rng = lp.ranges_mesh(46, 1500, 110, 280, MOON, seed=4, base_y=-30)
+    rng2 = lp.ranges_mesh(30, 2700, 260, 520, MOON, seed=8, albedo=(0.45, 0.5, 0.64), base_y=-40)
+    # pinheiros no vale (fora da encosta do caminho)
+    prng = np.random.default_rng(21)
+    pts, hs = [], []
+    while len(pts) < 520:
+        r = RM * 1.12 + (820 - RM * 1.12) * prng.uniform() ** 1.6
+        a = prng.uniform(0, 2 * math.pi)
+        x, z = r * math.cos(a), r * math.sin(a)
+        if lp.vnoise(np.array([x]), np.array([z]), 70, 13)[0] < -0.05:      # árvores em bosques
+            continue
+        y = float(h_mesh(np.array([x]), np.array([z]))[0]) - 0.5
+        pts.append((x, y, z))
+        hs.append(prng.uniform(9, 19))
+    pines = lp.pines_mesh(pts, hs, MOON, seed=3)
     # pedras a que os cinzentos se agarram + algumas soltas pela encosta
     rocks = []
     for i, s in enumerate(GREY_S):
@@ -118,7 +146,7 @@ def build_scene():
         p = path_pt(s)
         p = np.array([lat, h_mount(lat, p[2]), p[2]])
         rocks.append(lp.rock_mesh(p + (0, 0.2, 0), rnd.uniform(0.6, 1.8), seed=40 + i))
-    meshes = [mount, rng, rng2]
+    meshes = [mount, rng0, rng, rng2, pines]
     for (Vr, Tr) in rocks:
         Nr = lp.normals(Vr, Tr)
         meshes.append(lp.Mesh(Vr, Tr, lp.shade(Nr, (0.25, 0.25, 0.30), MOON, jitter=0.1, seed=int(Vr[0, 0] * 10))))
