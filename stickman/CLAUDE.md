@@ -134,10 +134,14 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   com olhos, cornos, espinhos, racha no peito que cresce `crack` e se espalha `spread`; `fragments` explosão em
   triângulos de luz; formas com interior escuro que apagam o brilho por trás). Barra de vida estilo videojogo no
   topo ("FAILURE ████ 100%", 20 blocos, rasto branco do dano, pisca abaixo de 20 %). Personagens básicas:
-  Motivation azul, Anger vermelho, Obsession dourado-laranja, Discipline dourado calmo (sempre lá atrás a observar).
+  Motivation azul, **EGO azul elétrico** (pedido do dono: em vez do Anger vermelho, para não confundir com o boss;
+  exibe-se "WATCH THIS." / "I DON'T NEED YOU.", vira-se para a plateia a meio e é esmagado), Obsession
+  dourado-laranja, Discipline dourado calmo (sempre lá atrás a observar).
   Drop 17,00 s (Stakillaz aos 3,97 s): Discipline bloqueia e bate no mesmo ponto um golpe por batida (`hop`: saltos
-  com o ponto alto na batida), Obsession em contratempo, Anger batida sim/não; golpe final em câmara lenta → 0 % →
-  explosão → luz enche o ecrã e frase "WHAT'S YOUR / FINAL BOSS?". Render em paralelo (4 processos, tudo função
+  com o ponto alto na batida), Obsession levanta-se logo e bate em contratempo, Ego junta-se depois; golpe final
+  em DUPLA (Discipline + Obsession) em câmara lenta → 0 % → explosão em luz → do escuro surge um 2.º monstro maior
+  só para a Obsession (`boss2_params`, rosa-vermelho, olhos dourados, barra "MORE" a encher); ela diz "FINALLY." e
+  carrega sozinha; frase "WHAT'S YOUR / FINAL BOSS?" por cima e corte seco a meio do salto dela. Render em paralelo (4 processos, tudo função
   de t) ~4 min; `--sheet` folha de controlo, `--check 1.3,5.5` frames soltos.
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;

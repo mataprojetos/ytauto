@@ -1,8 +1,9 @@
 """#011 THE FINAL BOSS — estilo NÉON, câmara lateral ligeiramente de baixo (não é FPV).
 
-MOTIVATION (azul), ANGER (vermelho), OBSESSION (dourado-laranja) e DISCIPLINE (dourado calmo) contra
+MOTIVATION (azul), EGO (azul elétrico), OBSESSION (dourado-laranja) e DISCIPLINE (dourado calmo) contra
 o boss gigante "FAILURE" (`lib/boss.py`). Barra de vida no topo. Drop aos 17,00 s (Stakillaz a começar
-aos 3,97 s): a DISCIPLINE bloqueia o golpe e bate SEMPRE no mesmo ponto, um golpe por batida.
+aos 3,97 s): a DISCIPLINE bloqueia o golpe e bate SEMPRE no mesmo ponto, um golpe por batida; a OBSESSION
+junta-se em contratempo; golpe final em dupla. Depois surge um segundo monstro "MORE" só para a OBSESSION.
 
     python3 stickman/videos/011_boss.py            # render (4 processos) + pré-visualização com música
     python3 stickman/videos/011_boss.py --sheet    # só a folha de controlo
@@ -34,8 +35,10 @@ FL = 1480                      # chão (horizonte baixo: câmara perto do chão)
 S.set_scale(1.5)
 K = S.K
 
-MOT = (0.25, 0.62, 1.0)
-ANG = (1.0, 0.2, 0.2)
+MOT = (0.22, 0.48, 1.0)
+ANG = (0.15, 0.92, 1.0)          # EGO: azul elétrico (variável ANG mantida por simplicidade)
+BOSS2 = (1.0, 0.18, 0.42)
+EYE2 = (1.0, 0.8, 0.3)
 OBS = (1.0, 0.55, 0.06)
 DIS = (1.0, 0.86, 0.50)
 BOSS = (0.66, 0.30, 1.0)
@@ -53,15 +56,19 @@ def beats_in(a, b):
 
 # ---------------- coreografia ----------------
 T_SWAT = 5.44            # patada apanha a MOTIVATION
-T_SMASH_A = 12.5         # esmaga o ANGER
+T_SMASH_A = 12.5         # esmaga o EGO
 T_BLOCK = DROP           # a DISCIPLINE bloqueia
-D_HITS = beats_in(17.4, 24.95)                       # um golpe por batida no mesmo ponto
-T_FINAL = [b for b in BEATS if b > 25.6][0]          # golpe final (câmara lenta) -> 0 %
+D_HITS = beats_in(17.4, 23.9)                        # um golpe por batida no mesmo ponto
+T_FINAL = [b for b in BEATS if b > 24.7][0]          # golpe final em dupla (câmara lenta) -> 0 %
 T_BOOM = [b for b in BEATS if b > T_FINAL + 0.3][0]  # explosão
-O_HITS = [b + PER / 2 for b in beats_in(23.0, 24.9)]  # OBSESSION: contratempo (2 golpes por batida)
-A_HITS = beats_in(23.9, 24.95)[::2]                   # ANGER: controlado, uma batida sim, outra não
+T_LEAP = 23.95                                       # início do salto final
+O_HITS = [b + PER / 2 for b in beats_in(17.9, 23.5)]  # OBSESSION: contratempo (2 golpes por batida)
+A_HITS = beats_in(22.5, 23.6)                         # EGO: já sem se exibir
 M_HITS = [2.3, 2.9, 3.5]
-ANG_HITS = [10.0, 10.6, 11.2, 11.8]
+ANG_HITS = [9.85, 10.3, 10.75, 11.2]
+T_B2 = 26.0                                          # segundo monstro começa a surgir
+T_CHARGE = 27.45                                     # a OBSESSION carrega sozinha
+T_JUMP = 29.35                                       # salto (corte seco a meio)
 OBS_FAST = [13.45 + i / 12 for i in range(20)]       # rajada louca
 OBS_SLOW = [15.25, 15.48, 15.72]
 
@@ -71,10 +78,8 @@ HP += [(t, v) for t, v in zip(ANG_HITS, (93, 89, 85, 80))]
 for i, t in enumerate(OBS_FAST):
     HP.append((t, 80 - (i + 1) * 28 / len(OBS_FAST)))
 HP += [(t, v) for t, v in zip(OBS_SLOW, (49, 47, 45))]
-_d1 = [b for b in D_HITS if b < 23.0]
-HP += [(t, 45 - 30 * (i + 1) / len(_d1)) for i, t in enumerate(_d1)]
-_late = sorted([(t, "D") for t in D_HITS if t >= 23.0] + [(t, "O") for t in O_HITS] + [(t, "A") for t in A_HITS])
-HP += [(t, 15 - 12 * (i + 1) / len(_late)) for i, (t, _) in enumerate(_late)]
+_late = sorted(D_HITS + O_HITS + A_HITS)
+HP += [(t, 45 - 42 * (i + 1) / len(_late)) for i, t in enumerate(_late)]
 HP.append((T_FINAL, 0))
 HP.sort()
 
@@ -138,7 +143,7 @@ def boss_params(t):
         else:
             k = smooth((t - 5.58) / 0.8)
             hand = (lerp(180, idle[0], k), lerp(1330, idle[1], k))
-    elif 11.9 < t < 13.7:                                   # esmaga o ANGER
+    elif 11.9 < t < 13.7:                                   # esmaga o EGO
         top = (690, 150)
         if t < 12.35:
             k = smooth((t - 11.9) / 0.45)
@@ -194,6 +199,14 @@ def boss_params(t):
     return dict(rise=rise, crouch=crouch, rear=rear, hand=hand, back_hand=back, flinch=min(fl, 3.2), breath=br)
 
 
+def boss2_params(t):
+    u = clamp((t - T_B2) / 1.2)
+    rise = 1 - (1 - u) ** 3 if t >= T_B2 else 0.0
+    br = math.sin(t * 2.0)
+    return dict(rise=rise, crouch=0.45, breath=br, x=990.0, scale=1.36, flinch=0.0,
+                hand=(560 + 20 * math.sin(t * 1.3), 1150 + 12 * br))
+
+
 def boss_geo(t):
     return B.geometry(FL, **boss_params(t))
 
@@ -203,7 +216,7 @@ CR0 = B.geometry(FL, crouch=1.0)["CR"]       # ponto da racha (de joelho)
 
 def crack_level(t):
     n = sum(1 for b in D_HITS if b <= t) + 0.5 * sum(1 for b in O_HITS + A_HITS if b <= t)
-    return clamp(0.12 * (t >= T_BLOCK + 0.5) + n / (len(D_HITS) + 0.5 * len(O_HITS + A_HITS)) * 0.88) if t >= DROP else 0.0
+    return clamp(0.12 * (t >= T_BLOCK + 0.5) + n / (len(D_HITS) + 0.5 * len(O_HITS + A_HITS)) * 0.8) if t >= DROP else 0.0
 
 
 # ---------------- bonecos ----------------
@@ -307,50 +320,58 @@ def heroes(t):
         u = (t - 8.7) / 1.2
         p = S.mirror(S.walk_pose(FL, 0, u * 9, slump=0.8), 0)
         p = S.offset(p, lerp(70, -90, u), 0)
-    elif t < 26.4:
+    elif t < 25.5:
         p = None
-    elif t < 27.5:
-        x = lerp(-60, 220, smooth((t - 26.4) / 1.1) * 0.6 + (t - 26.4) / 1.1 * 0.4)
+    elif t < 26.6:
+        x = lerp(-60, 220, smooth((t - 25.5) / 1.1) * 0.6 + (t - 25.5) / 1.1 * 0.4)
         p = S.run_pose(FL, x, t * 2 * math.pi * 2.8, lean=16)
     else:
-        p = S.arms_up(S.stand_pose(lambda _: FL, 220), t) if t > 28.1 else S.stand_pose(lambda _: FL, 220)
+        p = S.hands_on_knees_pose(FL, 220, t, breath=1.2) if t < 26.9 + 0 else S.stand_pose(lambda _: FL, 220)
     if p is not None:
         out.append(("MOTIVATION", p, MOT, 1.0, 0.9))
 
-    # ---- ANGER ----
-    if t < 9.0:
-        p = shake_pose(guard_pose(FL, 370, t, tense=1), 1.6, int(t * FPS))
-    elif t < 9.55:
+    # ---- EGO ----
+    if t < 9.0:                                        # peito para fora, braços cruzados à frente
+        p = S.stand_pose(lambda _: FL, 370)
+        n = p["neck"]
+        for sd, dx in (("L", 14), ("R", 18)):
+            e, h = S.ik2(n, (n[0] + dx * K, n[1] + 14 * K), S.UPPER, S.FORE, bend=1)
+            p["elb" + sd], p["hand" + sd] = e, h
+        p = S.offset(p, 0, 0)
+    elif t < 9.55:                                     # entra a passo de exibição
         x = lerp(370, 515, smooth((t - 9.0) / 0.55))
-        p = S.run_pose(FL, x, t * 2 * math.pi * 3.2, lean=24)
-    elif t < 12.05:
-        ph = (t - ANG_HITS[0]) / 1.2 + 0.5
-        j = abs(math.sin(math.pi * (t - 9.7) / 0.6)) * 40
-        p = S.punch_pose(FL - j, 515, ph, (585 + 20 * math.sin(t * 7), FL - 140 - j + 40 * math.sin(t * 5)), lean=34)
-        p = shake_pose(p, 2.5, int(t * FPS))
-    elif t < T_SMASH_A:                                # falha: gira e desequilibra-se
-        u = (t - 12.05) / (T_SMASH_A - 12.05)
-        q = S.punch_pose(FL, 515 + 40 * u, 0.5, (700, FL - 260), lean=34 + 30 * u)
-        p = rot_pose(q, (515 + 40 * u, FL), 0.35 * u)
-    elif t < 23.3:
+        p = S.run_pose(FL, x, t * 2 * math.pi * 2.6, lean=4)
+    elif t < 11.45:
+        ph = (t - ANG_HITS[0]) / 0.9 + 0.5
+        p = S.punch_pose(FL, 515, ph, (588, FL - 140 + 25 * math.sin(t * 6)), lean=22)
+    elif t < 12.25:                                    # vira-se para "a plateia" a meio do ataque
+        u = smooth((t - 11.45) / 0.25)
+        q = S.mirror(S.arms_up(S.stand_pose(lambda _: FL, 515), t, spread=1.2), 515)
+        p = S.blend(S.punch_pose(FL, 515, 0.5, (588, FL - 140), lean=22), q, u)
+    elif t < T_SMASH_A:
+        q = S.mirror(S.arms_up(S.stand_pose(lambda _: FL, 515), t, spread=1.2), 515)
+        p = S.blend(q, S.stand_pose(lambda _: FL, 515), smooth((t - 12.25) / 0.2))   # olha para cima, tarde
+    elif t < 22.0:
         q = S.prone_pose(FL, 520)
         sq = 1 - 0.25 * math.exp(-max(0, t - T_SMASH_A) / 0.15)
         p = {k: (v[0], FL - (FL - v[1]) * sq) for k, v in q.items()}
-    elif t < 23.8:
-        u = smooth((t - 23.3) / 0.5)
+    elif t < 22.45:
+        u = smooth((t - 22.0) / 0.45)
         p = S.blend(S.prone_pose(FL, 520), guard_pose(FL, 420, t), u)
-    elif t < 25.0:
+    elif t < 23.8:
         lift, e, _ = hop(t, A_HITS, 120)
         p = strike_pose(FL, 420, lift, CR0, e, side="L", lean=22)
-    elif t < 26.4:
+    elif t < 25.4:
         p = guard_pose(FL, 420, t)
-    elif t < 27.2:
-        u = (t - 26.4) / 0.8
-        p = S.walk_pose(FL, lerp(420, 330, smooth(u)), u * 8)
-        p = S.mirror(p, lerp(420, 330, smooth(u)))
+    elif t < 26.2:
+        u = (t - 25.4) / 0.8
+        x = lerp(420, 330, smooth(u))
+        p = S.mirror(S.walk_pose(FL, x, u * 8), x)
+    elif t < 26.9:
+        p = S.hands_on_knees_pose(FL, 330, t, breath=1.0)
     else:
-        p = S.arms_up(S.stand_pose(lambda _: FL, 330), t + 1) if t > 27.9 else S.stand_pose(lambda _: FL, 330)
-    out.append(("ANGER", p, ANG, 1.0, 0.9))
+        p = S.stand_pose(lambda _: FL, 330)
+    out.append(("EGO", p, ANG, 1.0, 0.9))
 
     # ---- OBSESSION ----
     a_obs = 1.0
@@ -366,26 +387,41 @@ def heroes(t):
         ph = (t - 15.1) * 2.2 + 0.5
         p = S.punch_pose(FL, 520, ph, (600, FL - 190), lean=34)
         a_obs = 0.45 + 0.55 * (random.Random(int(t * FPS)).random() > 0.35)
-    elif t < 23.0:
+    elif t < 17.45:
         u = smooth((t - 15.8) / 0.4)
         p = S.blend(S.punch_pose(FL, 520, 1.0, (600, FL - 190), lean=34), S.kneel_pose(FL, 525), u)
-        if t < DROP + 0.4:
-            a_obs = 0.35 + 0.65 * (random.Random(int(t * FPS) + 3).random() > 0.4)
-        else:
-            a_obs = 0.85
-    elif t < 23.35:
-        p = S.blend(S.kneel_pose(FL, 525), guard_pose(FL, 455, t), smooth((t - 23.0) / 0.35))
-    elif t < 25.0:
+        a_obs = 0.35 + 0.65 * (random.Random(int(t * FPS) + 3).random() > 0.4)
+    elif t < 17.75:                                    # levanta-se logo, fúria controlada
+        p = S.blend(S.kneel_pose(FL, 525), guard_pose(FL, 455, t), smooth((t - 17.45) / 0.3))
+    elif t < T_LEAP:
         lift, e, _ = hop(t, O_HITS, 150)
         p = strike_pose(FL, 455, lift, CR0, e, side="R", lean=20)
-    elif t < 26.4:
-        p = guard_pose(FL, 455, t)
-    elif t < 27.2:
-        u = (t - 26.4) / 0.8
-        x = lerp(455, 430, smooth(u))
-        p = S.mirror(S.walk_pose(FL, x, u * 5), x)
-    else:
-        p = S.arms_up(S.stand_pose(lambda _: FL, 430), t + 2) if t > 28.3 else S.stand_pose(lambda _: FL, 430)
+    elif t < T_FINAL + 0.05:                           # golpe final em dupla
+        u = (t - T_LEAP) / (T_FINAL - T_LEAP)
+        lift = 150 + 230 * math.sin(math.pi * 0.5 * smooth(u) ** 0.8) - 110 * smooth((u - 0.8) / 0.2)
+        e = smooth((u - 0.55) / 0.45)
+        p = strike_pose(FL, lerp(455, 460, u), max(0, lift), (CR0[0] - 10, CR0[1] + 20), e, side="R",
+                        lean=lerp(-10, 25, u), both=True, tuck=1.0)
+    elif t < T_FINAL + 0.6:
+        u = (t - T_FINAL - 0.05) / 0.55
+        lift = max(0.0, 270 * (1 - u)) * (1 - u)
+        p = strike_pose(FL, lerp(460, 470, u), lift, (CR0[0] + 20, CR0[1] + 60), 1 - u, side="R", lean=18)
+        if u > 0.75:
+            p = S.blend(p, S.hands_on_knees_pose(FL, 470, t), smooth((u - 0.75) / 0.25))
+    elif t < 26.6:
+        p = S.hands_on_knees_pose(FL, 470, t, breath=1.3)
+    elif t < T_CHARGE:                                 # endireita-se a olhar para o novo monstro
+        p = S.blend(S.hands_on_knees_pose(FL, 470, t), guard_pose(FL, 470, t, tense=1),
+                    smooth((t - 26.6) / 0.35))
+    elif t < T_JUMP:
+        u = (t - T_CHARGE) / (T_JUMP - T_CHARGE)
+        x = lerp(470, 760, u ** 1.15)
+        p = S.run_pose(FL, x, t * 2 * math.pi * 3.4, lean=26)
+    else:                                              # salto (corte seco a meio)
+        u = (t - T_JUMP) / 0.9
+        x = lerp(760, 880, u)
+        lift = 330 * math.sin(math.pi * min(1.0, u * 0.9))
+        p = strike_pose(FL, x, lift, (x + 120, FL - 200 - lift), smooth(u * 2), side="R", lean=30, tuck=1.0)
     out.append(("OBSESSION", p, OBS, a_obs, 0.95))
 
     # ---- DISCIPLINE ----
@@ -404,11 +440,11 @@ def heroes(t):
     elif t < D_HITS[0] - PER * 0.4:
         u = smooth((t - T_BLOCK - 0.42) / 0.1)
         p = S.blend(block_pose(FL, 585, 0), guard_pose(FL, 500, t), u)
-    elif t < 24.95:
-        lift, e, _ = hop(t, [b for b in D_HITS if b < 24.95], 175)
+    elif t < T_LEAP:
+        lift, e, _ = hop(t, D_HITS, 175)
         p = strike_pose(FL, 500, lift, CR0, e, side="R", lean=18)
     elif t < T_FINAL + 0.05:                      # salto final em câmara lenta
-        u = (t - 24.95) / (T_FINAL - 24.95)
+        u = (t - T_LEAP) / (T_FINAL - T_LEAP)
         lift = 175 + 260 * math.sin(math.pi * 0.5 * smooth(u) ** 0.8) - 120 * smooth((u - 0.8) / 0.2)
         x = lerp(500, 505, u)
         e = smooth((u - 0.55) / 0.45)
@@ -420,12 +456,8 @@ def heroes(t):
         p = strike_pose(FL, lerp(505, 530, u), lift, (CR0[0] + 40, CR0[1] + 60), 1 - u, side="R", lean=18)
         if u > 0.75:
             p = S.blend(p, S.kneel_pose(FL, 530), smooth((u - 0.75) / 0.25))
-    elif t < 27.0:
-        p = S.blend(S.kneel_pose(FL, 530), S.stand_pose(lambda _: FL, 530), smooth((t - T_FINAL - 0.6) / 0.6))
     else:
-        p = S.stand_pose(lambda _: FL, 530)
-        if t > 28.6:
-            p = S.arms_up(p, t + 3, spread=0.8)
+        p = S.blend(S.kneel_pose(FL, 530), S.stand_pose(lambda _: FL, 530), smooth((t - T_FINAL - 0.6) / 0.6))
     out.append(("DISCIPLINE", p, DIS, a_dis, g_dis))
     return out
 
@@ -440,7 +472,9 @@ def speech(t):
             out.append((txt, col, x, y, a, neon.pop(t - t0, 0.28), shake, size))
     say("LET'S GO!", MOT, 1.05, 2.5, 470, FL - 250)
     say("...next time.", MOT, 6.5, 8.7, 215, FL - 250, size=38)
-    say("YOU'RE NOTHING!", ANG, 9.1, 10.9, 430, FL - 270, shake=3.0, size=46)
+    say("WATCH THIS.", ANG, 9.05, 10.25, 430, FL - 260, size=44)
+    say("I DON'T NEED YOU.", ANG, 10.3, 12.3, 420, FL - 270, size=42)
+    say("FINALLY.", OBS, 26.95, 28.4, 470, FL - 260, size=48)
     for i, t0 in enumerate((13.4, 13.85, 14.3, 14.75)):
         say("AGAIN.", OBS, t0, 15.7, 300 + 170 * (i % 2), FL - 250 - 58 * (i // 2), shake=1.0 + i, size=40 + 4 * i)
     return out
@@ -448,11 +482,11 @@ def speech(t):
 
 # ---------------- câmara ----------------
 _ZK = pchip([(0, 1.09), (1.0, 1.0), (12.9, 1.0), (14.2, 1.08), (16.0, 1.13), (16.78, 1.18), (16.84, 1.0),
-             (24.9, 1.0), (25.7, 1.16), (T_FINAL, 1.18), (T_FINAL + 0.12, 1.0), (27.0, 1.0), (30.0, 1.09)])
-_FX = pchip([(0, 600), (1.0, 540), (12.9, 540), (14.2, 520), (16.78, 500), (16.84, 540), (24.9, 540),
-             (25.7, 520), (T_FINAL + 0.12, 540), (27, 540), (30, 600)])
-_FY = pchip([(0, 1000), (1.0, 960), (12.9, 960), (14.2, 1060), (16.78, 1000), (16.84, 960), (24.9, 960),
-             (25.7, 1120), (T_FINAL + 0.12, 960), (27, 960), (30, 960)])
+             (23.9, 1.0), (24.7, 1.16), (T_FINAL, 1.18), (T_FINAL + 0.12, 1.0), (27.3, 1.0), (30.0, 1.12)])
+_FX = pchip([(0, 600), (1.0, 540), (12.9, 540), (14.2, 520), (16.78, 500), (16.84, 540), (23.9, 540),
+             (24.7, 520), (T_FINAL + 0.12, 540), (27.3, 540), (30, 680)])
+_FY = pchip([(0, 1000), (1.0, 960), (12.9, 960), (14.2, 1060), (16.78, 1000), (16.84, 960), (23.9, 960),
+             (24.7, 1120), (T_FINAL + 0.12, 960), (27.3, 960), (30, 1020)])
 
 
 def pulse_k(t):
@@ -469,6 +503,8 @@ def camera(t):
     sh = 0.0
     if 0 <= t < 0.9:
         sh += 14 * (1 - t / 0.9)
+    if T_B2 <= t < T_B2 + 1.2:
+        sh += 9 * (1 - (t - T_B2) / 1.2)
     for tt, s in ((T_SWAT, 8), (T_SMASH_A, 22), (T_BLOCK, 26), (T_FINAL, 20), (T_BOOM, 30)):
         if 0 <= t - tt < 0.5:
             sh += s * math.exp(-(t - tt) / 0.12)
@@ -668,19 +704,23 @@ def ui_text(ctx, gctx, txt, x, y, size, col, alpha=1.0, align="center", font=FON
     draw_text(ctx, txt, x, y, size, (*lite, alpha), sp, align, font=font, jitter=jitter)
 
 
-def health_bar(ctx, gctx, t, pv, alpha):
+def health_bar(ctx, gctx, t, pv, alpha, label="FAILURE", hp=None, base=BOSS):
     if alpha <= 0:
         return
-    hp = hp_at(t)
-    ghost = max(hp, hp_at(t - 0.45)) if t > 1.0 else hp
+    if hp is None:
+        hp = hp_at(t)
+        ghost = max(hp, hp_at(t - 0.45)) if t > 1.0 else hp
+    else:
+        ghost = hp
     x0, x1, y0, h = 300, 770, 298, 38
     n = 20
     gap = 4
     sw = (x1 - x0 - gap * (n - 1)) / n
     low = hp < 20 and t < T_BOOM
     blink = 0.55 + 0.45 * math.cos(t * 18) if low else 1.0
-    col = BOSS if hp >= 20 else (1.0, 0.25, 0.55)
-    ui_text(ctx, gctx, "FAILURE", 112, y0 + h - 2, 46, col, alpha, align="left", glow=0.5 + 0.4 * pv)
+    col = base if (hp >= 20 or label != "FAILURE") else (1.0, 0.25, 0.55)
+    low = low and label == "FAILURE"
+    ui_text(ctx, gctx, label, 112, y0 + h - 2, 46, col, alpha, align="left", glow=0.5 + 0.4 * pv)
     # moldura
     ctx.set_source_rgba(0, 0, 0, 0.7 * alpha)
     ctx.rectangle(x0 - 8, y0 - 8, x1 - x0 + 16, h + 16)
@@ -753,7 +793,7 @@ def render(t, fi=0):
     # luz final (atrás de tudo o resto)
     light = 0.0
     if t >= T_BOOM - 0.02:
-        light = smooth((t - T_BOOM) / 0.9)
+        light = smooth((t - T_BOOM) / 0.5) * (1 - 0.85 * smooth((t - T_B2) / 0.9))
         cx, cy = CR0[0] + 160, CR0[1] - 220
         rad = 200 + 1700 * light
         rg = cairo.RadialGradient(cx, cy, 0, cx, cy, rad)
@@ -766,6 +806,12 @@ def render(t, fi=0):
         gctx.set_source(rg)
         gctx.paint_with_alpha(0.25)
 
+    # segundo monstro (atrás, maior): surge do escuro só para a OBSESSION
+    if t >= T_B2:
+        g2 = B.geometry(FL, **boss2_params(t))
+        e2 = 0.0 if t < T_B2 + 0.9 else 1.5 * math.exp(-(t - T_B2 - 0.9) / 0.25) + 0.9 + 0.3 * pv
+        B.draw(ctx, gctx, g2, BOSS2, glow=0.7 + 0.6 * pv, eyes=e2, eye_col=EYE2, seed=3)
+        dust(ctx, gctx, t, 560, 1080, T_B2, 6, col=BOSS2, n=80, life=1.4, power=1.1)
     # boss
     bp = boss_params(t)
     g = B.geometry(FL, **bp)
@@ -846,11 +892,11 @@ def render(t, fi=0):
     uctx = cairo.Context(usurf)
     clear(uctx)
     # nomes por cima (linhas alternadas)
-    row = {"DISCIPLINE": 0, "OBSESSION": 1, "ANGER": 0, "MOTIVATION": 1}
+    row = {"DISCIPLINE": 0, "OBSESSION": 1, "EGO": 0, "MOTIVATION": 1}
     for name, p, col, a, gl in hs:
         hx, hy = to_screen(cam, p["head"])
         y = hy - (S.HEAD_R + 22) * cam[0] - (30 if row[name] and t < 27 else 0)
-        if t >= 27.0:
+        if t >= 25.5:
             y = hy - (S.HEAD_R + 22) * cam[0] - (30 if name in ("OBSESSION", "MOTIVATION") else 0)
         nx = clamp(hx, 100, 860)
         neon.name_tag(ctx, uctx, name, nx, y, col, alpha=min(1, a + 0.2), size=23)
@@ -875,21 +921,26 @@ def render(t, fi=0):
             uctx.restore()
     bar_a = 1.0 if t < T_BOOM else 1 - clamp((t - T_BOOM) / 0.5)
     health_bar(ctx, uctx, t, pv, bar_a)
+    if t >= T_B2 + 0.3:
+        health_bar(ctx, uctx, t, pv, clamp((t - T_B2 - 0.3) / 0.2), label="MORE",
+                   hp=100 * smooth((t - T_B2 - 0.4) / 0.9), base=BOSS2)
     brand(ctx)
     # frase final (dentro da luz)
-    if t >= 27.35:
-        grow = 1 + 0.05 * (t - 27.35) / 2.65
-        for txt, parts, t0, y in (("l1", [("WHAT'S YOUR", (0.12, 0.06, 0.18))], 27.35, 800),
-                                  ("l2", [("FINAL BOSS?", (0.42, 0.12, 0.78))], 27.85, 930)):
+    if t >= 28.0:
+        grow = 1 + 0.06 * (t - 28.0) / 2.0
+        for txt, col, t0, y in (("WHAT'S YOUR", (0.96, 0.96, 1.0), 28.0, 760),
+                                ("FINAL BOSS?", OBS, 28.45, 890)):
             if t < t0:
                 continue
-            a = clamp((t - t0) / 0.15)
+            a = clamp((t - t0) / 0.12)
             sc = neon.pop(t - t0, 0.3) * grow
-            ctx.save()
-            ctx.translate(W / 2, y)
-            ctx.scale(sc, sc)
-            neon.phrase_line(ctx, parts, 0, 0, 118, alpha=a)
-            ctx.restore()
+            for c in (ctx, uctx):
+                c.save()
+                c.translate(W / 2, y)
+                c.scale(sc, sc)
+            ui_text(ctx, uctx, txt, 0, 0, 112, col, a, glow=0.6 + 0.3 * pv)
+            for c in (ctx, uctx):
+                c.restore()
     fx.add_glow_hq(surf, usurf, tight=1.8, wide=7, k_tight=0.8, k_wide=0.4, seed=fi + 1)
 
     # flashes curtos e moderados
@@ -899,6 +950,8 @@ def render(t, fi=0):
             fl = max(fl, s * math.exp(-(t - tt) / 0.07))
     if t >= DROP and t < T_BOOM:
         fl = max(fl, 0.06 * SYNC.pulse(t))
+    if 0 <= t - T_JUMP < 0.2:
+        fl = max(fl, 0.12 * (1 - (t - T_JUMP) / 0.2))
     if fl > 0.005:
         c = cairo.Context(surf)
         c.set_source_rgba(1, 0.96, 0.9, fl)
