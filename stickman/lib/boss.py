@@ -92,7 +92,7 @@ def geometry(floor_y, rise=1.0, crouch=0.0, flinch=0.0, breath=0.0, hand=None, b
     crouch 0..1 (de joelho), flinch (recuo do golpe, px/30), rear 0..1 (empina-se para trás)."""
     S_ = scale
     loc = lambda q: (x + (q[0] - x) / S_, floor_y + (q[1] - floor_y) / S_)    # ecrã -> local
-    dy = (1 - rise) * 1250 / S_
+    dy = (1 - rise) * 1150                                  # sobe a partir do chão (unidades do monstro)
     P = (x + flinch * 26 + rear * 40, floor_y - 350 + 270 * crouch - 60 * rear + breath * 5 + dy)
     C = (P[0] - 130 - 30 * crouch + flinch * 22 + rear * 120, P[1] - 330 + 40 * crouch - 40 * rear + breath * 3)
     Hd = (C[0] - 135 + flinch * 18 + rear * 70, C[1] - 215 + 30 * crouch - 30 * rear + breath * 2)

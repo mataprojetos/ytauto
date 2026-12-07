@@ -232,7 +232,7 @@ def cam_zoom(t):
         if t0 <= t < t1:
             k = min(smooth((t - t0) / 0.14), 1 - smooth((t - t1 + 0.14) / 0.14))
             zz = z * (1 + 0.05 * (t - t0) / (t1 - t0))
-            return 1 + (zz - 1) * k, float(fx_), LANE_TOP + lane * LH + LH * 0.55
+            return 1 + (zz - 1) * k, float(fx_), LANE_TOP + lane * LH + LH * 0.42
     return 1.0, 540.0, 995.0
 
 
