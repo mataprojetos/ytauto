@@ -33,7 +33,7 @@ Watch it again. Which one would you have been? 👇
 ThePsychArena, motivation, mindset, never give up, avalanche, mountain climb, stickman, stickman animation, low poly, anger, discipline, self improvement, comeback, rock bottom, motivational shorts, shorts
 ```
 
-## 4. Comentário para fixar
+## 4. Comentário para fixar (curto e reflexivo, pedido do dono)
 ```
-The ones who held on felt safe. But safe is just another way of standing still. Sometimes you have to get buried to find out how much fire you've got. 🔥
+Staying safe and staying stuck can look exactly the same. 🏔️
 ```
