@@ -7,10 +7,13 @@ ELECTROSOULS (Best Part Slowed), de HARDX…: na app, o drop da música tem de c
 O ficheiro da música ainda não está no repositório, por isso o segundo de início ainda não foi medido:
 quando estiver em `music/electrosouls.mp3`, `python3 videos/012_avalanche.py` mede-o e gera a pré-visualização.
 
-## 1. Título (95 caracteres)
+## 1. Título (96 caracteres; pedido do dono: um título que convide a refletir sobre o que aconteceu)
 ```
-Rock bottom isn't where you end. It's where you start climbing. 🏔️ #motivation #mindset #shorts
+Think about what just happened. Who really lost on that mountain? 🤔 #mindset #motivation #shorts
 ```
+Alternativas:
+- `Watch it again and think. The ones who held on never moved again. 🏔️ #mindset #motivation` (89)
+- `Stop scrolling and think about what you just saw. 🤔 #mindset #motivation #shorts` (80)
 
 ## 2. Descrição
 ```
