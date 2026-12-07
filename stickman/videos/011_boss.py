@@ -1028,7 +1028,7 @@ def main():
     final = os.path.join(OUT, f"{NAME}.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
                     "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
-                    "-c:v", "libx264", "-preset", "slow", "-crf", "21", "-tune", "grain", "-pix_fmt", "yuv420p",
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "25", "-tune", "grain", "-pix_fmt", "yuv420p",
                     "-c:a", "aac", "-b:a", "64k", "-movflags", "+faststart", final], check=True)
     prev = os.path.join(OUT, f"{NAME}_preview_musica.mp4")
     start = SYNC.offset
