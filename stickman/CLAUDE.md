@@ -128,6 +128,17 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   ler mesmo com as luvas à frente do peito; a tua guarda mais baixa. **Tarjas "LIKE & FOLLOW!!"** na bancada
   (`ring.banner`: pano a ondular em tiras com texto afim, paus nas pontas), duas atrás do adversário (x ±2,9 m).
   Frase final trocada (pedido do dono): **"DON'T MAKE / EXCUSES. / YOU'VE GOT THIS!"** (linhas a somar, ≤760 px).
+- **Boss final (#011 boss, `videos/011_boss.py`)**: néon, câmara de fora (lateral, horizonte baixo para dar escala),
+  NÃO FPV. `lib/boss.py` = monstro GIGANTE de néon reutilizável ("FAILURE", roxo; `geometry(...)` com `rise` a sair do
+  chão, `crouch` de joelho, `flinch` recuo, `rear` a empinar, `hand` braço da frente em coordenadas do ecrã; `draw`
+  com olhos, cornos, espinhos, racha no peito que cresce `crack` e se espalha `spread`; `fragments` explosão em
+  triângulos de luz; formas com interior escuro que apagam o brilho por trás). Barra de vida estilo videojogo no
+  topo ("FAILURE ████ 100%", 20 blocos, rasto branco do dano, pisca abaixo de 20 %). Personagens básicas:
+  Motivation azul, Anger vermelho, Obsession dourado-laranja, Discipline dourado calmo (sempre lá atrás a observar).
+  Drop 17,00 s (Stakillaz aos 3,97 s): Discipline bloqueia e bate no mesmo ponto um golpe por batida (`hop`: saltos
+  com o ponto alto na batida), Obsession em contratempo, Anger batida sim/não; golpe final em câmara lenta → 0 % →
+  explosão → luz enche o ecrã e frase "WHAT'S YOUR / FINAL BOSS?". Render em paralelo (4 processos, tudo função
+  de t) ~4 min; `--sheet` folha de controlo, `--check 1.3,5.5` frames soltos.
 - **Regras gerais vindas do #008** (pedido do dono, 04/12/2026): mensagem/frase moral 2–3 s antes do fim a crescer;
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
