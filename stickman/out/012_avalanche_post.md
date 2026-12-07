@@ -15,17 +15,17 @@ Alternativas:
 - `Watch it again and think. The ones who held on never moved again. 🏔️ #mindset #motivation` (89)
 - `Stop scrolling and think about what you just saw. 🤔 #mindset #motivation #shorts` (80)
 
-## 2. Descrição
+## 2. Descrição (pedido do dono: reflexiva, sem descrever o que acontece no vídeo)
 ```
-YOU – last in line, swept away by the avalanche and buried alive.
-The three ahead – held on to the rocks… and never moved again.
-ANGER – what woke up under the snow.
+Holding on can feel like strength.
+Sometimes it's just fear that looks safe.
 
-Only one reached the top.
+Everyone gets knocked down at some point.
+What matters is what wakes up in you when you're at the bottom.
 
-Which one are you? 👇
+Watch it again. Which one would you have been? 👇
 
-#motivation #mindset #discipline #nevergiveup #selfimprovement #shorts
+#mindset #motivation #nevergiveup #discipline #selfimprovement #shorts
 ```
 
 ## 3. Etiquetas
