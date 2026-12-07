@@ -1,5 +1,6 @@
 """Fundos alternativos para o estilo das 4 FAIXAS (#011 boss): cada função desenha uma faixa em coordenadas
-locais (0..W, 0..LH) com o chão em GY. Assinatura: bg(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop).
+locais (0..W, 0..LH) com o chão em GY. Assinatura: bg(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop, scroll=0).
+scroll (px): o cenário desliza para a esquerda (personagem a correr); por agora só a masmorra o usa.
 
     ARENA     — coliseu néon: bancadas com plateia em silhueta, flashes de telemóvel, holofotes a bater.
     DUNGEON   — masmorra do boss: parede de pedra, tochas a tremeluzir, correntes, chão de lajes.
@@ -29,7 +30,7 @@ def _floor_line(ctx, gctx, GY, col, pulse, base=(0.85, 0.85, 0.88)):
     gctx.stroke()
 
 
-def arena(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
+def arena(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop, scroll=0.0):
     lg = cairo.LinearGradient(0, 0, 0, GY)
     lg.add_color_stop_rgba(0, 0.0, 0.0, 0.02, 1)
     lg.add_color_stop_rgba(1, 0.05 + col[0] * 0.06, 0.03 + col[1] * 0.05, 0.08 + col[2] * 0.06, 1)
@@ -123,9 +124,11 @@ def _bricks(LH, GY, seed):
     return s
 
 
-def dungeon(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
-    ctx.set_source_surface(_bricks(LH, GY, 50 + i), 0, 0)
-    ctx.paint()
+def dungeon(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop, scroll=0.0):
+    ox = -(scroll % W)                                       # a parede desliza quando se corre
+    for k in range(2):
+        ctx.set_source_surface(_bricks(LH, GY, 50 + i), ox + k * W, 0)
+        ctx.paint()
     # escuro em cima e nas pontas
     lg = cairo.LinearGradient(0, 0, 0, GY)
     lg.add_color_stop_rgba(0, 0, 0, 0, 0.85)
@@ -134,7 +137,8 @@ def dungeon(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
     ctx.rectangle(0, 0, W, GY)
     ctx.fill()
     # correntes
-    for x in (330, 760):
+    for x0 in (330, 760):
+        x = (x0 - scroll) % (W + 200) - 100
         for k in range(7):
             ctx.set_source_rgba(0.25, 0.24, 0.27, 0.8)
             ctx.set_line_width(2.4)
@@ -145,7 +149,8 @@ def dungeon(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
             ctx.restore()
             ctx.stroke()
     # tochas
-    for k, x in enumerate((130, 545, 960)):
+    for k, x0 in enumerate((130, 545, 960)):
+        x = (x0 - scroll) % 1245 - 80
         y = GY * 0.42
         fl = 0.75 + 0.25 * math.sin(t * 17 + k * 3) * math.sin(t * 11 + k) + 0.5 * pulse
         rg = cairo.RadialGradient(x, y, 0, x, y, 170)
@@ -175,14 +180,15 @@ def dungeon(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
     ctx.fill()
     ctx.set_source_rgba(0, 0, 0, 0.6)
     ctx.set_line_width(2)
-    for x in range(0, W + 1, 120):
+    for k in range(-1, W // 120 + 2):
+        x = k * 120 - (scroll % 120)
         ctx.move_to(x, GY)
         ctx.line_to(x - 40, LH)
     ctx.stroke()
     _floor_line(ctx, gctx, GY, col, pulse, base=(0.95, 0.75, 0.5))
 
 
-def synth(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
+def synth(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop, scroll=0.0):
     lg = cairo.LinearGradient(0, 0, 0, GY)
     lg.add_color_stop_rgba(0, 0.03, 0.0, 0.08, 1)
     lg.add_color_stop_rgba(0.7, 0.20, 0.03, 0.30, 1)
@@ -249,7 +255,7 @@ def synth(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
     _floor_line(ctx, gctx, GY, col, pulse, base=(1.0, 0.6, 0.95))
 
 
-def temple(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop):
+def temple(ctx, gctx, i, col, pulse, t, beat_i, LH, GY, drop, scroll=0.0):
     lg = cairo.LinearGradient(0, 0, 0, GY)
     lg.add_color_stop_rgba(0, 0.05, 0.0, 0.01, 1)
     lg.add_color_stop_rgba(1, 0.30, 0.04, 0.03, 1)
