@@ -5,12 +5,12 @@ Faixas (de cima para baixo): EGO (azul elétrico), OBSESSION (dourado-laranja), 
 MOTIVATION (azul). Nome no canto e barra "FEARS ███ %" por baixo do chão. Margens laterais de segurança
 (o YouTube corta as laterais): nada importante fora de x 60..880. Os 4 lutam AO MESMO TEMPO o vídeo todo.
 
-v4 (pedido do dono): MOTIVATION aguenta até ~15 s (varrida, fica sentada, volta no fim "WAIT FOR ME!");
+v4/v5 (pedido do dono): MOTIVATION aguenta até ~15 s, é varrida e fica sentada (quem desiste não volta);
 EGO exibe-se até ao fim e aos ~22,6 s (FEARS a 10 %) leva uma pancada, voa para trás e fica partido no chão
 ("K.O."); OBSESSION cai de joelhos antes do drop, rola, levanta-se ("NOT DONE YET.") e destrói o FEARS aos
 ~23,5 s; depois corre (o percurso avança, `scroll_o`) até ao DREAMS (mesmo tamanho, verde-menta) e luta com
 ele até ao corte seco a meio do salto; DISCIPLINE (o mesmo golpe no mesmo ponto) só o destrói aos ~28,1 s.
-Zooms rápidos nos momentos-chave (`ZOOMS`: só a zona das faixas, título fixo). Drop 17,00 s (Stakillaz a
+v5: sem zooms de câmara (`USE_ZOOMS = False`), só a pulsação ao ritmo. Drop 17,00 s (Stakillaz a
 começar aos 3,97 s).
 
     python3 stickman/videos/011_boss.py               # render (4 processos) + pré-visualização com música
@@ -40,7 +40,7 @@ BG = os.environ.get("BOSS_BG", "DUNGEON")       # CITY (do #004) ou ARENA / DUNG
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 OUT = os.path.join(ROOT, "out")
-NAME = "boss_v4"
+NAME = "boss_v5"
 DUR = 30.0
 DROP = 17.0
 HANDLE = "@ThePsychArena"
@@ -94,8 +94,6 @@ T_EGO_HIT = _beat(22.55)                 # o FEARS acerta no EGO (que se está a
 T_EGO_LAND = T_EGO_HIT + 0.6
 T_MOT_OUT = 15.2                         # a MOTIVATION é varrida
 T_MOT_SIT = T_MOT_OUT + 0.65
-T_MOT_UP = 25.2
-T_MOT_BACK = 25.55
 T_OBS_DOWN = 15.7
 T_FIN = {"OBSESSION": _beat(23.5), "DISCIPLINE": _beat(28.14)}
 T_BOOMS = {n: [b for b in BEATS if b > v + 0.3][0] for n, v in T_FIN.items()}
@@ -160,8 +158,6 @@ def build_attacks():
     m = _cycle(0.55, 4.0, 0.25, ["jab", "cross", "jab", "upper", "kick"], 1.2, ("chest", "chest", "shin", "chest", "knee"), 5)
     m += _cycle(4.25, 9.6, 0.42, ["jab", "cross", "kick"], 0.8, ("chest", "shin", "knee"))
     m += _cycle(9.9, 14.9, 0.75, ["jab", "jab", "cross"], 0.4, ("shin",))
-    m += [ev(b, ["jab", "cross", "upper"][k % 3], 1, "chest", "R" if k % 2 == 0 else "L")
-          for k, b in enumerate(beats_in(26.3, 29.9))]
     A["MOTIVATION"] = m
     e = [ev(1.6, "spin", 3, big=True), ev(2.0, "jab", 2), ev(2.3, "cross", 2, side="L"),
          ev(3.7, "spin", 3, big=True), ev(4.1, "upper", 3, big=True), ev(4.5, "kick", 2, "knee"),
@@ -224,8 +220,13 @@ ZOOMS = [(2.5, 3.35, 0, 1.35, 640), (7.9, 8.95, 1, 1.3, 600), (12.0, 12.75, 2, 1
          (T_ARRIVE - 0.15, T_ARRIVE + 0.75, 1, 1.35, 640), (T_LEAPS["DISCIPLINE"] - 0.05, T_TITLE2, 2, 1.45, 640)]
 
 
+USE_ZOOMS = False      # v5: o dono prefere sem zooms de câmara, só a pulsação ao ritmo
+
+
 def cam_zoom(t):
-    """(zoom, x, y) do foco sobre a zona das faixas (o título fica fixo)."""
+    """(zoom, x, y) do foco sobre a zona das faixas (o título fica fixo). Desligado por omissão."""
+    if not USE_ZOOMS:
+        return 1.0, 540.0, 995.0
     if t < 0.8:                                             # gancho: abre a partir de perto
         return 1 + 0.15 * (1 - smooth(t / 0.8)), 640.0, LANE_TOP + 2 * LH
     for t0, t1, lane, z, fx_ in ZOOMS:
@@ -574,15 +575,7 @@ def pose_of(name, t):
             y = GY - 110 * math.sin(math.pi * min(1, u * 1.05))
             q = S.offset(S.sit_pose(lambda _: GY, 0), x, y - GY)
             return rot_pose(q, (x, y - 20), -u * 2 * math.pi), 1, 0.8, False
-        if t < T_MOT_UP:
-            return S.offset(S.sit_pose(lambda _: GY, SAFE_L + 20), 0, 1.2 * math.sin(t * 3)), 1, 0.6, True
-        if t < T_MOT_BACK:
-            return S.blend(S.sit_pose(lambda _: GY, SAFE_L + 20), S.stand_pose(lambda _: GY, SAFE_L + 20),
-                           smooth((t - T_MOT_UP) / (T_MOT_BACK - T_MOT_UP))), 1, 0.8, False
-        if t < T_MOT_BACK + 0.6:
-            x = lerp(SAFE_L + 20, HX, smooth((t - T_MOT_BACK) / 0.6))
-            return S.run_pose(GY, x, t * 2 * math.pi * 3, lean=18), 1, 1.0, False
-        return fight_pose(name, HX, t), 1, 1.0, False
+        return S.offset(S.sit_pose(lambda _: GY, SAFE_L + 20), 0, 1.2 * math.sin(t * 3)), 1, 0.6, True   # desistiu: não volta
 
     if name == "EGO":
         if t < 0.9:
@@ -683,8 +676,7 @@ THOUGHTS = {
     "OBSESSION": [(1.6, "MORE."), (8.7, "AGAIN. AGAIN.", "R"), (DROP + 0.45, "NOT DONE YET.", "R"),
                   (T_ARRIVE + 0.1, "FINALLY.", "R")],
     "DISCIPLINE": [(2.2, "SAME SPOT."), (12.5, "AGAIN."), (19.4, "SAME SPOT."), (26.2, "ONE MORE.")],
-    "MOTIVATION": [(0.3, "LET'S GO!"), (5.5, "KEEP GOING!"), (11.0, "SO TIRED..."), (T_MOT_SIT + 0.1, "...NEXT TIME."),
-                   (T_MOT_BACK, "WAIT FOR ME!")],
+    "MOTIVATION": [(0.3, "LET'S GO!"), (5.5, "KEEP GOING!"), (11.0, "SO TIRED..."), (T_MOT_SIT + 0.1, "...NEXT TIME.")],
 }
 
 _HEADS = {}

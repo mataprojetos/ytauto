@@ -146,12 +146,13 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   (`REACT`: voar para trás, bloquear, agachar). Pergunta "WHO WINS? COMMENT ⬇" aos 2,4–6,4 s. Fundo escolhido pelo
   dono: **masmorra** (`lib/lanes_bg.py`: ARENA / DUNGEON / SYNTH / TEMPLE; a cidade do #004 continua como CITY).
   O #010 (FPV ringue) teve maus números (<2 000 visualizações): preferir este formato de 4 faixas com ação contínua.
-- **#011 v4 (pedido do dono, 08/12/2026)**: boss chama-se **FEARS**; MOTIVATION aguenta até ~15 s e volta no fim;
+- **#011 v4/v5 (pedido do dono, 08/12/2026)**: boss chama-se **FEARS**; MOTIVATION aguenta até ~15 s (não volta);
   EGO perde aos ~22,6 s (boss a 10 %): pancada, voa para trás e fica **partido** no chão (néon a falhar, falhas nos
   membros, X nos olhos, "K.O."); OBSESSION destrói o FEARS aos ~23,5 s e **o percurso avança** enquanto corre
   (`scroll_o`, masmorra com `scroll`) até ao 2.º boss **DREAMS** (MESMO tamanho, só muda a cor e o nome);
   DISCIPLINE só destrói o FEARS aos ~28,1 s. Fala da OBSESSION ao levantar-se no drop: "NOT DONE YET.".
-  **Zooms rápidos nos momentos-chave** (`ZOOMS`, ~0,7–1 s, só na zona das faixas; título fixo). Braços dos
+  Zooms nos momentos-chave existem (`ZOOMS`) mas **v5: o dono prefere SEM zooms, só pulsação** (`USE_ZOOMS = False`).
+  **Quem desiste não volta à ação** (v5: a MOTIVATION fica sentada até ao fim). Braços dos
   monstros sempre contínuos (`base_hand` + `counter_hand`; nada de poses trocadas à batida, que parecia bug).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
