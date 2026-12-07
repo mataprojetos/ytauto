@@ -24,7 +24,7 @@ from stickman.lib.core import FPS, H, W, clamp, draw_text, ensure_font, lerp, pc
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "out")
-NAME = "avalanche_v1"
+NAME = "avalanche_v2"
 DUR = 35.0
 DROP = 15.0
 MUSIC = os.path.join(ROOT, "music", "electrosouls.mp3")
@@ -38,7 +38,7 @@ OUTLINE = (0.03, 0.04, 0.08)
 # ---------------- montanha ----------------
 HP, RM = 128.0, 116.0
 MOON = lp.unit((-0.85, 0.40, -0.12))       # luz da lua (sombreado)
-MOON_SKY = lp.unit((-0.875, 0.40, 0.25))   # onde a lua aparece no céu (enquadrada no gancho)
+MOON_SKY = lp.unit((-0.875, 0.33, 0.25))   # onde a lua aparece no céu (enquadrada no gancho)
 SUN = lp.unit((-0.70, -0.03, 0.72))
 
 
@@ -153,14 +153,16 @@ def aval_tail(t):
 
 
 # YOU depois do drop: s(t)
-RUN_KEYS = [(15.0, BURY_S), (15.55, BURY_S + 0.004), (16.2, BURY_S + 0.03), (19.4, 0.40),
-            (20.6, 0.49), (25.9, 0.997), (26.0, 1.0)]
+RUN_KEYS = [(15.0, BURY_S), (15.55, BURY_S + 0.004), (16.2, BURY_S + 0.025), (20.4, 0.40),
+            (21.5, 0.48), (28.9, 0.997), (29.0, 1.0)]
+SUMMIT_T = 29.0                     # chega ao cume (tempo da história)
 run_s_f = pchip(RUN_KEYS)
 
 # obstáculos (tempo do encontro com ele, tipo, tamanho m)
-OBST = [(16.75, "jump", "snow", 0.8), (17.85, "dodge", "rock", 0.9), (19.0, "punch", "snow", 1.25),
-        (21.95, "jump", "rock", 0.8), (22.95, "punch", "rock", 1.35), (24.05, "dodge", "snow", 0.75),
-        (25.0, "punch", "snow", 1.2)]
+OBST = [(16.6, "jump", "snow", 0.9), (17.5, "dodge", "rock", 1.0), (18.5, "punch", "snow", 1.4),
+        (19.6, "jump", "rock", 0.9), (22.5, "punch", "rock", 1.5), (23.4, "jump", "snow", 0.95),
+        (24.3, "dodge", "rock", 1.1), (25.2, "punch", "snow", 1.45), (26.1, "jump", "rock", 1.0),
+        (27.0, "punch", "rock", 1.6), (27.9, "dodge", "snow", 1.0), (28.5, "punch", "snow", 1.4)]
 OBST_SPEED = 0.05                   # s/segundo a descer
 
 
@@ -181,7 +183,7 @@ def grey_s(i, t):
     return s0 - 0.03 * u - 0.035 * u * u
 
 
-SLIDE_T = 20.75
+SLIDE_T = 21.7
 
 
 def beats():
@@ -193,7 +195,25 @@ def beats():
 SYNC = beats()
 
 
+# câmara lenta curta na queda dos cinzentos: tempo real -> tempo da história
+SLOW = (21.6, 23.4, 0.35)
+_wt = np.arange(0, DUR + 1, 1 / 600)
+_rate = np.array([1 - (1 - SLOW[2]) * min(ramp(x, SLOW[0], SLOW[0] + 0.2), 1 - ramp(x, SLOW[1] - 0.2, SLOW[1]))
+                  for x in _wt])
+_story = np.concatenate([[0], np.cumsum(_rate[:-1]) / 600])
+
+
+def warp(t):
+    if t <= SLOW[0]:
+        return t                     # exato antes da câmara lenta (o drop cai mesmo no frame dos 15,0 s)
+    return float(np.interp(t, _wt, _story))
+
+
+REAL = [0.0]                         # tempo real do frame (a pulsação segue a música, não a câmara lenta)
+
+
 def pulse(t, decay=0.14):
+    t = REAL[0]
     return SYNC.pulse(t, decay) if t >= DROP - 1.6 else 0.0
 
 
@@ -230,18 +250,17 @@ def _cam_keys():
     k(15.06, B + (4.5, 1.8, -2.4), B + (0, 2.2, 0.6), 1050)
     k(15.35, B + (9, 3.0, -5), B + (0, 3.2, 1.2), 1000)
     # perseguição: câmara ao lado, um pouco atrás e acima
-    for t, off, f in [(16.5, (11, 3.5, -5), 1100), (17.6, (9, 2.5, -2), 1100), (18.8, (10, 3.0, -3), 1100),
-                      (19.8, (10, 3.5, -2), 1050), (20.9, (9.5, 3.2, 1.5), 1050), (22.0, (10, 3, -3), 1100),
-                      (23.2, (9, 2.2, -1), 1100), (24.4, (11, 3.5, -4), 1100), (25.4, (10, 3.0, -2), 1050)]:
+    chase = [(16.5, (9, 3.0, -4)), (17.6, (8, 2.4, -2)), (18.7, (8.5, 2.8, -3)), (19.8, (8, 2.6, -2)),
+             (20.9, (7.5, 2.4, 0.5)), (21.7, (6.0, 1.8, -3.5)), (22.3, (6.0, 1.7, -4.0)), (23.2, (8, 2.4, -1)),
+             (24.3, (8.5, 2.8, -3)), (25.4, (8, 2.4, -1.5)), (26.5, (8.5, 2.8, -3)), (27.6, (8, 2.4, -2)),
+             (28.5, (8.5, 2.6, -3))]
+    for t, off in chase:
         y = you_pos(t)
-        k(t, y + off, y + (0, 1.0, 1.6), f)
-    k(26.3, S + (9, 2.5, -6), S + (0, 1.2, 0), 1050)
-    for i, t in enumerate([27.3, 28.3, 29.3, 30.3]):
-        a = math.radians(-35 + 28 * (i + 1))
-        k(t, S + (6.5 * math.cos(a), 1.0 + 0.3 * i, -6.5 * math.sin(a)), S + (0, 1.3, 0), 1050)
-    k(31.1, S + (8, 2.0, -3), S + (0, 1.3, 0), 1050)
-    k(33.2, S + (120, 18, -120), path_pt(0.62) + (0, 2, 0), 1000)
-    k(35.0, S + (235, 30, -205), path_pt(0.55) + (0, -6, 0), 950)
+        k(t, y + off, y + (0, 1.0, 1.6), 1100)
+    k(29.1, S + (8, 2.6, -6), S + (0, 1.2, 0), 1050)
+    k(29.6, S + (9.5, 3.0, -7.2), S + (0, 1.3, 0), 1050)       # breve, sem voltas
+    k(31.6, S + (110, 18, -110), path_pt(0.62) + (0, 2, 0), 1000)
+    k(33.85, S + (235, 30, -205), path_pt(0.55) + (0, -6, 0), 950)
     return P, Tg, F
 
 
@@ -256,9 +275,12 @@ def camera(t):
     pos = np.array([f(t) for f in _cp])
     tgt = np.array([f(t) for f in _ct])
     # perseguição exata depois do drop: o alvo segue-o
-    w = ramp(t, 15.9, 16.5) * (1 - ramp(t, 25.6, 26.3))
+    w = ramp(t, 15.9, 16.5) * (1 - ramp(t, 28.6, 29.1))
     if w > 0:
         tgt = tgt * (1 - w) + (you_pos(t) + (0, 1.0, 1.6)) * w
+    w2 = window_(t, SLIDE_T - 0.4, SLIDE_T + 1.0, 0.3)       # queda dos cinzentos: olhar também para eles
+    if w2 > 0:
+        tgt = tgt * (1 - 0.4 * w2) + path_pt(grey_s(1, min(t, SLIDE_T + 0.6)), up=0.6) * 0.4 * w2
     # nunca abaixo do terreno
     floor = float(h_mesh(np.array([pos[0]]), np.array([pos[2]]))[0]) + 1.0
     pos[1] = max(pos[1], floor)
@@ -530,7 +552,7 @@ def powder(ctx, cam, t, dim):
     if t < 3.1 or t > 9.5:
         return
     f, tl = front_s(t), tail_s(t)
-    fade = 1 - ramp(t, 7.2, 9.4)
+    fade = 1 - ramp(t, 6.2, 8.0)
     # pó na racha
     if t < 5.0:
         for i in range(18):
@@ -554,7 +576,7 @@ def powder(ctx, cam, t, dim):
         if p is None or p[2] < 1:
             continue
         rr = cam.f * PF_R[i] * grow * 0.7 / p[2]
-        _puff(ctx, p[0], p[1], rr, 0.14 * fade * dim * (1 - 0.5 * PF_U[i]))
+        _puff(ctx, p[0], p[1], rr, 0.08 * fade * dim * (1 - 0.5 * PF_U[i]))
 
 
 def _puff(ctx, x, y, r, a):
@@ -759,7 +781,7 @@ def you_draw(cam, t, sprites):
             look = stick.stand_pose(lambda x: fr["y"], fr["x"], arms="up", t=t * 3)
             look = shear_legs(look, fr["slope"])
             pose = stick.blend(base, look, u)
-        elif t < 26.0:
+        elif t < SUMMIT_T:
             if t < 15.45:
                 stick.set_scale(K)
                 sq = 1 - ramp(t, 15.0, 15.3)
@@ -817,14 +839,14 @@ def tuck(fr):
 def embers(ctx, gctx, cam, t, foot):
     if t < DROP:
         return
-    bi = SYNC.beat_index(t)
+    bi = SYNC.beat_index(REAL[0])
     for b in range(max(0, bi - 2), bi + 1):
         if b >= len(SYNC.beats):
             continue
         tb = SYNC.beats[b]
         if tb < DROP:
             continue
-        u = t - tb
+        u = REAL[0] - tb
         if u > 0.8:
             continue
         rnd = np.random.default_rng(int(b) * 7 + 1)
@@ -1039,7 +1061,7 @@ def explosion_fx(ctx, gctx, cam, t, sprites, dim):
 def trail(ctx, gctx, cam, t):
     if t < DROP + 0.3:
         return
-    s1 = you_s(min(t, 26.0))
+    s1 = you_s(min(t, SUMMIT_T))
     ss = np.arange(BURY_S + 0.003, s1, 0.0025)
     if len(ss) < 2:
         return
@@ -1089,8 +1111,10 @@ def big_text(ctx, t):
     ctx.restore()
 
 
-def render(t):
+def render(t_real):
     global SCENE
+    REAL[0] = t_real
+    t = warp(t_real)
     if SCENE is None:
         SCENE = build_scene()
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -1101,7 +1125,7 @@ def render(t):
     gctx.paint()
     cam = camera(t)
     cam.ctx = ctx
-    sun = ramp(t, 25.5, 30.5)
+    sun = ramp(t, 27.5, 31.5)
     dim = 1 - 0.72 * window_(t, 7.7, 15.0, 0.6)
     top = tuple(lerp(a, b, sun) for a, b in zip((0.01, 0.015, 0.05), (0.06, 0.08, 0.22)))
     hor = tuple(lerp(a, b, sun) for a, b in zip((0.09, 0.12, 0.25), (0.42, 0.30, 0.38)))
@@ -1110,7 +1134,7 @@ def render(t):
     with cam.rolled(ctx, gctx):
         lp.sky(ctx, cam, top, hor, glow_dir=SUN, glow_col=(1.0, 0.55, 0.25), glow_k=sun, glow_r=1100)
         STARS.draw(ctx, cam, (1 - 0.8 * sun) * dim, t)
-        lp.moon(ctx, cam, MOON_SKY, 52, (1 - 0.5 * sun) * (0.35 + 0.65 * dim), gctx)
+        lp.moon(ctx, cam, MOON_SKY, 52, (1 - 0.8 * sun) * (0.35 + 0.65 * dim), gctx)
         fog = tuple(lerp(a, b, sun) for a, b in zip(FOG, (0.36, 0.28, 0.36)))
         tint = tuple(lerp(1, b, sun) for b in (1.18, 1.0, 0.9))
         SCENE.draw(ctx, cam, fog=fog, fog_d=1100, dim=dim, tint=tint)
@@ -1150,8 +1174,10 @@ def render(t):
         o.paint()
         ctx = o
     lp.vignette(ctx, 0.55 + 0.35 * window_(t, 7.7, 15.0, 0.6))
+    outline_text(ctx, "@ThePsychArena", 60, 262, 30, (1, 1, 1), ow=4, align="left",
+                 alpha=0.6 * (1 - window_(t, DROP, DROP + 1.75, 0.1)))
     big_text(ctx, t)
-    fx.add_grain(out, 2.5, seed=int(t * FPS))
+    fx.add_grain(out, 1.5, seed=int(t_real * FPS))
     return out
 
 
@@ -1212,7 +1238,7 @@ def main():
                     raw], check=True)
     final = os.path.join(OUT, NAME + ".mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-f", "lavfi", "-i",
-                    "anullsrc=r=48000:cl=stereo", "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "21",
+                    "anullsrc=r=48000:cl=stereo", "-shortest", "-c:v", "libx264", "-preset", "slow", "-crf", "23",
                     "-tune", "grain", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "64k", "-movflags",
                     "+faststart", final], check=True)
     contact_sheet([0, 4, 7, 11, 15, 20, 24, 29, 34], os.path.join(OUT, NAME + "_frames.png"))

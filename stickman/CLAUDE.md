@@ -157,6 +157,11 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   respiração; rasto vermelho do caminho até ao cume. Música da referência "ELECTROSOULS (Best Part Slowed)" (HARDX…)
   ainda não está no repositório: v1 sem áudio, drop aos 15,0 s, pulsação numa grelha de 140 BPM. Se aparecer
   `music/electrosouls.mp3`, o script gera a pré-visualização e diz o segundo de início. Render ~5 min (4 processos).
+  v2 (pedido do dono): subida **mais lenta** (cume aos ~30 s) com **12 obstáculos** maiores e câmara de perseguição
+  mais perto; queda dos cinzentos em **câmara lenta** (`SLOW`/`warp`: tempo real -> tempo da história; a pulsação
+  segue o tempo real) com a câmara a olhar para eles; pó da avalanche mais leve; **no fim nada de voltas à volta
+  dele**: chega ao cume e o zoom out começa logo; marca "@ThePsychArena" no canto (escondida durante a frase do drop);
+  menos grão + crf 23 (~17 MB).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.
