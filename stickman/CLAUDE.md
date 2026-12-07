@@ -154,6 +154,22 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Zooms nos momentos-chave existem (`ZOOMS`) mas **v5: o dono prefere SEM zooms, só pulsação** (`USE_ZOOMS = False`).
   **Quem desiste não volta à ação** (v5: a MOTIVATION fica sentada até ao fim). Braços dos
   monstros sempre contínuos (`base_hand` + `counter_hand`; nada de poses trocadas à batida, que parecia bug).
+- **Estilo "3D low-poly" à noite (#012 avalanche, `videos/012_avalanche.py`, pedido do dono 07/12/2026)**: 2,5D por
+  código com `lib/lowpoly.py` (motor reutilizável: `polar_grid` montanha em grelha polar com ruído = facetas,
+  `ranges_mesh` anéis de montanhas ao longe, `rock_mesh` pedras/bolas a rolar com `rotm`, `shade` sombreado plano
+  por face com luz da lua de um lado, `draw_tris`/`Scene` pintor com culling, névoa e tinta, `sky`/`Stars`/`moon`,
+  `lookat` para a câmara de `cam3d`, `vignette`). Câmara de fora (não FPV) por chaves `pchip` de posição/alvo/focal.
+  Bonecos 2D `stick` em cima da encosta (`fig_frame`: escala e inclinação projetadas, `shear_legs` põe os pés na
+  encosta); o nosso BRANCO com etiqueta "YOU" -> "ANGER" vermelho + aura néon no drop; os outros CINZENTOS sem nome.
+  Avalanche = lençol low-poly + blocos + pó (gradientes radiais); soterrado escurece a cena (`dim`) com vapor da
+  respiração; rasto vermelho do caminho até ao cume. Música da referência "ELECTROSOULS (Best Part Slowed)" (HARDX…)
+  ainda não está no repositório: v1 sem áudio, drop aos 15,0 s, pulsação numa grelha de 140 BPM. Se aparecer
+  `music/electrosouls.mp3`, o script gera a pré-visualização e diz o segundo de início. Render ~5 min (4 processos).
+  v2 (pedido do dono): subida **mais lenta** (cume aos ~30 s) com **12 obstáculos** maiores e câmara de perseguição
+  mais perto; queda dos cinzentos em **câmara lenta** (`SLOW`/`warp`: tempo real -> tempo da história; a pulsação
+  segue o tempo real) com a câmara a olhar para eles; pó da avalanche mais leve; **no fim nada de voltas à volta
+  dele**: chega ao cume e o zoom out começa logo; marca "@ThePsychArena" no canto (escondida durante a frase do drop);
+  menos grão + crf 23 (~17 MB).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.
