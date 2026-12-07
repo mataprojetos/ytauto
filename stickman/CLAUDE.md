@@ -170,6 +170,10 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   segue o tempo real) com a câmara a olhar para eles; pó da avalanche mais leve; **no fim nada de voltas à volta
   dele**: chega ao cume e o zoom out começa logo; marca "@ThePsychArena" no canto (escondida durante a frase do drop);
   menos grão + crf 23 (~17 MB).
+  v3 (pedido do dono: "falha de textura no fundo"): o vale acabava aos 800 m e via-se o céu numa faixa até às serras;
+  agora o vale vai até 4,5 km (`h_valley`: colinas que crescem e sobem para as serras, manchas de rocha), anel de
+  montanhas vizinhas a ~700 m, serras com a base enterrada (`ranges_mesh(base_y=...)`) e 520 pinheiros low-poly em
+  bosques (`lp.pines_mesh`: dois cones empilhados, pontas com neve).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.

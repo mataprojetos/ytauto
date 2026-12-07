@@ -230,7 +230,7 @@ def rotm(ax, a):
                      [z * x * C - y * s, z * y * C + x * s, c + z * z * C]])
 
 
-def ranges_mesh(n, dist, hmin, hmax, light, seed=0, albedo=(0.55, 0.6, 0.72), skip=None):
+def ranges_mesh(n, dist, hmin, hmax, light, seed=0, albedo=(0.55, 0.6, 0.72), skip=None, base_y=-2.0):
     """Anel de montanhas distantes low-poly (pirâmides irregulares de 5–7 lados)."""
     rnd = np.random.default_rng(seed)
     Vs, Ts, Cs, off = [], [], [], 0
@@ -249,7 +249,7 @@ def ranges_mesh(n, dist, hmin, hmax, light, seed=0, albedo=(0.55, 0.6, 0.72), sk
         for j in range(ns):
             b = 2 * math.pi * j / ns + rnd.uniform(-0.25, 0.25)
             rr = rad * rnd.uniform(0.75, 1.15)
-            V.append([cx + rr * math.cos(b), -2.0, cz + rr * math.sin(b)])
+            V.append([cx + rr * math.cos(b), base_y, cz + rr * math.sin(b)])
             rr2 = rr * rnd.uniform(0.4, 0.6)
             mid.append([cx + rr2 * math.cos(b + 0.3), hgt * rnd.uniform(0.35, 0.6), cz + rr2 * math.sin(b + 0.3)])
         V += mid
@@ -259,7 +259,6 @@ def ranges_mesh(n, dist, hmin, hmax, light, seed=0, albedo=(0.55, 0.6, 0.72), sk
             j2 = (j + 1) % ns
             m1, m2 = 1 + ns + j, 1 + ns + j2
             T += [[0, m1, m2], [m1, 1 + j2, m2], [m1, 1 + j, 1 + j2]]
-            T += [[m1, 1 + j, 1 + j2]] if False else []
         T = orient_out(V, np.array(T), np.array([cx, -hgt, cz]))
         N = normals(V, T)
         snow = (V[T][:, :, 1].mean(1) > hgt * 0.45)[:, None]
@@ -350,3 +349,32 @@ def vignette(ctx, k=0.5, inner=0.35):
     rg.add_color_stop_rgba(1, 0, 0, 0, k)
     ctx.set_source(rg)
     ctx.paint()
+
+
+def pines_mesh(points, heights, light, seed=0, sides=6, col=(0.10, 0.20, 0.20), snow=(0.82, 0.88, 1.0),
+               snow_k=0.45):
+    """Pinheiros low-poly: dois cones empilhados por árvore (base mais larga), pontas com neve."""
+    rnd = np.random.default_rng(seed)
+    Vs, Ts, Cs, off = [], [], [], 0
+    for (x, y, z), h in zip(points, heights):
+        V, T, isnow = [], [], []
+        a0 = rnd.uniform(0, 6.28)
+        for (yb, yt, rr, sn) in ((0.18, 0.72, 0.30, False), (0.45, 1.0, 0.20, True)):
+            base = len(V)
+            V.append([x, y + h * yt, z])
+            for j in range(sides):
+                a = a0 + 2 * math.pi * j / sides
+                r = h * rr * rnd.uniform(0.85, 1.15)
+                V.append([x + r * math.cos(a), y + h * yb, z + r * math.sin(a)])
+            for j in range(sides):
+                T.append([base, base + 1 + j, base + 1 + (j + 1) % sides])
+                isnow.append(sn and rnd.uniform() < snow_k + 0.4)
+        V = np.array(V)
+        T = orient_out(V, np.array(T), np.array([x, y + h * 0.3, z]))
+        N = normals(V, T)
+        alb = np.where(np.array(isnow)[:, None], np.array(snow), np.array(col))
+        Cs.append(shade(N, alb, light, jitter=0.1, seed=seed + off))
+        Vs.append(V)
+        Ts.append(T + off)
+        off += len(V)
+    return Mesh(np.vstack(Vs), np.vstack(Ts), np.vstack(Cs))
