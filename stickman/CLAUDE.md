@@ -138,6 +138,14 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Drop 17,00 s (Stakillaz aos 3,97 s): Discipline (à espera a observar) bloqueia e bate no mesmo ponto um golpe por
   batida (`hop`); Obsession esquiva-se e bate em contratempo; golpe final em dupla -> explodem; monstro "MORE"
   maior surge na faixa da Obsession, "FINALLY." e corte seco a meio do salto dela. Render paralelo ~4 min.
+- **#011 v3 (pedido do dono, 07/12/2026: "pouca ação, vai um de cada vez")**: os 4 lutam AO MESMO TEMPO desde o
+  frame 0 até ao fim; nunca há faixas paradas (o monstro de quem caiu bate no peito/ri-se ao ritmo, `TAUNT`).
+  Golpes por eventos (`ATK`: jab/cross/kick/upper/spin/slam/fast) com antecipação, impacto e recuperação
+  (`attack_pose`), **pausa de impacto** 2–3 frames (`hitstop`), monstro a piscar a branco (`boss_flash`), riscos de
+  impacto, faíscas e **números de dano** "-3%"; contra-ataques do monstro (`COUNTERS`: patada/esmagar) com reações
+  (`REACT`: voar para trás, bloquear, agachar). Pergunta "WHO WINS? COMMENT ⬇" aos 2,4–6,4 s. Fundo escolhido pelo
+  dono: **masmorra** (`lib/lanes_bg.py`: ARENA / DUNGEON / SYNTH / TEMPLE; a cidade do #004 continua como CITY).
+  O #010 (FPV ringue) teve maus números (<2 000 visualizações): preferir este formato de 4 faixas com ação contínua.
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.
