@@ -153,6 +153,17 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   DISCIPLINE só destrói o FEARS aos ~28,1 s. Fala da OBSESSION ao levantar-se no drop: "NOT DONE YET.".
   **Zooms rápidos nos momentos-chave** (`ZOOMS`, ~0,7–1 s, só na zona das faixas; título fixo). Braços dos
   monstros sempre contínuos (`base_hand` + `counter_hand`; nada de poses trocadas à batida, que parecia bug).
+- **Estilo "3D low-poly" à noite (#012 avalanche, `videos/012_avalanche.py`, pedido do dono 07/12/2026)**: 2,5D por
+  código com `lib/lowpoly.py` (motor reutilizável: `polar_grid` montanha em grelha polar com ruído = facetas,
+  `ranges_mesh` anéis de montanhas ao longe, `rock_mesh` pedras/bolas a rolar com `rotm`, `shade` sombreado plano
+  por face com luz da lua de um lado, `draw_tris`/`Scene` pintor com culling, névoa e tinta, `sky`/`Stars`/`moon`,
+  `lookat` para a câmara de `cam3d`, `vignette`). Câmara de fora (não FPV) por chaves `pchip` de posição/alvo/focal.
+  Bonecos 2D `stick` em cima da encosta (`fig_frame`: escala e inclinação projetadas, `shear_legs` põe os pés na
+  encosta); o nosso BRANCO com etiqueta "YOU" -> "ANGER" vermelho + aura néon no drop; os outros CINZENTOS sem nome.
+  Avalanche = lençol low-poly + blocos + pó (gradientes radiais); soterrado escurece a cena (`dim`) com vapor da
+  respiração; rasto vermelho do caminho até ao cume. Música da referência "ELECTROSOULS (Best Part Slowed)" (HARDX…)
+  ainda não está no repositório: v1 sem áudio, drop aos 15,0 s, pulsação numa grelha de 140 BPM. Se aparecer
+  `music/electrosouls.mp3`, o script gera a pré-visualização e diz o segundo de início. Render ~5 min (4 processos).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.
