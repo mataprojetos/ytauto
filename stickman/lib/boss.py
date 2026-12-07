@@ -197,7 +197,7 @@ def _fist(g, key_e="EF", key_h="HF", r=72):
 
 
 def draw(ctx, gctx, g, col, glow=0.8, eyes=1.0, eye_col=(1.0, 0.35, 0.6), crack=0.0, crack_col=(1, 0.85, 0.5),
-         spread=0.0, alpha=1.0, clip_floor=True, seed=7):
+         spread=0.0, alpha=1.0, clip_floor=True, seed=7, crack_top=False):
     """Desenha o boss. crack 0..1 = tamanho da racha no peito; spread 0..1 = rachas por todo o corpo."""
     G = g
     for c in (ctx, gctx):
@@ -235,12 +235,14 @@ def draw(ctx, gctx, g, col, glow=0.8, eyes=1.0, eye_col=(1.0, 0.35, 0.6), crack=
     sh(_horn(g, 0), 4)
     _face(ctx, gctx, g, eyes, eye_col, alpha)
     # racha (presa ao tronco)
-    if crack > 0 or spread > 0:
+    if (crack > 0 or spread > 0) and not crack_top:
         _cracks(ctx, gctx, g, crack, spread, crack_col, torso, seed)
     # braço da frente (por cima de tudo)
     sh(lambda c: capsule(c, g["SF"], g["EF"], 80, 68))
     sh(lambda c: capsule(c, g["EF"], g["HF"], 68, 58))
     sh(_fist(g), 5)
+    if (crack > 0 or spread > 0) and crack_top:       # racha por cima do braço (boss pequeno: lê-se sempre)
+        _cracks(ctx, gctx, g, crack, spread, crack_col, torso, seed)
     for c in (ctx, gctx):
         c.restore()
 
