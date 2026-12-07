@@ -1,18 +1,17 @@
-"""#011 "WHO DEFEATS THE FINAL BOSS?" — estilo das 4 FAIXAS (como o #004 run), cada personagem contra o
-seu próprio FAILURE (monstro néon de `lib/boss.py`, pequeno: ~1,5x a altura do boneco).
+"""#011 "WHO DEFEATS THE FINAL BOSS?" — estilo das 4 FAIXAS (como o #004 run), fundo de masmorra
+(`lib/lanes_bg.py`), cada personagem contra o seu próprio FEARS (monstro néon de `lib/boss.py`, ~1,5x o boneco).
 
 Faixas (de cima para baixo): EGO (azul elétrico), OBSESSION (dourado-laranja), DISCIPLINE (dourado calmo),
-MOTIVATION (azul). Cidade + candeeiros + pista; nome no canto e barra de vida "FAILURE ███ 100%" por baixo
-do chão de cada faixa. Margens laterais de segurança (o YouTube corta as laterais em alguns ecrãs):
-nada importante fora de x 60..880.
+MOTIVATION (azul). Nome no canto e barra "FEARS ███ %" por baixo do chão. Margens laterais de segurança
+(o YouTube corta as laterais): nada importante fora de x 60..880. Os 4 lutam AO MESMO TEMPO o vídeo todo.
 
-História: Motivation carrega e é varrida para fora (1–9 s); Ego exibe-se e é esmagado (9–13 s); Obsession
-bate sem parar, tira muito dano e cai de joelhos (13–16,8 s). DROP 17,00 s (Stakillaz a começar aos 3,97 s):
-Discipline (sempre à espera, a observar) bloqueia o golpe e bate sempre no mesmo ponto, um golpe por batida;
-Obsession levanta-se e bate em contratempo; Ego levanta-se depois. Golpe final em DUPLA (Discipline +
-Obsession) em câmara lenta -> 0 % -> os dois monstros explodem em luz. Na faixa da Obsession surge um
-monstro maior "MORE": "FINALLY." e ela carrega sozinha. Título troca para "WHAT'S YOUR FINAL BOSS?" e
-corte seco a meio do salto dela.
+v4 (pedido do dono): MOTIVATION aguenta até ~15 s (varrida, fica sentada, volta no fim "WAIT FOR ME!");
+EGO exibe-se até ao fim e aos ~22,6 s (FEARS a 10 %) leva uma pancada, voa para trás e fica partido no chão
+("K.O."); OBSESSION cai de joelhos antes do drop, rola, levanta-se ("NOT DONE YET.") e destrói o FEARS aos
+~23,5 s; depois corre (o percurso avança, `scroll_o`) até ao DREAMS (mesmo tamanho, verde-menta) e luta com
+ele até ao corte seco a meio do salto; DISCIPLINE (o mesmo golpe no mesmo ponto) só o destrói aos ~28,1 s.
+Zooms rápidos nos momentos-chave (`ZOOMS`: só a zona das faixas, título fixo). Drop 17,00 s (Stakillaz a
+começar aos 3,97 s).
 
     python3 stickman/videos/011_boss.py               # render (4 processos) + pré-visualização com música
     python3 stickman/videos/011_boss.py --sheet       # folha de controlo
@@ -41,7 +40,7 @@ BG = os.environ.get("BOSS_BG", "DUNGEON")       # CITY (do #004) ou ARENA / DUNG
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 OUT = os.path.join(ROOT, "out")
-NAME = "boss_v3"
+NAME = "boss_v4"
 DUR = 30.0
 DROP = 17.0
 HANDLE = "@ThePsychArena"
@@ -83,20 +82,32 @@ def L(dx, dy, x=BX, s=BS):
     return (x + dx * s, GY + dy * s)
 
 
-# ---------- coreografia (v3: os 4 a lutar ao mesmo tempo, o vídeo todo) ----------
+# ---------- coreografia (v4) ----------
+# EGO perde aos ~22,6 s (boss a 10 %), OBSESSION destrói o FEARS aos ~23,5 s e corre até ao DREAMS,
+# DISCIPLINE só o destrói aos ~28,1 s; MOTIVATION aguenta até aos ~15 s.
+def _beat(t):
+    return min(BEATS, key=lambda b: abs(b - t))
+
+
 T_BLOCK = DROP
-T_LEAP = 23.95
-T_FINAL = [b for b in BEATS if b > 24.7][0]
-T_BOOM = [b for b in BEATS if b > T_FINAL + 0.3][0]
-T_B2 = 26.0
-T_CHARGE = 27.45
-T_JUMP = 29.35
-T_TITLE2 = 28.0
-T_EGO_DOWN = 9.7            # o monstro esmaga o EGO
-T_EGO_UP = 18.3
-T_MOT_OUT = 7.6             # a MOTIVATION é varrida
-T_MOT_BACK = 25.6
+T_EGO_HIT = _beat(22.55)                 # o FEARS acerta no EGO (que se está a exibir)
+T_EGO_LAND = T_EGO_HIT + 0.6
+T_MOT_OUT = 15.2                         # a MOTIVATION é varrida
+T_MOT_SIT = T_MOT_OUT + 0.65
+T_MOT_UP = 25.2
+T_MOT_BACK = 25.55
 T_OBS_DOWN = 15.7
+T_FIN = {"OBSESSION": _beat(23.5), "DISCIPLINE": _beat(28.14)}
+T_BOOMS = {n: [b for b in BEATS if b > v + 0.3][0] for n, v in T_FIN.items()}
+T_LEAPS = {n: v - 0.55 for n, v in T_FIN.items()}
+T_RUN = T_BOOMS["OBSESSION"] + 0.28      # o percurso começa a avançar
+T_ARRIVE = T_RUN + 2.05                  # chega ao DREAMS
+RUN_D = 900.0                            # distância percorrida (px)
+T_JUMP = 29.35
+T_TITLE2 = T_BOOMS["DISCIPLINE"] + 0.12
+XE_LAND = 250.0                          # onde o EGO fica no chão
+DREAMS = (0.40, 1.0, 0.66)
+DREAMS_EYE = (1.0, 0.85, 0.35)
 
 # geometria de referência (monstro de pé)
 G0 = B.geometry(GY, x=BX, scale=BS)
@@ -104,11 +115,20 @@ CHEST = G0["CR"]
 SHIN = ((G0["kF"][0] + G0["fF"][0]) / 2 - 6, (G0["kF"][1] + G0["fF"][1]) / 2)
 HEAD = (G0["Hd"][0] + 6, G0["Hd"][1] + 10)
 TGT = {"chest": CHEST, "shin": SHIN, "head": HEAD, "knee": (G0["kF"][0] - 8, G0["kF"][1])}
-HX = SHIN[0] - 46 * K / 1.25      # onde o boneco fica a bater
+HX = SHIN[0] - 46 * K / 1.25
 X0 = 250.0
 
 WIND = {"jab": 0.10, "cross": 0.14, "kick": 0.2, "upper": 0.18, "spin": 0.3, "slam": 0.34, "fast": 0.06}
 REC = {"jab": 0.16, "cross": 0.18, "kick": 0.22, "upper": 0.2, "spin": 0.25, "slam": 0.3, "fast": 0.08}
+
+
+def scroll_o(t):
+    """Quanto o cenário da OBSESSION já deslizou (px)."""
+    if t <= T_RUN:
+        return 0.0
+    if t >= T_ARRIVE:
+        return RUN_D
+    return RUN_D * smooth((t - T_RUN) / (T_ARRIVE - T_RUN))
 
 
 def ev(t, kind, dmg, tgt="chest", side="R", big=False):
@@ -118,8 +138,7 @@ def ev(t, kind, dmg, tgt="chest", side="R", big=False):
 def _cycle(t0, t1, step, kinds, dmg, tgts=("chest",), big_every=0):
     out, k, t = [], 0, t0
     while t < t1:
-        kd = kinds[k % len(kinds)]
-        out.append(ev(t, kd, dmg, tgts[k % len(tgts)], "R" if k % 2 == 0 else "L",
+        out.append(ev(t, kinds[k % len(kinds)], dmg, tgts[k % len(tgts)], "R" if k % 2 == 0 else "L",
                       big=bool(big_every) and k % big_every == big_every - 1))
         t += step
         k += 1
@@ -133,40 +152,54 @@ def _norm(events, t_a, t_b, total):
         e["dmg"] *= total / s
 
 
+EGO_SHOW = [(2.55, 3.4), (4.85, 5.55), (8.65, 9.5), (13.2, 13.9), (21.85, T_EGO_HIT)]
+
+
 def build_attacks():
     A = {}
-    # MOTIVATION: começa a todo o gás, perde força e é varrida
     m = _cycle(0.55, 4.0, 0.25, ["jab", "cross", "jab", "upper", "kick"], 1.2, ("chest", "chest", "shin", "chest", "knee"), 5)
-    m += _cycle(4.3, 7.2, 0.6, ["jab", "jab", "cross"], 0.5, ("shin",))
-    m += [ev(26.35, "jab", 1, "shin"), ev(26.75, "cross", 1, "chest", "L")]
+    m += _cycle(4.25, 9.6, 0.42, ["jab", "cross", "kick"], 0.8, ("chest", "shin", "knee"))
+    m += _cycle(9.9, 14.9, 0.75, ["jab", "jab", "cross"], 0.4, ("shin",))
+    m += [ev(b, ["jab", "cross", "upper"][k % 3], 1, "chest", "R" if k % 2 == 0 else "L")
+          for k, b in enumerate(beats_in(26.3, 29.9))]
     A["MOTIVATION"] = m
-    # EGO: golpes vistosos, pára para se exibir
-    e = [ev(1.6, "spin", 3, "chest", big=True), ev(2.0, "jab", 2), ev(2.3, "cross", 2, side="L"),
+    e = [ev(1.6, "spin", 3, big=True), ev(2.0, "jab", 2), ev(2.3, "cross", 2, side="L"),
          ev(3.7, "spin", 3, big=True), ev(4.1, "upper", 3, big=True), ev(4.5, "kick", 2, "knee"),
-         ev(7.0, "spin", 3, big=True), ev(7.4, "jab", 2), ev(7.7, "cross", 2, side="L"), ev(8.3, "slam", 4, "head", big=True)]
-    bb = beats_in(19.3, 27.9)[::2]
-    e += [ev(b, ["jab", "cross", "upper"][k % 3], 1.6, "chest", "R" if k % 2 == 0 else "L", big=(k % 3 == 2))
-          for k, b in enumerate(bb) if not (22.6 < b < 23.3)]
+         ev(7.0, "spin", 3, big=True), ev(7.4, "jab", 2), ev(7.7, "cross", 2, side="L"), ev(8.3, "slam", 4, "head", big=True),
+         ev(9.8, "spin", 3, big=True), ev(10.2, "jab", 2), ev(10.5, "cross", 2, side="L"), ev(11.0, "upper", 3, big=True),
+         ev(11.6, "kick", 2, "knee"), ev(12.2, "spin", 3, big=True), ev(12.7, "slam", 4, "head", big=True),
+         ev(14.2, "jab", 2), ev(14.5, "cross", 2, side="L"), ev(15.0, "spin", 3, big=True), ev(15.6, "upper", 3, big=True),
+         ev(16.2, "kick", 2, "knee"), ev(16.6, "slam", 4, "head", big=True)]
+    kinds = ["spin", "jab", "cross", "slam", "upper", "kick"]
+    tg = {"slam": "head", "kick": "knee"}
+    e += [ev(b, kinds[k % 6], 2, tg.get(kinds[k % 6], "chest"), "R" if k % 2 == 0 else "L",
+             big=kinds[k % 6] in ("spin", "slam", "upper")) for k, b in enumerate(beats_in(17.4, 21.7))]
+    _norm(e, 0, T_EGO_HIT, 90)                     # fica com 10 % quando leva a pancada
     A["EGO"] = e
-    # OBSESSION: sem parar, mais e mais
     o = _cycle(0.4, 7.75, 1 / 6, ["fast"], 0.4, ("chest", "shin", "chest", "knee"))
-    o += _cycle(8.7, 13.0, 1 / 6, ["fast", "fast", "fast", "fast", "fast", "upper"], 0.5, ("chest", "shin", "head"), 0)
+    o += _cycle(9.0, 13.0, 1 / 6, ["fast"] * 5 + ["upper"], 0.5, ("chest", "shin", "head"))
     o += _cycle(13.1, 15.6, 0.36, ["jab", "cross"], 0.6, ("shin",))
     _norm(o, 0, DROP, 55)
-    post = [b + PER / 2 for b in beats_in(17.9, 23.6) if not (21.4 < b + PER / 2 < 22.2)]
-    o += [ev(t, ["cross", "upper", "kick", "jab"][k % 4], 1, ["chest", "chest", "knee", "chest"][k % 4],
-             "R" if k % 2 == 0 else "L", big=(k % 4 == 1)) for k, t in enumerate(post)]
-    _norm(o, DROP, T_LEAP, 37)
-    o.append(ev(T_FINAL, "slam", 8, "chest", big=True))
+    lo = T_LEAPS["OBSESSION"]
+    post = sorted(beats_in(17.9, lo - 0.05) + [b + PER / 2 for b in beats_in(17.9, lo - 0.05 - PER / 2)])
+    post = [x for x in post if not (20.9 < x < 22.1)]
+    k4 = ["cross", "upper", "kick", "jab"]
+    o += [ev(x, k4[k % 4], 1, ["chest", "chest", "knee", "chest"][k % 4], "R" if k % 2 == 0 else "L",
+             big=(k % 4 == 1)) for k, x in enumerate(post)]
+    _norm(o, DROP, lo, 37)
+    o.append(ev(T_FIN["OBSESSION"], "slam", 8, "chest", big=True))
+    dr = sorted(beats_in(T_ARRIVE + 0.3, T_JUMP - 0.1) + [b + PER / 2 for b in beats_in(T_ARRIVE + 0.3, T_JUMP - 0.1 - PER / 2)])
+    o += [ev(x, k4[k % 4], 1.4, ["chest", "chest", "knee", "chest"][k % 4], "R" if k % 2 == 0 else "L",
+             big=(k % 4 == 1)) for k, x in enumerate(dr)]
     A["OBSESSION"] = o
-    # DISCIPLINE: o mesmo golpe, no mesmo ponto, ao ritmo (antes do drop a cada 2 batidas)
+    ld = T_LEAPS["DISCIPLINE"]
     d = [ev(b, "jab", 1.5, "chest") for b in beats_in(0.6, 16.4)[::2] if not (11.9 < b < 12.5)]
     _norm(d, 0, DROP, 25)
-    dpost = [b for b in beats_in(17.4, 23.9) if not (20.75 < b < 21.15)]
+    dpost = [b for b in beats_in(17.4, ld - 0.05) if not (20.75 < b < 21.15)]
     d += [ev(b, "cross" if k % 2 == 0 else "jab", 1, "chest", "R" if k % 2 == 0 else "L", big=(k % 4 == 3))
           for k, b in enumerate(dpost)]
-    _norm(d, DROP, T_LEAP, 67)
-    d.append(ev(T_FINAL, "slam", 8, "chest", big=True))
+    _norm(d, DROP, ld, 67)
+    d.append(ev(T_FIN["DISCIPLINE"], "slam", 8, "chest", big=True))
     A["DISCIPLINE"] = d
     return A
 
@@ -175,41 +208,57 @@ ATK = build_attacks()
 for _n in ATK:
     ATK[_n].sort(key=lambda e: e["t"])
 
-# contra-ataques do monstro: (t do golpe, tipo) e reação do boneco (t, tipo, deslocamento)
 COUNTERS = {"MOTIVATION": [(T_MOT_OUT, "swipe")],
-            "EGO": [(5.9, "swipe"), (T_EGO_DOWN, "smash"), (23.0, "swipe")],
-            "OBSESSION": [(8.0, "swipe"), (DROP, "smash"), (21.8, "swipe")],
+            "EGO": [(5.9, "swipe"), (T_EGO_HIT, "punch")],
+            "OBSESSION": [(8.0, "swipe"), (DROP, "smash"), (21.1, "swipe")],
             "DISCIPLINE": [(12.2, "swipe"), (DROP, "block"), (20.95, "swipe")]}
-REACT = {"EGO": [(5.9, "hit", 55), (23.0, "block", 12)],
-         "OBSESSION": [(8.0, "hit", 95), (21.8, "hit", 75)],
+REACT = {"EGO": [(5.9, "hit", 55)],
+         "OBSESSION": [(8.0, "hit", 95), (21.1, "hit", 75)],
          "DISCIPLINE": [(12.2, "block", 10), (20.95, "duck", 0)]}
+ROAR = {"EGO": [(T_EGO_LAND + 0.15, T_EGO_LAND + 1.5)], "MOTIVATION": [(T_MOT_SIT + 0.1, T_MOT_SIT + 1.4)]}
 
-# taunts dos monstros cujos bonecos estão no chão (ação nas faixas paradas)
-TAUNT = {"EGO": (10.6, T_EGO_UP - 0.3), "MOTIVATION": (8.6, T_MOT_BACK)}
+# zooms nos momentos-chave: (início, fim, faixa, zoom, x do foco)
+ZOOMS = [(2.5, 3.35, 0, 1.35, 640), (7.9, 8.95, 1, 1.3, 600), (12.0, 12.75, 2, 1.3, 640),
+         (14.95, 15.85, 3, 1.4, 320), (15.95, 16.85, 1, 1.32, 640), (17.4, 18.45, 1, 1.45, 600),
+         (19.3, 20.0, 2, 1.3, 640), (22.4, 23.3, 0, 1.45, 430), (23.32, 24.4, 1, 1.4, 640),
+         (T_ARRIVE - 0.15, T_ARRIVE + 0.75, 1, 1.35, 640), (T_LEAPS["DISCIPLINE"] - 0.05, T_TITLE2, 2, 1.45, 640)]
 
 
-def hp_events(name):
-    return [(e["t"], e["dmg"]) for e in ATK[name]]
+def cam_zoom(t):
+    """(zoom, x, y) do foco sobre a zona das faixas (o título fica fixo)."""
+    if t < 0.8:                                             # gancho: abre a partir de perto
+        return 1 + 0.15 * (1 - smooth(t / 0.8)), 640.0, LANE_TOP + 2 * LH
+    for t0, t1, lane, z, fx_ in ZOOMS:
+        if t0 <= t < t1:
+            k = min(smooth((t - t0) / 0.14), 1 - smooth((t - t1 + 0.14) / 0.14))
+            zz = z * (1 + 0.05 * (t - t0) / (t1 - t0))
+            return 1 + (zz - 1) * k, float(fx_), LANE_TOP + lane * LH + LH * 0.55
+    return 1.0, 540.0, 995.0
+
+
+def fears_events(name):
+    cut = T_FIN.get(name, 99)
+    return [e for e in ATK[name] if e["t"] <= cut]
 
 
 def hp_at(name, t):
-    if t < 1.0:
-        start = 100 * smooth(clamp((t - 0.1) / 0.8))
-    else:
-        start = 100
-    dmg = sum(e["dmg"] for e in ATK[name] if e["t"] <= t)
-    v = start - dmg if t >= 1.0 else min(start, 100 - dmg)
-    if name in ("OBSESSION", "DISCIPLINE") and t >= T_FINAL:
+    start = 100 * smooth(clamp((t - 0.1) / 0.8)) if t < 1.0 else 100
+    dmg = sum(e["dmg"] for e in fears_events(name) if e["t"] <= t)
+    v = min(start, 100 - dmg)
+    if name in T_FIN and t >= T_FIN[name]:
         return 0.0
-    return max(0.0 if name in ("OBSESSION", "DISCIPLINE") else 1.0, v)
+    return max(1.0, v)
 
 
-def hits(name):
-    return ATK[name]
+def dreams_hp(t):
+    if t < T_ARRIVE - 1.0:
+        return 0.0
+    fill = 100 * smooth(clamp((t - T_ARRIVE + 1.0) / 0.9))
+    dmg = sum(e["dmg"] for e in ATK["OBSESSION"] if T_ARRIVE < e["t"] <= t)
+    return max(1.0, fill - dmg)
 
 
 def hitstop(name, t):
-    """Pausa de impacto: congela a animação do boneco 2–3 frames depois de cada golpe."""
     for e in ATK[name]:
         st = 0.1 if e["big"] else (0.0 if e["kind"] == "fast" else 0.05)
         if e["t"] <= t < e["t"] + st:
@@ -236,28 +285,65 @@ def _lin(a, b, k):
     return (lerp(a[0], b[0], k), lerp(a[1], b[1], k))
 
 
+def base_hand(name, t):
+    """Posição de repouso do braço da frente (contínua: sem saltos)."""
+    ph = NAMES.index(name) * 1.3
+    hand = _idle_hand(t, ph)
+    if name in ("OBSESSION", "DISCIPLINE"):
+        stun = L(150 + 15 * math.sin(t * 2 + ph), -560 + 10 * math.sin(t * 3))      # atordoado depois do bloqueio
+        hand = _lin(hand, stun, smooth((t - DROP - 0.5) / 0.4))
+    for a, b in ROAR.get(name, []):                         # rugido de vitória (sobe e desce suave)
+        if a <= t < b:
+            k = min(smooth((t - a) / 0.35), 1 - smooth((t - b + 0.45) / 0.45))
+            hand = _lin(hand, L(40, -1000), k)
+    return hand
+
+
+def base_back(name, t):
+    back = None
+    for a, b in ROAR.get(name, []):
+        if a <= t < b:
+            k = min(smooth((t - a) / 0.35), 1 - smooth((t - b + 0.45) / 0.45))
+            back = _lin(L(260, -150), L(380, -950), k)
+    return back
+
+
 def counter_hand(name, t, hand):
     for tc, kind in COUNTERS[name]:
         if kind == "swipe" and tc - 0.4 <= t < tc + 0.6:
             back, far = L(140, -300), L(-860, -170)
             if t < tc - 0.08:
-                return _path(t, [(tc - 0.4, hand), (tc - 0.08, back)])
+                return _path(t, [(tc - 0.4, base_hand(name, tc - 0.4)), (tc - 0.08, back)])
             if t < tc + 0.06:
                 k = (t - tc + 0.08) / 0.14
                 p = _lin(back, far, k)
                 return (p[0], p[1] - 16 * math.sin(math.pi * k))
-            return _path(t, [(tc + 0.06, far), (tc + 0.6, hand)])
+            return _lin(far, hand, smooth((t - tc - 0.06) / 0.54))
+        if kind == "punch" and tc - 0.35 <= t < tc + 0.8:
+            pull, hit = L(230, -560), L(-640, -470)
+            if t < tc - 0.07:
+                return _path(t, [(tc - 0.35, base_hand(name, tc - 0.35)), (tc - 0.07, pull)])
+            if t < tc + 0.03:
+                return _lin(pull, hit, (t - tc + 0.07) / 0.1)
+            if t < tc + 0.15:
+                return hit
+            return _lin(hit, hand, smooth((t - tc - 0.15) / 0.65))
         if kind in ("smash", "block") and tc - 1.0 <= t < tc + 0.9:
             top = L(60, -990)
             low = L(-560, -70) if kind == "smash" else L(-520, -330)
             if t < tc - 0.25:
-                p = _path(t, [(tc - 1.0, hand), (tc - 0.25, top)])
-                return (p[0], p[1] + 1.2 * math.sin(t * 40))
+                p = _path(t, [(tc - 1.0, base_hand(name, tc - 1.0)), (tc - 0.25, top)])
+                return (p[0], p[1] + 1.2 * math.sin(t * 40) * smooth((t - tc + 1.0) / 0.75))
             if t < tc:
                 return _lin(top, low, ((t - tc + 0.25) / 0.25) ** 2)
             if kind == "block":
-                return _path(t, [(tc, low), (tc + 0.25, L(120, -780)), (tc + 0.9, hand)])
-            return _path(t, [(tc, low), (tc + 0.3, low), (tc + 0.9, hand)])
+                mid = L(120, -780)
+                if t < tc + 0.25:
+                    return _lin(low, mid, smooth((t - tc) / 0.25))
+                return _lin(mid, hand, smooth((t - tc - 0.25) / 0.65))
+            if t < tc + 0.3:
+                return low
+            return _lin(low, hand, smooth((t - tc - 0.3) / 0.6))
     return hand
 
 
@@ -267,33 +353,21 @@ def boss_params(name, t):
     if t < 1.0:
         u = clamp((t + 0.25 - 0.06 * NAMES.index(name)) / 1.0)
         rise = 1 - (1 - u) ** 3 * (1 - 2.2 * u * (1 - u))
-    hand = _idle_hand(t, ph)
-    back = None
-    if 0.3 < t < 1.2:                                       # rugido ao sair
+    hand = base_hand(name, t)
+    back = base_back(name, t)
+    if 0.3 < t < 1.2:                                       # rugido ao sair do chão
         k = ramp(t, 0.3, 0.55) * (1 - ramp(t, 0.85, 1.2))
         hand = _lin(hand, L(60, -980), k)
         back = _lin(L(260, -150), L(380, -900), k)
-    if name in TAUNT and TAUNT[name][0] <= t < TAUNT[name][1]:   # bate no peito / ri-se ao ritmo
-        bi = SYNC.beat_index(t)
-        b0 = BEATS[bi] if bi >= 0 else 0
-        k = math.exp(-max(0, t - b0) / 0.18)
-        if bi % 4 < 2:
-            hand = _lin(_idle_hand(t, ph), L(-120, -640), 0.6 + 0.4 * k)
-            back = _lin(L(260, -150), L(250, -700), 0.5 + 0.5 * k)
-        else:
-            hand = _lin(_idle_hand(t, ph), L(40, -1000), k)
-            back = _lin(L(260, -150), L(380, -950), k)
     hand = counter_hand(name, t, hand)
-    if name in ("OBSESSION", "DISCIPLINE") and DROP + 0.9 <= t < T_FINAL:
-        if not any(abs(t - tc) < 0.6 for tc, _ in COUNTERS[name] if tc > DROP + 0.5):
-            hand = L(150 + 15 * math.sin(t * 2 + ph), -560 + 10 * math.sin(t * 3))   # atordoado
     rear = 0.0
-    if name in ("OBSESSION", "DISCIPLINE") and t >= T_FINAL:
-        rear = 0.9 * smooth((t - T_FINAL) / 0.35)
-        hand = _path(t, [(T_FINAL, hand), (T_FINAL + 0.4, L(-120, -1000))])
+    if name in T_FIN and t >= T_FIN[name]:
+        tf = T_FIN[name]
+        rear = 0.9 * smooth((t - tf) / 0.35)
+        hand = _lin(counter_hand(name, tf, base_hand(name, tf)), L(-120, -1000), smooth((t - tf) / 0.4))
         back = L(380, -950)
     fl = 0.0
-    for e in ATK[name]:
+    for e in fears_events(name):
         if 0 <= t - e["t"] < 0.4:
             fl += (0.5 + 0.25 * e["dmg"] + (1.2 if e["big"] else 0)) * math.exp(-(t - e["t"]) / 0.08)
     if name == "DISCIPLINE" and 0 <= t - T_BLOCK < 0.6:
@@ -302,26 +376,31 @@ def boss_params(name, t):
                 breath=math.sin(t * 2.4 + ph), x=BX, scale=BS)
 
 
-def boss_flash(name, t):
+def dreams_params(t):
+    x = BX + RUN_D - scroll_o(t)
+    fl = 0.0
+    for e in ATK["OBSESSION"]:
+        if e["t"] > T_ARRIVE and 0 <= t - e["t"] < 0.4:
+            fl += (0.6 + (1.2 if e["big"] else 0)) * math.exp(-(t - e["t"]) / 0.08)
+    hand = (x + (-290 + 14 * math.sin(t * 1.5)) * BS, GY + (-350 + 12 * math.sin(t * 2.1)) * BS)
+    if T_ARRIVE - 0.1 < t < T_ARRIVE + 1.0:                  # ruge quando ela chega
+        k = min(smooth((t - T_ARRIVE + 0.1) / 0.3), 1 - smooth((t - T_ARRIVE - 0.6) / 0.4))
+        hand = _lin(hand, (x + 60 * BS, GY - 980 * BS), k)
+    return dict(rise=1.0, crouch=0.0, flinch=min(fl, 3.0), breath=math.sin(t * 2.0), x=x, scale=BS, hand=hand)
+
+
+def boss_flash(events, t):
     f = 0.0
-    for e in ATK[name]:
+    for e in events:
         if 0 <= t - e["t"] < 0.2:
             f = max(f, (0.55 if e["big"] else 0.3 + 0.03 * e["dmg"]) * math.exp(-(t - e["t"]) / 0.05))
     return min(f, 0.8)
 
 
 def crack_level(name, t):
-    if name not in ("DISCIPLINE", "OBSESSION", "EGO"):
+    if name == "MOTIVATION":
         return 0.0
-    return clamp((100 - hp_at(name, t)) / 100) * (0.95 if name != "EGO" else 0.5)
-
-
-def boss2_params(t):
-    u = clamp((t - T_B2) / 1.1)
-    rise = 1 - (1 - u) ** 3 if t >= T_B2 else 0.0
-    br = math.sin(t * 2.0)
-    return dict(rise=rise, crouch=0.0, breath=br, x=B2X, scale=B2S, flinch=0.0,
-                hand=L(-300 + 20 * math.sin(t * 1.3), -380 + 12 * br, B2X, B2S))
+    return clamp((100 - hp_at(name, t)) / 100) * (0.95 if name != "EGO" else 0.6)
 
 
 # ---------- bonecos ----------
@@ -345,7 +424,7 @@ def _build(hip, lean, feet, hands, head_lean=None):
 
 
 def guard_pose(x, t, tense=0.0, crouch=0.0):
-    b = 2.0 * K * math.sin(t * 2 * math.pi / PER)               # balanço ao ritmo
+    b = 2.0 * K * math.sin(t * 2 * math.pi / PER)
     hip = (x, GY - (44 - 6 * crouch) * K + abs(b) * 0.5)
     neck = S.v_add(hip, S.v_mul(S.dirv(10 + 10 * crouch), S.TORSO))
     return _build(hip, 10 + 10 * crouch, [(x - 13 * K, GY), (x + 13 * K, GY)],
@@ -353,19 +432,14 @@ def guard_pose(x, t, tense=0.0, crouch=0.0):
 
 
 def attack_pose(e, x, t):
-    """Golpe com antecipação (puxar atrás), impacto no alvo e recuperação. t relativo ao golpe."""
+    """Golpe com antecipação (puxar atrás), impacto no alvo e recuperação."""
     kind, side = e["kind"], e["side"]
     tg = TGT[e["tgt"]]
     w, r = WIND[kind], REC[kind]
     d = t - e["t"]
-    if d < 0:
-        u = -smooth(-d / w) if d > -w else -1.0
-        u = -(1 - smooth(1 + d / w))           # -1 no início da antecipação -> 0 no impacto
-    else:
-        u = smooth(d / r)                      # 0 no impacto -> 1 recuperado
-    ext = (1 + u) if u < 0 else (1 - u)        # 0..1..0 (extensão)
-    ext = ext ** (3 if u < 0 else 1)
-    back = clamp(-u * 2) if u < 0 else 0       # puxar atrás
+    u = -(1 - smooth(1 + d / w)) if d < 0 else smooth(d / r)
+    ext = ((1 + u) ** 3) if u < 0 else (1 - u)
+    back = clamp(-u * 2) if u < 0 else 0
     other = "L" if side == "R" else "R"
     if kind in ("jab", "cross", "fast"):
         step = (10 if kind == "cross" else 6) * K * ext
@@ -373,9 +447,7 @@ def attack_pose(e, x, t):
         lean = 8 + (24 if kind == "cross" else 16) * ext - 8 * back
         neck = S.v_add(hip, S.v_mul(S.dirv(lean), S.TORSO))
         pulled = (neck[0] - 6 * K * back + 6 * K, neck[1] + 10 * K)
-        strike = _lin(pulled, tg, ext)
-        guard = (neck[0] + 14 * K, neck[1] + 6 * K)
-        hands = {side: strike, other: guard}
+        hands = {side: _lin(pulled, tg, ext), other: (neck[0] + 14 * K, neck[1] + 6 * K)}
         return _build(hip, lean, [(x - 14 * K, GY), (x + 14 * K + step * 0.6, GY)], [hands["L"], hands["R"]])
     if kind == "upper":
         hip = (x + 8 * K * ext, GY - (36 + 12 * ext) * K - 10 * ext)
@@ -395,15 +467,14 @@ def attack_pose(e, x, t):
         if kind == "spin" and -0.75 < u < -0.25:            # pirueta: de costas a meio da antecipação
             p = S.mirror(p, x)
         return p
-    # slam: salta e desce o punho
-    air = math.sin(math.pi * clamp((d + w) / (w + r * 0.7)))
+    air = math.sin(math.pi * clamp((d + w) / (w + r * 0.7)))     # slam: salta e desce o punho
     lift = 70 * air
     hip = (x + 6 * K, GY - 44 * K - lift)
     lean = 20 + 12 * ext
     neck = S.v_add(hip, S.v_mul(S.dirv(lean), S.TORSO))
     up = (neck[0] + 4 * K, neck[1] - 30 * K)
-    hands = [_lin(up, tg, ext), _lin(up, (tg[0] - 6, tg[1] + 8), ext)]
-    return _build(hip, lean, [(x - 10 * K, GY - lift + 4 * K), (x + 12 * K, GY - lift - 6 * K * air)], hands)
+    return _build(hip, lean, [(x - 10 * K, GY - lift + 4 * K), (x + 12 * K, GY - lift - 6 * K * air)],
+                  [_lin(up, tg, ext), _lin(up, (tg[0] - 6, tg[1] + 8), ext)])
 
 
 def block_pose(x, squat):
@@ -419,14 +490,12 @@ def block_pose(x, squat):
 
 
 def leap_pose(x, lift, u, tgt):
-    """Salto limpo em frente: joelhos dobrados, punho atrás -> à frente (u 0..1)."""
     hip = (x, GY - 44 * K - lift)
     lean = 25 + 10 * u
     neck = S.v_add(hip, S.v_mul(S.dirv(lean), S.TORSO))
     cock = (neck[0] - 14 * K, neck[1] - 6 * K)
-    p = _build(hip, lean, [(x - 16 * K, GY - lift - 6 * K), (x + 10 * K, GY - lift - 16 * K)],
-               [_lin(cock, tgt, smooth(u)), (neck[0] + 12 * K, neck[1] + 10 * K)])
-    return p
+    return _build(hip, lean, [(x - 16 * K, GY - lift - 6 * K), (x + 10 * K, GY - lift - 16 * K)],
+                  [_lin(cock, tgt, smooth(u)), (neck[0] + 12 * K, neck[1] + 10 * K)])
 
 
 def arms_crossed(x, t):
@@ -439,12 +508,15 @@ def arms_crossed(x, t):
 
 
 def show_off(x, t):
-    """De frente para 'a plateia', braços no ar."""
     return S.mirror(S.arms_up(S.stand_pose(lambda _: GY, x), t, spread=1.25), x)
 
 
+def broken_pose(x):
+    """Estendido de costas, cabeça para a esquerda (atirado para trás)."""
+    return S.mirror(S.supine_pose(GY, x), x)
+
+
 def react_offset(name, t):
-    """Deslocamento x e pose especial das reações aos contra-ataques."""
     for tr, kind, dx in REACT.get(name, []):
         if kind == "hit" and tr <= t < tr + 0.95:
             if t < tr + 0.45:
@@ -460,7 +532,6 @@ def react_offset(name, t):
 
 
 def fight_pose(name, x, t):
-    """Pose de combate genérica: reação > golpe > guarda."""
     dx, re = react_offset(name, t)
     xx = x + dx
     if re:
@@ -489,33 +560,27 @@ def pose_of(name, t):
     """(pose ou None, alpha, glow, caído?)."""
     if name == "MOTIVATION":
         if t < 0.5:
-            x = lerp(HX - 120, HX, smooth(t / 0.5))
-            return S.run_pose(GY, x, t * 2 * math.pi * 3, lean=18), 1, 1.0, False
+            return S.run_pose(GY, lerp(HX - 120, HX, smooth(t / 0.5)), t * 2 * math.pi * 3, lean=18), 1, 1.0, False
         if t < T_MOT_OUT:
             p = fight_pose(name, HX, t)
-            if 4.3 <= t:                                        # cansada: mais curvada e lenta
-                tired = smooth((t - 4.3) / 1.0)
-                q = S.hands_on_knees_pose(GY, HX, t, breath=1.4)
-                near = any(abs(t - e["t"]) < 0.2 for e in ATK[name])
-                if not near:
-                    p = S.blend(p, q, 0.75 * tired)
-            return p, 1, 1.0 - 0.3 * clamp((t - 4.3) / 2), False
-        if t < T_MOT_OUT + 0.65:
-            u = (t - T_MOT_OUT) / 0.65
+            if t >= 9.9:                                    # cansada: curvada entre golpes
+                near = min([abs(t - e["t"]) for e in ATK[name]] or [9])
+                tired = smooth((t - 9.9) / 1.2) * smooth(clamp((near - 0.12) / 0.15))
+                p = S.blend(p, S.hands_on_knees_pose(GY, HX, t, breath=1.4), 0.8 * tired)
+            return p, 1, 1.0 - 0.3 * clamp((t - 9.9) / 3), False
+        if t < T_MOT_SIT:
+            u = (t - T_MOT_OUT) / (T_MOT_SIT - T_MOT_OUT)
             x = lerp(HX, SAFE_L + 20, u)
             y = GY - 110 * math.sin(math.pi * min(1, u * 1.05))
             q = S.offset(S.sit_pose(lambda _: GY, 0), x, y - GY)
             return rot_pose(q, (x, y - 20), -u * 2 * math.pi), 1, 0.8, False
-        if t < 10.2:
-            return S.sit_pose(lambda _: GY, SAFE_L + 20), 1, 0.6, True
-        if t < 11.4:
-            u = (t - 10.2) / 1.2
-            x = lerp(SAFE_L + 20, -70, u)
-            return S.mirror(S.walk_pose(GY, x, u * 9, slump=0.8), x), 1, 0.5, True
+        if t < T_MOT_UP:
+            return S.offset(S.sit_pose(lambda _: GY, SAFE_L + 20), 0, 1.2 * math.sin(t * 3)), 1, 0.6, True
         if t < T_MOT_BACK:
-            return None, 0, 0, True
-        if t < 26.2:
-            x = lerp(-60, HX, smooth((t - T_MOT_BACK) / 0.6))
+            return S.blend(S.sit_pose(lambda _: GY, SAFE_L + 20), S.stand_pose(lambda _: GY, SAFE_L + 20),
+                           smooth((t - T_MOT_UP) / (T_MOT_BACK - T_MOT_UP))), 1, 0.8, False
+        if t < T_MOT_BACK + 0.6:
+            x = lerp(SAFE_L + 20, HX, smooth((t - T_MOT_BACK) / 0.6))
             return S.run_pose(GY, x, t * 2 * math.pi * 3, lean=18), 1, 1.0, False
         return fight_pose(name, HX, t), 1, 1.0, False
 
@@ -524,24 +589,26 @@ def pose_of(name, t):
             return arms_crossed(HX - 40, t), 1, 0.9, False
         if t < 1.25:
             return S.blend(arms_crossed(HX - 40, t), guard_pose(HX, t), smooth((t - 0.9) / 0.35)), 1, 0.9, False
-        for a, b in ((2.55, 3.4), (4.85, 5.55), (8.65, T_EGO_DOWN - 0.2)):      # exibe-se
+        if t >= T_EGO_HIT:                                  # pancada: voa para trás e fica partido no chão
+            if t < T_EGO_LAND:
+                u = (t - T_EGO_HIT) / (T_EGO_LAND - T_EGO_HIT)
+                x = lerp(HX, XE_LAND, u ** 0.75)
+                lift = 95 * math.sin(math.pi * u)
+                q = S.offset(guard_pose(0, t), x, -lift)
+                return rot_pose(q, (x, GY - 40 - lift), -2.5 * math.pi * u), 1, 1.2, False
+            bounce = 16 * abs(math.sin((t - T_EGO_LAND) * 14)) * math.exp(-(t - T_EGO_LAND) * 7)
+            return S.offset(broken_pose(XE_LAND), 0, -bounce), 1, 0.7, True
+        for a, b in EGO_SHOW:                               # exibe-se para "a plateia"
             if a <= t < b:
-                k = min(smooth((t - a) / 0.15), 1 - smooth((t - b + 0.15) / 0.15))
+                last = b == T_EGO_HIT
+                k = min(smooth((t - a) / 0.15), 1.0 if last else 1 - smooth((t - b + 0.15) / 0.15))
                 return S.blend(guard_pose(HX, t), show_off(HX, t), k), 1, 1.1, False
-        if T_EGO_DOWN - 0.2 <= t < T_EGO_DOWN:
-            return S.blend(show_off(HX, t), S.stand_pose(lambda _: GY, HX), smooth((t - T_EGO_DOWN + 0.2) / 0.15)), 1, 1, False
-        if T_EGO_DOWN <= t < T_EGO_UP:
-            q = S.prone_pose(GY, HX - 20)
-            sq = 1 - 0.25 * math.exp(-max(0, t - T_EGO_DOWN) / 0.15)
-            return {k: (v[0], GY - (GY - v[1]) * sq) for k, v in q.items()}, 1, 0.55, True
-        if T_EGO_UP <= t < T_EGO_UP + 0.5:
-            return S.blend(S.prone_pose(GY, HX - 20), guard_pose(HX, t), smooth((t - T_EGO_UP) / 0.5)), 1, 0.9, False
         return fight_pose(name, HX, t), 1, 1.0, False
 
     if name == "OBSESSION":
+        tf, lo = T_FIN[name], T_LEAPS[name]
         if t < 0.35:
-            x = lerp(HX - 140, HX, smooth(t / 0.35))
-            return S.run_pose(GY, x, t * 2 * math.pi * 4, lean=26), 1, 1.1, False
+            return S.run_pose(GY, lerp(HX - 140, HX, smooth(t / 0.35)), t * 2 * math.pi * 4, lean=26), 1, 1.1, False
         if t < 13.0:
             return fight_pose(name, HX, t), 1, 1.1, False
         if t < T_OBS_DOWN:
@@ -551,38 +618,40 @@ def pose_of(name, t):
             u = smooth((t - T_OBS_DOWN) / 0.4)
             a = 0.35 + 0.65 * (random.Random(int(t * FPS) + 3).random() > 0.4)
             return S.blend(guard_pose(HX, t), S.kneel_pose(GY, HX), u), a, 0.6, False
-        if t < DROP + 0.4:                                  # esquiva-se a rolar para trás
+        if t < DROP + 0.4:                                  # rola para trás e escapa ao punho
             u = (t - DROP) / 0.4
             x = lerp(HX, HX - 70, smooth(u))
             q = S.offset(S.kneel_pose(GY, 0), x, -40 * math.sin(math.pi * u))
             return rot_pose(q, (x, GY - 25), -2 * math.pi * smooth(u)), 1, 1.1, False
-        if t < DROP + 0.75:
-            return S.blend(S.kneel_pose(GY, HX - 70), guard_pose(HX, t), smooth((t - DROP - 0.4) / 0.35)), 1, 1.1, False
-        if t < T_LEAP:
+        if t < DROP + 0.8:                                  # levanta-se ("NOT DONE YET.")
+            return S.blend(S.kneel_pose(GY, HX - 70), guard_pose(HX, t, 1), smooth((t - DROP - 0.4) / 0.4)), 1, 1.2, False
+        if t < lo:
             return fight_pose(name, HX, t), 1, 1.15, False
-        if t < T_FINAL + 0.05:                              # golpe final em dupla
-            u = (t - T_LEAP) / (T_FINAL - T_LEAP)
+        if t < tf + 0.05:                                   # golpe final
+            u = (t - lo) / (tf - lo)
             lift = 95 * math.sin(math.pi * clamp(u * 0.9))
             return leap_pose(lerp(HX - 10, HX + 5, u), lift, smooth((u - 0.5) / 0.5), CHEST), 1, 1.3, False
-        if t < T_FINAL + 0.5:
-            u = (t - T_FINAL - 0.05) / 0.45
-            p = leap_pose(HX + 5, 25 * (1 - u), 1 - u, CHEST)
-            return S.blend(p, S.hands_on_knees_pose(GY, HX - 10, t), smooth(u)), 1, 1.1, False
-        if t < 26.6:
-            return S.hands_on_knees_pose(GY, HX - 10, t, breath=1.3), 1, 0.9, False
-        if t < T_CHARGE:
-            return S.blend(S.hands_on_knees_pose(GY, HX - 10, t), guard_pose(HX - 10, t, 1),
-                           smooth((t - 26.6) / 0.35)), 1, 1.0, False
+        if t < tf + 0.45:
+            u = (t - tf - 0.05) / 0.4
+            return S.blend(leap_pose(HX + 5, 25 * (1 - u), 1 - u, CHEST), guard_pose(HX - 30, t), smooth(u)), 1, 1.1, False
+        xr = HX - 60
+        if t < T_RUN:
+            return S.blend(guard_pose(HX - 30, t), S.run_pose(GY, xr, 0, lean=14), smooth((t - tf - 0.45) / (T_RUN - tf - 0.45))), 1, 1.1, False
+        if t < T_ARRIVE + 0.35:                             # corre: o percurso avança
+            sc = scroll_o(t)
+            v = RUN_D * 1.5 / (T_ARRIVE - T_RUN) * 4 * clamp((t - T_RUN) / (T_ARRIVE - T_RUN)) * (1 - clamp((t - T_RUN) / (T_ARRIVE - T_RUN))) / 1.5
+            x = xr + 60 * smooth((t - T_ARRIVE) / 0.35) if t >= T_ARRIVE else xr
+            ph = 2 * math.pi * (sc / (S.run_speed(1.0)) + 0.9 * (t - T_RUN))
+            return S.run_pose(GY, x, ph, lean=10 + 16 * clamp(v / 600)), 1, 1.25, False
         if t < T_JUMP:
-            u = (t - T_CHARGE) / (T_JUMP - T_CHARGE)
-            x = lerp(HX - 10, B2X - 230, smooth(u) * 0.3 + u * 0.7)
-            return S.run_pose(GY, x, (t - T_CHARGE) * 2 * math.pi * 3.2, lean=24), 1, 1.25, False
-        u = (t - T_JUMP) / 0.65
-        x = B2X - 230 + 90 * u
+            return fight_pose(name, HX, t), 1, 1.2, False
+        u = (t - T_JUMP) / 0.65                             # salto contra o DREAMS (corte seco a meio)
+        x = HX + 40 * u
         lift = 110 * math.sin(math.pi * 0.5 * min(1.0, u * 1.2))
-        return leap_pose(x, lift, u, (x + 80, GY - 150 - lift * 0.6)), 1, 1.35, False
+        return leap_pose(x, lift, u, (HEAD[0], HEAD[1] - 10)), 1, 1.35, False
 
     # DISCIPLINE
+    tf, ld = T_FIN[name], T_LEAPS[name]
     if t < 0.5:
         return S.blend(S.stand_pose(lambda _: GY, HX), guard_pose(HX, t), smooth(t / 0.5)), 1, 0.85, False
     if t < 16.75:
@@ -593,39 +662,46 @@ def pose_of(name, t):
         return block_pose(HX, math.exp(-(t - T_BLOCK) / 0.12)), 1, 1.3, False
     if t < DROP + 0.5:
         return S.blend(block_pose(HX, 0), guard_pose(HX, t), smooth((t - T_BLOCK - 0.42) / 0.08)), 1, 1.1, False
-    if t < T_LEAP:
+    if t < ld:
         return fight_pose(name, HX, t), 1, 1.1, False
-    if t < T_FINAL + 0.05:
-        u = (t - T_LEAP) / (T_FINAL - T_LEAP)
+    if t < tf + 0.05:
+        u = (t - ld) / (tf - ld)
         lift = 95 * math.sin(math.pi * clamp(u * 0.9))
         return leap_pose(lerp(HX - 10, HX + 5, u), lift, smooth((u - 0.5) / 0.5), CHEST), 1, 1.3, False
-    if t < T_FINAL + 0.6:
-        u = (t - T_FINAL - 0.05) / 0.55
-        p = leap_pose(HX + 5, 25 * (1 - u), 1 - u, CHEST)
-        return S.blend(p, S.kneel_pose(GY, HX - 10), smooth(u)), 1, 1.1, False
-    p = S.blend(S.kneel_pose(GY, HX - 10), S.stand_pose(lambda _: GY, HX - 10), smooth((t - T_FINAL - 0.6) / 0.6))
-    if t > T_FINAL + 1.6:
+    if t < tf + 0.6:
+        u = (t - tf - 0.05) / 0.55
+        return S.blend(leap_pose(HX + 5, 25 * (1 - u), 1 - u, CHEST), S.kneel_pose(GY, HX - 10), smooth(u)), 1, 1.1, False
+    p = S.blend(S.kneel_pose(GY, HX - 10), S.stand_pose(lambda _: GY, HX - 10), smooth((t - tf - 0.6) / 0.5))
+    if t > tf + 1.15:
         p = S.arms_up(p, t, spread=0.9)
     return p, 1, 1.0, False
 
 
 THOUGHTS = {
-    "EGO": [(0.25, "TOO EASY."), (2.6, "WATCH THIS.", "R"), (8.7, "I DON'T NEED ANYONE."), (T_EGO_UP + 0.6, "FOCUS.")],
-    "OBSESSION": [(1.6, "MORE."), (9.0, "AGAIN. AGAIN.", "R"), (22.3, "MORE!", "R"), (26.95, "FINALLY.", "R")],
-    "DISCIPLINE": [(2.2, "SAME SPOT."), (12.5, "AGAIN."), (19.4, "SAME SPOT.")],
-    "MOTIVATION": [(0.3, "LET'S GO!"), (5.3, "SO TIRED..."), (8.4, "...NEXT TIME."), (T_MOT_BACK + 0.1, "WAIT FOR ME!")],
+    "EGO": [(0.25, "TOO EASY."), (2.6, "WATCH THIS.", "R"), (8.7, "I DON'T NEED ANYONE."), (13.25, "I'M THE BEST."),
+            (21.85, "LOOK AT ME!", "R")],
+    "OBSESSION": [(1.6, "MORE."), (8.7, "AGAIN. AGAIN.", "R"), (DROP + 0.45, "NOT DONE YET.", "R"),
+                  (T_ARRIVE + 0.1, "FINALLY.", "R")],
+    "DISCIPLINE": [(2.2, "SAME SPOT."), (12.5, "AGAIN."), (19.4, "SAME SPOT."), (26.2, "ONE MORE.")],
+    "MOTIVATION": [(0.3, "LET'S GO!"), (5.5, "KEEP GOING!"), (11.0, "SO TIRED..."), (T_MOT_SIT + 0.1, "...NEXT TIME."),
+                   (T_MOT_BACK, "WAIT FOR ME!")],
 }
 
 _HEADS = {}
 
 
 def heads_of(name):
+    """Cabeça por frame, para as falas: presa dentro das margens (nada cortado na borda) e, no EGO,
+    parada onde levou a pancada (a fala fica para trás quando ele voa)."""
     if name not in _HEADS:
         out, last = [], (X0, GY - 120)
         for f in range(int(DUR * FPS) + 2):
-            p = pose_of(name, f / FPS)[0]
+            t = f / FPS
+            if name == "EGO" and t >= T_EGO_HIT:
+                t = T_EGO_HIT - 1 / FPS
+            p = pose_of(name, t)[0]
             if p is not None:
-                last = p["head"]
+                last = (max(250.0, p["head"][0]), p["head"][1])
             out.append(last)
         _HEADS[name] = out
     return _HEADS[name]
@@ -737,7 +813,7 @@ def draw_label(ctx, name):
     draw_text(ctx, name, x, 38, 25, (*RED, 1.0), 2.4)
 
 
-def hp_bar(ctx, gctx, hp, t, pulse, label="FAILURE", col=BOSS, alpha=1.0, flash=0.0):
+def hp_bar(ctx, gctx, hp, t, pulse, label="FEARS", col=BOSS, alpha=1.0, flash=0.0):
     """Barra de vida por baixo do chão (onde o #004 tinha as milhas), alinhada à direita em BAR_R."""
     if alpha <= 0:
         return
@@ -748,8 +824,8 @@ def hp_bar(ctx, gctx, hp, t, pulse, label="FAILURE", col=BOSS, alpha=1.0, flash=
     x0 = x1 - 250
     wl = text_width(ctx, label, 22, 1.8)
     lx = x0 - 14 - wl
-    c = col if hp >= 20 or label != "FAILURE" else (1.0, 0.3, 0.55)
-    blink = 0.55 + 0.45 * math.cos(t * 18) if (hp < 20 and hp > 0 and label == "FAILURE") else 1.0
+    c = col if hp >= 20 or label != "FEARS" else (1.0, 0.3, 0.55)
+    blink = 0.55 + 0.45 * math.cos(t * 18) if (hp < 20 and hp > 0 and label == "FEARS") else 1.0
     draw_text(ctx, label, lx + 2, y + 2, 22, (0, 0, 0, 0.7 * alpha), 1.8)
     draw_text(ctx, label, lx, y, 22, (*c, alpha), 1.8)
     n, gap, bh = 10, 3, 18
@@ -902,15 +978,15 @@ def lane_shake(t, name, active, rnd):
     k = 0.0
     if 0 <= t < 0.9:
         k += 6 * (1 - t / 0.9)
-    evs = [(tc, 10 if kind != "swipe" else 5) for tc, kind in COUNTERS[name]]
+    evs = [(tc, 12 if kind in ("punch", "smash", "block") else 5) for tc, kind in COUNTERS[name]]
     evs += [(e["t"], 6 if e["big"] else 1.5) for e in ATK[name] if e["kind"] != "fast"]
-    if name in ("OBSESSION", "DISCIPLINE"):
-        evs += [(T_FINAL, 10), (T_BOOM, 12)]
-    for tt, s in evs:
+    if name in T_FIN:
+        evs += [(T_FIN[name], 10), (T_BOOMS[name], 12)]
+    if name == "EGO":
+        evs.append((T_EGO_LAND, 12))
+    for tt, s_ in evs:
         if 0 <= t - tt < 0.5:
-            k += s * math.exp(-(t - tt) / 0.12)
-    if name == "OBSESSION" and T_B2 <= t < T_B2 + 1.1:
-        k += 3
+            k += s_ * math.exp(-(t - tt) / 0.12)
     if t >= DROP and active:
         k += 2.2 * SYNC.pulse(t)
     return (rnd.uniform(-k, k), rnd.uniform(-k * 0.7, k * 0.7)) if k else (0.0, 0.0)
@@ -983,6 +1059,7 @@ def render(t, fi=0):
         p, pa, pg, frozen = pose_of(name, t)
         active = not frozen and p is not None
         lp = pulse if (t < DROP or active) else 0.25 * pulse
+        scr = scroll_o(t) if name == "OBSESSION" else 0.0
         for c in (ctx, gctx):
             c.save()
             c.translate(0, top)
@@ -999,35 +1076,32 @@ def render(t, fi=0):
         if BG == "CITY":
             draw_scene(ctx, gctx, i, col, lp, t, bi)
         else:
-            lanes_bg.OPTIONS[BG](ctx, gctx, i, col, lp, t, bi, LH, GY, DROP)
+            lanes_bg.OPTIONS[BG](ctx, gctx, i, col, lp, t, bi, LH, GY, DROP, scroll=scr)
         embers(ctx, gctx, t, col, lp, 40 + i, k=0.2 if tense > 0 else 1.0)
 
-        # monstro(s)
-        light = 0.0
-        if name == "OBSESSION" and t >= T_B2:
-            g2 = B.geometry(GY, **boss2_params(t))
-            e2 = 0.0 if t < T_B2 + 0.8 else 1.5 * math.exp(-(t - T_B2 - 0.8) / 0.25) + 0.9 + 0.3 * lp
-            B.draw(ctx, gctx, g2, BOSS2, glow=0.7 + 0.6 * lp, eyes=e2, eye_col=EYE2, seed=3)
-            dust(ctx, gctx, t, B2X - 120, B2X + 150, T_B2, 6 + i, BOSS2, n=40, life=1.2)
-        exploded = name in ("OBSESSION", "DISCIPLINE") and t >= T_BOOM
-        if not exploded:
-            bp = boss_params(name, t)
-            g = B.geometry(GY, **bp)
+        # ---- monstros: FEARS (e DREAMS na faixa da OBSESSION)
+        tb = T_BOOMS.get(name, 99)
+        tf = T_FIN.get(name, 99)
+        for c in (ctx, gctx):                               # o mundo desliza com o percurso
+            c.save()
+            c.translate(-scr, 0)
+        if t < tb:
+            g = B.geometry(GY, **boss_params(name, t))
             eyes = 0.0 if t < 0.5 else 1.6 * math.exp(-(t - 0.5) / 0.25) + 0.9 + 0.35 * lp
             if tense > 0:
                 eyes = 1.4
-            spread = smooth((t - T_FINAL) / (T_BOOM - T_FINAL)) if (name in ("OBSESSION", "DISCIPLINE") and t >= T_FINAL) else 0
-            fw = boss_flash(name, t)
+            spread = smooth((t - tf) / (tb - tf)) if t >= tf else 0.0
+            fw = boss_flash(fears_events(name), t)
             bcol = tuple(lerp(v, 1.0, fw) for v in BOSS)
             B.draw(ctx, gctx, g, bcol, glow=(0.75 + 0.6 * lp) * (1 + 0.6 * spread) + 1.5 * fw, eyes=eyes, eye_col=EYE,
-                   crack=crack_level(name, t), crack_col=COL["DISCIPLINE"] if name != "OBSESSION" else COL["OBSESSION"],
+                   crack=crack_level(name, t), crack_col=COL["OBSESSION"] if name == "OBSESSION" else COL["DISCIPLINE"],
                    spread=spread, crack_top=True, seed=7 + i)
         else:
-            gb = B.geometry(GY, **boss_params(name, T_BOOM - 0.01))
-            B.fragments(ctx, gctx, gb, t - T_BOOM, 11 + i, [BOSS, LIGHT, col, (0.8, 0.6, 1.0)], n=90, life=1.4)
-            light = smooth((t - T_BOOM) / 0.5)
+            gb = B.geometry(GY, **boss_params(name, tb - 0.01))
+            B.fragments(ctx, gctx, gb, t - tb, 11 + i, [BOSS, LIGHT, col, (0.8, 0.6, 1.0)], n=90, life=1.4)
+            light = smooth((t - tb) / 0.4)
             if name == "OBSESSION":
-                light *= 1 - 0.85 * smooth((t - T_B2) / 0.8)
+                light *= 1 - smooth((t - tb - 0.6) / 1.2)
             if light > 0.01:
                 cx, cy = CHEST[0] + 20, GY - 90
                 rad = 80 + 600 * light
@@ -1036,8 +1110,40 @@ def render(t, fi=0):
                 rg.add_color_stop_rgba(0.35, *col, 0.22 * light)
                 rg.add_color_stop_rgba(1, *col, 0)
                 ctx.set_source(rg)
-                ctx.paint()
+                ctx.rectangle(cx - rad, -50, 2 * rad, LH + 100)
+                ctx.fill()
                 neon.god_rays(ctx, gctx, cx, cy, 0.7 * light, t, col=LIGHT, n=16, length=900, seed=4 + i)
+        if name in T_FIN:
+            neon.speed_lines(ctx, gctx, CHEST[0], CHEST[1], (t - tf) / 0.5, LIGHT, 23 + i, n=24)
+            neon.shockwave(ctx, gctx, BX, GY, (t - tb) / 0.8, LIGHT, 0.6)
+        for c in (ctx, gctx):
+            c.restore()
+        if name == "OBSESSION" and t >= T_RUN:
+            gd = B.geometry(GY, **dreams_params(t))
+            if gd["x"] < W + 300:
+                ed = 0.8 + 0.3 * lp
+                if t >= T_ARRIVE - 0.1:
+                    ed += 1.5 * math.exp(-(t - T_ARRIVE + 0.1) / 0.25)
+                fw = boss_flash([e for e in ATK[name] if e["t"] > T_ARRIVE], t)
+                dcol = tuple(lerp(v, 1.0, fw) for v in DREAMS)
+                B.draw(ctx, gctx, gd, dcol, glow=0.8 + 0.6 * lp + 1.5 * fw, eyes=ed, eye_col=DREAMS_EYE, seed=3)
+            # riscos de velocidade enquanto corre
+            v = clamp(4 * (scr / RUN_D) * (1 - scr / RUN_D) * 1.2) if t < T_ARRIVE else 0.0
+            if v > 0.02:
+                rr = random.Random(77)
+                for _ in range(14):
+                    y = rr.uniform(20, GY - 10)
+                    ln = rr.uniform(90, 240)
+                    x = (rr.uniform(0, W + 400) - scr * rr.uniform(1.6, 2.4)) % (W + 400) - 200
+                    for c, wd, a in ((gctx, 4, 0.35), (ctx, 1.6, 0.25)):
+                        lg = cairo.LinearGradient(x, 0, x + ln, 0)
+                        lg.add_color_stop_rgba(0, *col, a * v)
+                        lg.add_color_stop_rgba(1, *col, 0)
+                        c.set_source(lg)
+                        c.set_line_width(wd)
+                        c.move_to(x, y)
+                        c.line_to(x + ln, y)
+                        c.stroke()
         if 0 <= t < 0.7:                                    # racha no chão de onde saem
             a = 1 - t / 0.7
             for c, wd in ((gctx, 10), (ctx, 3)):
@@ -1051,20 +1157,24 @@ def render(t, fi=0):
             if kind == "smash":
                 dust(ctx, gctx, t, HX - 80, HX + 40, tc, 20 + i, BOSS, n=30, life=0.8)
                 neon.shockwave(ctx, gctx, HX - 15, GY, (t - tc) / 0.5, BOSS, 0.25)
-            if kind == "swipe" and 0 <= t - tc < 0.25:            # rasto da patada
+            if kind == "swipe" and 0 <= t - tc < 0.25:
                 a = 1 - (t - tc) / 0.25
                 for c, wd in ((gctx, 18), (ctx, 4)):
                     c.set_source_rgba(*BOSS, 0.7 * a)
                     c.set_line_width(wd)
                     c.arc(BX - 40, GY - 150, 150, math.pi * 0.62, math.pi * 1.05)
                     c.stroke()
+            if kind == "punch" and 0 <= t - tc < 0.45:      # pancada no EGO
+                ring.burst(ctx, gctx, HX + 8, GY - 95, t - tc, 4242, [BOSS, (1, 1, 1), col], n=40,
+                           speed=(250, 900), life=0.45, grav=200, size=(2, 5))
+                neon.speed_lines(ctx, gctx, HX + 8, GY - 95, (t - tc) / 0.35, (1, 1, 1), 31, n=18)
+        if name == "EGO":
+            dust(ctx, gctx, t, XE_LAND - 90, XE_LAND + 60, T_EGO_LAND, 33, col, n=40, life=1.0, power=1.1)
+            neon.shockwave(ctx, gctx, XE_LAND, GY, (t - T_EGO_LAND) / 0.5, col, 0.3)
         if name == "DISCIPLINE":
             neon.shockwave(ctx, gctx, HX, GY, (t - T_BLOCK) / 0.6, col, 0.4)
             neon.speed_lines(ctx, gctx, HX + 10, GY - 110, (t - T_BLOCK) / 0.4, col, 17, n=22)
             dust(ctx, gctx, t, HX - 60, HX + 60, T_BLOCK, 22, col, n=34, life=0.8, power=1.2)
-        if name in ("OBSESSION", "DISCIPLINE"):
-            neon.speed_lines(ctx, gctx, CHEST[0], CHEST[1], (t - T_FINAL) / 0.5, LIGHT, 23 + i, n=24)
-            neon.shockwave(ctx, gctx, BX, GY, (t - T_BOOM) / 0.8, LIGHT, 0.6)
         if t >= DROP and active:                            # partículas em cada batida
             for b in BEATS:
                 if 0 <= t - b < 0.6 and DROP <= b:
@@ -1072,26 +1182,32 @@ def render(t, fi=0):
                     ring.burst(ctx, gctx, rr.uniform(SAFE_L, BAR_R), GY, t - b, int(b * 1000) + i, [col, LIGHT],
                                n=8, speed=(80, 220), life=0.6, grav=-60, size=(1.2, 2.4), alpha=0.8)
 
-        # rastos de sprint
-        def streak(x0, x1, a):
-            if a <= 0:
-                return
-            for c, wd, k in ((gctx, 26, 0.8), (ctx, 8, 0.55)):
-                lg = cairo.LinearGradient(x0, 0, x1, 0)
-                lg.add_color_stop_rgba(0, *col, 0)
-                lg.add_color_stop_rgba(1, *col, a * k)
-                c.set_source(lg)
-                c.set_line_width(wd)
-                c.move_to(x0, GY - 45)
-                c.line_to(x1, GY - 45)
-                c.stroke()
-        if name == "OBSESSION" and T_CHARGE <= t < T_JUMP + 0.6:
-            x = pose_of(name, t)[0]["hip"][0]
-            streak(x - 200, x - 10, 0.8)
-
+        # ---- boneco
         if p is not None:
-            S.draw_figure(ctx, p, color=col, glow=(*col, pg * (1 + 0.6 * lp)), gctx=gctx, alpha=pa)
-            if name == "MOTIVATION" and 4.5 < t < T_MOT_OUT:
+            broken = name == "EGO" and t >= T_EGO_LAND
+            a_fig = pa
+            if broken:                                      # néon a falhar
+                rf = random.Random(int(t * FPS) * 3 + 1).random()
+                a_fig = 0.35 if rf < 0.25 else (0.7 if rf < 0.45 else 1.0)
+            S.draw_figure(ctx, p, color=col, glow=(*col, pg * (1 + 0.6 * lp)), gctx=gctx, alpha=a_fig)
+            if broken:                                      # partido: falhas nos membros, faíscas e X nos olhos
+                for a_, b_ in (("neck", "hip"), ("hip", "kneeL"), ("elbR", "handR"), ("kneeR", "footR")):
+                    ax, ay = p[a_]
+                    bx, by = p[b_]
+                    mx, my = (ax + bx) / 2, (ay + by) / 2
+                    dx, dy = bx - ax, by - ay
+                    n = math.hypot(dx, dy) or 1
+                    nx, ny = -dy / n * 7, dx / n * 7
+                    ctx.set_source_rgba(0, 0, 0, 1)
+                    ctx.set_line_width(5)
+                    ctx.move_to(mx - nx, my - ny)
+                    ctx.line_to(mx + nx, my + ny)
+                    ctx.stroke()
+                    ph_ = (t * 2.2 + mx * 0.01) % 1
+                    ring.burst(ctx, gctx, mx, my, ph_ * 0.5, int(mx) + int(t * 2.2), [col, (1, 1, 1)], n=5,
+                               speed=(40, 140), life=0.5, grav=200, size=(1, 2))
+                S.draw_x_eyes(ctx, p["head"], size=S.HEAD_R * 0.3, alpha=a_fig)
+            if name == "MOTIVATION" and 9.9 < t < T_MOT_OUT:
                 for j in range(3):
                     age = (t * 1.6 + j / 3) % 1
                     hx, hy = p["head"]
@@ -1099,18 +1215,30 @@ def render(t, fi=0):
                     ctx.arc(hx + 6 + 12 * age * (1 if j % 2 else -0.5), hy - 8 + 34 * age * age, 2.4, 0, 2 * math.pi)
                     ctx.fill()
         impacts(ctx, gctx, name, t, col)
+        if name == "EGO" and T_EGO_LAND <= t < T_EGO_LAND + 1.6:   # "K.O."
+            age = t - T_EGO_LAND
+            a = clamp(age / 0.08) * (1 - smooth((age - 1.2) / 0.4))
+            sc = neon.pop(age, 0.25) * 1.15
+            for c in (ctx, gctx):
+                c.save()
+                c.translate(380, GY - 115)
+                c.rotate(-0.08)
+                c.scale(sc, sc)
+            draw_text(ctx, "K.O.", 3, 4, 78, (0, 0, 0, 0.8 * a), 4, "center")
+            draw_text(gctx, "K.O.", 0, 0, 78, (1.0, 0.25, 0.2, a), 4, "center")
+            draw_text(ctx, "K.O.", 0, 0, 78, (1.0, 0.85, 0.3, a), 4, "center")
+            for c in (ctx, gctx):
+                c.restore()
         f = int(round(t * FPS))
         draw_thoughts(ctx, gctx, THOUGHTS[name], t, f, heads_of(name), lambda x: GY, rnd, FPS, col=col,
                       pulse=lp, back=90, rise=26)
         for c in (ctx, gctx):
             c.restore()
 
-        # escurecer quem caiu / tensão
+        # ---- escurecer quem caiu / tensão, flashes, halo da batida
         dim = 0.22 if frozen else 0.0
         if tense > 0 and name != "OBSESSION":
             dim = max(dim, 0.45 * tense)
-        if name in ("EGO", "MOTIVATION") and t >= T_B2:
-            dim = max(dim, 0.25 * ramp(t, T_B2, T_B2 + 0.6))
         if dim > 0:
             ctx.set_source_rgba(0, 0, 0, dim)
             ctx.paint()
@@ -1121,14 +1249,16 @@ def render(t, fi=0):
         fl = 0.0
         if name == "DISCIPLINE" and 0 <= t - T_BLOCK < 0.3:
             fl = 0.4 * math.exp(-(t - T_BLOCK) / 0.08)
-        if name in ("OBSESSION", "DISCIPLINE"):
-            for tt, s in ((T_FINAL, 0.3), (T_BOOM, 0.5)):
+        if name == "EGO" and 0 <= t - T_EGO_HIT < 0.3:
+            fl = 0.35 * math.exp(-(t - T_EGO_HIT) / 0.07)
+        if name in T_FIN:
+            for tt, s_ in ((tf, 0.3), (tb, 0.5)):
                 if 0 <= t - tt < 0.3:
-                    fl = max(fl, s * math.exp(-(t - tt) / 0.08))
+                    fl = max(fl, s_ * math.exp(-(t - tt) / 0.08))
         if fl > 0.01:
             ctx.set_source_rgba(1, 0.97, 0.9, fl)
             ctx.paint()
-        if lp > 0:                                          # halo da cor em cada batida
+        if lp > 0:
             a = (0.06 if t < DROP else 0.14) * lp
             for c, al in ((ctx, a), (gctx, a * 2.2)):
                 lg = cairo.LinearGradient(0, 0, 0, LH)
@@ -1139,19 +1269,20 @@ def render(t, fi=0):
                 c.set_source(lg)
                 c.paint()
         draw_label(ctx, name)
-        # barra de vida da faixa
-        if name == "OBSESSION" and t >= T_B2 + 0.3:
-            hp_bar(ctx, gctx, 100 * smooth((t - T_B2 - 0.4) / 0.9), t, lp, label="MORE", col=BOSS2,
-                   alpha=clamp((t - T_B2 - 0.3) / 0.2))
+        # ---- barra de vida da faixa
+        if name == "OBSESSION" and t >= T_ARRIVE - 1.0:
+            fl_d = max([math.exp(-(t - e["t"]) / 0.08) for e in ATK[name] if e["t"] > T_ARRIVE and 0 <= t - e["t"] < 0.3] or [0])
+            hp_bar(ctx, gctx, dreams_hp(t), t, lp, label="DREAMS", col=DREAMS,
+                   alpha=clamp((t - T_ARRIVE + 1.0) / 0.2), flash=fl_d)
         else:
-            a = 1.0 if not (name in ("OBSESSION", "DISCIPLINE") and t >= T_BOOM) else 1 - clamp((t - T_BOOM - 0.6) / 0.4)
-            if name == "DISCIPLINE" and t >= T_BOOM + 1.0:
+            a = 1.0 if t < tb else 1 - clamp((t - tb - 0.6) / 0.4)
+            if name == "DISCIPLINE" and t >= tb + 1.0:
                 a = 0.0
-            hit_fl = max([math.exp(-(t - e["t"]) / 0.08) for e in ATK[name] if 0 <= t - e["t"] < 0.3] or [0])
-            hp_bar(ctx, gctx, hp_at(name, t), t, lp, alpha=a, flash=hit_fl)
-            if name == "DISCIPLINE" and t >= T_BOOM + 0.8:
-                a2 = clamp((t - T_BOOM - 0.8) / 0.2)
-                sc = neon.pop(t - T_BOOM - 0.8, 0.3)
+            hit_fl = max([math.exp(-(t - e["t"]) / 0.08) for e in fears_events(name) if 0 <= t - e["t"] < 0.3] or [0])
+            hp_bar(ctx, gctx, hp_at(name, t), t, lp, label="FEARS", alpha=a, flash=hit_fl)
+            if name == "DISCIPLINE" and t >= tb + 0.6:
+                a2 = clamp((t - tb - 0.6) / 0.2)
+                sc = neon.pop(t - tb - 0.6, 0.3)
                 ctx.save()
                 ctx.translate(BAR_R - 130, LH - 16)
                 ctx.scale(sc, sc)
@@ -1174,11 +1305,32 @@ def render(t, fi=0):
     fctx = cairo.Context(final)
     fctx.set_source_rgb(0, 0, 0)
     fctx.paint()
+    fctx.save()
     fctx.translate(W / 2, H * 0.45)
     fctx.scale(z, z)
     fctx.translate(-W / 2, -H * 0.45)
     fctx.set_source_surface(surf, 0, 0)
     fctx.paint()
+    fctx.restore()
+    cz, cx, cy = cam_zoom(t)
+    if cz > 1.001:                                          # zoom só na zona das faixas
+        fctx.save()
+        fctx.rectangle(0, LANE_TOP, W, LANE_BOTTOM - LANE_TOP)
+        fctx.clip()
+        fctx.set_source_rgb(0, 0, 0)
+        fctx.paint()
+        fctx.translate(cx, cy)
+        fctx.scale(cz * z, cz * z)
+        fctx.translate(-cx, -cy)
+        fctx.set_source_surface(surf, 0, 0)
+        fctx.paint()
+        fctx.restore()
+        fctx.set_source_rgba(min(1, 0.42 + 0.35 * pulse), 0.07, 0.07, 0.95)     # moldura da zona com zoom
+        fctx.set_line_width(3)
+        for y in (LANE_TOP, LANE_BOTTOM):
+            fctx.move_to(0, y)
+            fctx.line_to(W, y)
+        fctx.stroke()
     fx.add_grain(final, 2.5, seed=fi)
     return final
 
@@ -1224,7 +1376,8 @@ def main():
     ensure_font()
     os.makedirs(OUT, exist_ok=True)
     print("BPM", SYNC.bpm, "offset música", round(SYNC.offset, 3), "drop", DROP,
-          "| final", round(T_FINAL, 2), "explosão", round(T_BOOM, 2))
+          "| finais", {n: round(v, 2) for n, v in T_FIN.items()}, "explosões", {n: round(v, 2) for n, v in T_BOOMS.items()},
+          "| EGO KO", round(T_EGO_HIT, 2), "| corrida", round(T_RUN, 2), "->", round(T_ARRIVE, 2))
     if "--sheet" in sys.argv:
         print(sheet())
         return
