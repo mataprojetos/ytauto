@@ -174,7 +174,10 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separados e prontos a copiar:
 1. **Título**: **frase introspetiva sobre o tema que se aplique a outras coisas da vida** (sem descrever a cena, sem números do vídeo), + emoji + 2–3 hashtags; **máximo 100 caracteres**, contar antes de entregar (decisão do dono, 05/12/2026, #009: "Most dreams don't die from failing. They die at the edge."; antes era "A vs B vs C…: <prova>").
 2. **Descrição** (uma linha curta por personagem com o que lhe aconteceu, "Only one…", pergunta final "Which one are you? 👇", hashtags).
-3. **Etiquetas** (separadas por vírgulas, incluir "ThePsychArena").
+3. **Etiquetas** (separadas por vírgulas, incluir "ThePsychArena"). **Listas grandes** (pedido do dono, 08/12/2026):
+   ~30 etiquetas, a encher até ~470–495 dos 500 caracteres do YouTube (contar antes: cada etiqueta com espaços
+   conta +2 pelas aspas, mais as vírgulas); misturar tema do vídeo, personagens, mindset/self improvement,
+   formato (stickman animation, shorts) e "ThePsychArena". Exemplo: `out/011_boss_post.md` (32 etiquetas, 472).
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
 Mais: vídeo sem música + pré-visualização com música, capa (`out/NNN_thumb.jpg`) e o segundo da música a usar na app.
 Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post.md`.
