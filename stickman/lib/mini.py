@@ -285,3 +285,79 @@ def hop(t, t0, dur, a, b, height):
     k = clamp((t - t0) / dur)
     e = smooth(k)
     return lerp(a[0], b[0], e), lerp(a[1], b[1], e) - height * 4 * k * (1 - k), k
+
+
+# ---------- extras (#014 lessons2) ----------
+def run(ph, amp=42):
+    """Corrida: tronco inclinado, cotovelos dobrados, joelho de trás muito dobrado."""
+    s, c = math.sin(ph), math.cos(ph)
+    return pose(torso=16, head=-10, lh=amp * s + 8, rh=-amp * s + 8, lk=12 + 85 * max(0, c), rk=12 + 85 * max(0, -c),
+                ls=-amp * 1.1 * s, rs=amp * 1.1 * s, le=95, re=95)
+
+
+def fall_fwd():
+    """Deitado de barriga para baixo, braços à frente (a amparar)."""
+    return pose(torso=86, head=-18, ls=-12, le=12, rs=-28, re=18, lh=-84, lk=12, rh=-78, rk=28)
+
+
+def trip():
+    """A tropeçar: tronco para a frente, braços a esticar."""
+    return pose(torso=45, head=-15, ls=60, le=10, rs=35, re=15, lh=-35, lk=40, rh=20, rk=10)
+
+
+def flag(ctx, x, y, a, lit, wave=0.0):
+    """Bandeira num mastro com base em (x, y); lit 0..1 acende-a a dourado."""
+    if lit > 0:
+        halo(ctx, x + 30, y - 60, 200 * (0.6 + 0.4 * lit), 0.35 * lit, (1.0, 0.85, 0.45))
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_source_rgba(0.9, 0.9, 0.9, a)
+    ctx.set_line_width(5)
+    ctx.move_to(x, y)
+    ctx.line_to(x, y - 150)
+    ctx.stroke()
+    wv = math.sin(wave * 6) * 4
+    ctx.move_to(x, y - 150)
+    ctx.curve_to(x + 25, y - 160 + wv, x + 45, y - 135 - wv, x + 70, y - 140)
+    ctx.line_to(x + 70, y - 92)
+    ctx.curve_to(x + 45, y - 87 - wv, x + 25, y - 112 + wv, x, y - 102)
+    ctx.close_path()
+    col = (lerp(0.9, 1.0, lit), lerp(0.9, 0.82, lit), lerp(0.9, 0.35, lit))
+    ctx.set_source_rgba(*col, a * (0.25 + 0.75 * lit))
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*col, a)
+    ctx.set_line_width(3.5)
+    ctx.stroke()
+
+
+def firework(ctx, x, y, age, rgb, seed=0, n=18, r=110, rise=160):
+    """Fogo de artifício: foguete sobe 0,28 s até (x, y) e explode em riscos com gravidade (age em s)."""
+    if age < 0:
+        return
+    tr = 0.28
+    if age < tr:
+        k = age / tr
+        yy = y + rise * (1 - smooth(k))
+        ctx.set_source_rgba(*rgb, 0.8)
+        ctx.set_line_width(3)
+        ctx.move_to(x, yy)
+        ctx.line_to(x, yy + 40)
+        ctx.stroke()
+        return
+    a = age - tr
+    if a > 1.1:
+        return
+    fade = 1 - clamp(a / 1.1)
+    if a < 0.12:
+        halo(ctx, x, y, 90, 0.45 * (1 - a / 0.12), rgb)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for i in range(n):
+        ang = 2 * math.pi * i / n + seed * 0.37
+        sp = r * (0.85 + 0.25 * math.sin(i * 2.7 + seed))
+        d1 = sp * (1 - math.exp(-a * 5))
+        d0 = sp * (1 - math.exp(-max(0, a - 0.09) * 5))
+        g1, g0 = 60 * a * a, 60 * max(0, a - 0.09) ** 2
+        ctx.set_source_rgba(*rgb, 0.95 * fade)
+        ctx.set_line_width(4)
+        ctx.move_to(x + math.cos(ang) * d0, y + math.sin(ang) * d0 + g0)
+        ctx.line_to(x + math.cos(ang) * d1, y + math.sin(ang) * d1 + g1)
+        ctx.stroke()
