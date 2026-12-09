@@ -170,13 +170,16 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Lições: Talker vs Doer · comfort zone (círculo de luz maior) · big leaps vs small steps (chegada ao topo no drop
   14,69 s) · your circle (puxado vs levantado em ombros) · quit before the reward (diamante) · focus (lanterna e bandeira).
   33,3 s, render ~1 min (4 processos).
-- **#014 lessons2 (sequela do #013, `videos/014_lessons2.py`, 09/12/2026)**: mesmo formato/estilo, 6 lições de 11,5
-  batidas da Stakillaz (~5,34 s; música aos 3,97 s, drop 17,00 s = contador "DAY" dispara na lição 4). Contadores pequenos
-  por baixo da frase (a cena devolve o texto; fica fixo no ecrã). Lições: Busy vs Productive (roda de hamster vs
-  bandeira) · view vs climb (multidão, montanha, nascer do sol) · chapter 1 vs 20 (zoom a recuar, rasto de pegadas a
-  acender) · habits/future self (DAY 1→365, silhueta tracejada fica sólida) · fall 7 stand 8 (mundo a deslizar,
-  obstáculos) · work in silence (megafone com ondas vs torre que se acende + fogo de artifício). 32,5 s, render ~1 min.
-  Novos em `lib/mini.py`: `run`, `trip`, `fall_fwd`, `flag`, `firework`.
+- **#014 lessons2 (sequela do #013, `videos/014_lessons2.py`, 09/12/2026)**: o dono rejeitou a v1 (lições
+  "busy vs productive", "view vs climb"…: pouco visuais) e pediu **lições mais visuais e trocadilhos com palavras**.
+  v2 (seleção aprovada pelo dono): icebergue (gancho: a câmara desce e revela FAILURES / LATE NIGHTS / DOUBT /
+  PRACTICE; "They see the success. / Not the road to get there.") · IMPOSSIBLE -> I'M POSSIBLE (apóstrofo encaixa) ·
+  escada na parede errada -> parede certa com nascer do sol · NOWHERE -> NOW HERE (letras rebentam no drop 17,00 s) ·
+  ampulheta (areia sobe, parte o vidro; contador 0:04→0:01) · CAN'T -> CAN (T gigante tomba com um pontapé).
+  **Palavras como blocos físicos**: Oswald Bold esticada na vertical (`glyph(..., sy=2)`, enchimento escuro + contorno
+  branco, `lit` acende a dourado), `layout`/`fit` para medir. O dono rejeitou um trocadilho fora do tema do canal
+  (STRESSED -> DESSERTS): os trocadilhos têm de ser de mindset/disciplina. Stakillaz aos 3,97 s, 11,5 batidas por
+  lição (~5,34 s), 32,5 s. Novos em `lib/mini.py` (v1): `run`, `trip`, `fall_fwd`, `flag`, `firework`.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
