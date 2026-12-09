@@ -161,6 +161,16 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   quando há várias frases finais, ir somando linhas no ecrã em vez de trocar; foco de teatro em quem fala;
   manter títulos abaixo de ~y 230 (zona tapada pelos telemóveis).
 
+- **Formato MINI-LIÇÕES (#013 lessons, `videos/013_lessons.py`, pedido do dono 09/12/2026)**: 6 mini-lições de vida
+  de ~5,4 s (7,5 batidas da X-COOL), estilo **minimalista**: fundo preto puro, bonecos brancos simples (`lib/mini.py`:
+  poses por ângulos, `blend`, IK de 2 ossos com `reach` para mãos a agarrar pontos, `hop` em arco, `light_pool`,
+  `balloon` sem texto, `block`, `sparkle`, `halo`), frase curta em cima em Inter Light ~42 px (centro x 500, y 400),
+  brilho subtil `add_glow_hq` fraco, pulsação ligeira (zoom 0,6 % antes do drop, 1,2 % depois). Transições por fade
+  rápido a preto (0,14 s). **Loop perfeito**: depois da lição 6 volta à cena 1 e o último frame é o frame 0.
+  Lições: Talker vs Doer · comfort zone (círculo de luz maior) · big leaps vs small steps (chegada ao topo no drop
+  14,69 s) · your circle (puxado vs levantado em ombros) · quit before the reward (diamante) · focus (lanterna e bandeira).
+  33,3 s, render ~1 min (4 processos).
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
