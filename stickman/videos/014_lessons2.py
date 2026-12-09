@@ -1,11 +1,12 @@
-"""#014 lessons2: sequela do #013 — 6 mini-lições novas, mesmo estilo MINIMALISTA (fundo preto, bonecos brancos,
-frase fina por cima, pulsação ligeira, loop perfeito).
+"""#014 lessons2 v2: sequela do #013 — 6 mini-lições com trocadilhos e metáforas visuais, estilo MINIMALISTA
+(fundo preto, bonecos brancos, frase fina por cima, letras gigantes como blocos físicos, pulsação ligeira, loop perfeito).
 
-    python3 stickman/videos/014_lessons2.py            # render completo -> out/lessons2_v1.mp4 + preview com música
+    python3 stickman/videos/014_lessons2.py            # render completo -> out/lessons2_v2.mp4 + preview com música
     python3 stickman/videos/014_lessons2.py --sheet    # só a folha de controlo
 
-Loop perfeito: o último frame é o frame 0 (volta à cena 1). Música de referência: Stakillaz a começar aos 3,97 s
-(drop da música 20,97 s -> 17,00 s do vídeo = o contador "DAY" dispara na lição 4).
+Ordem (aprovada pelo dono): icebergue · IMPOSSIBLE -> I'M POSSIBLE · escada na parede certa · NOWHERE -> NOW HERE
+(rebenta no drop 17,00 s) · ampulheta · CAN'T -> CAN. Loop: volta à ponta do icebergue (último frame = frame 0).
+Música de referência: Stakillaz a começar aos 3,97 s.
 """
 import math
 import os
@@ -20,7 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from lib import fx  # noqa: E402
 from lib import mini as M  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
-from lib.core import FPS, H, THIN, W, clamp, draw_text, ensure_font, lerp, pchip, ramp, smooth  # noqa: E402
+from lib.core import FONT, FPS, H, THIN, W, clamp, draw_text, ensure_font, lerp, pchip, ramp, smooth  # noqa: E402
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "out")
@@ -38,12 +39,12 @@ CX = 500
 TY = 400
 
 PHRASES = [
-    ["Busy is not productive."],
-    ["Everyone wants the view.", "Few want the climb."],
-    ["Don't compare your chapter 1", "to their chapter 20."],
-    ["Your habits build", "your future self."],
-    ["Fall seven times,", "stand up eight."],
-    ["Work in silence.", "Let success make the noise."],
+    ["They see the success.", "Not the road to get there."],
+    ["It's all in how you read it."],
+    ["Climb the right wall."],
+    ["Stop waiting for somewhere."],
+    ["Time won't wait for you."],
+    ["Remove one letter.", "Change everything."],
 ]
 WARM = (1.0, 0.82, 0.42)
 
@@ -63,465 +64,700 @@ def pulse(t):
     return sync().pulse(t) * k * env
 
 
-def path_pts(pts, step):
-    """Pontos igualmente espaçados ao longo de uma polilinha + direção."""
-    out = []
-    acc = 0.0
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        d = math.hypot(x1 - x0, y1 - y0)
-        if d < 1e-6:
-            continue
-        ux, uy = (x1 - x0) / d, (y1 - y0) / d
-        s = acc
-        while s < d:
-            out.append((x0 + ux * s, y0 + uy * s, ux, uy))
-            s += step
-        acc = s - d
-    return out
+# ---------------------------------------------------------------- palavras físicas (letras como blocos)
+def _font(ctx, size):
+    ctx.select_font_face(FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(size)
 
 
-def along(pts, k):
-    """Ponto na fração k (0..1) do comprimento de uma polilinha."""
-    segs = [math.hypot(b[0] - a[0], b[1] - a[1]) for a, b in zip(pts, pts[1:])]
-    L = sum(segs) * clamp(k)
-    for (a, b), d in zip(zip(pts, pts[1:]), segs):
-        if L <= d:
-            e = L / max(d, 1e-6)
-            return lerp(a[0], b[0], e), lerp(a[1], b[1], e), (b[0] - a[0]) / d, (b[1] - a[1]) / d
-        L -= d
-    a, b = pts[-2], pts[-1]
-    d = segs[-1]
-    return b[0], b[1], (b[0] - a[0]) / d, (b[1] - a[1]) / d
+def layout(ctx, text, size, cx, spacing=6):
+    """Posições x de cada letra de uma palavra centrada em cx. Devolve [(ch, x, adv)], largura."""
+    _font(ctx, size)
+    advs = [ctx.text_extents(ch).x_advance for ch in text]
+    w = sum(advs) + spacing * (len(text) - 1)
+    out, x = [], cx - w / 2
+    for ch, a in zip(text, advs):
+        out.append((ch, x, a))
+        x += a + spacing
+    return out, w
 
 
-# ---------------------------------------------------------------- cena 1: Busy vs Productive
-def scene1(ctx, u, pk):
-    G = 1380
-    M.ground(ctx, G)
-    # roda de hamster gigante
-    cx, cy, R = 255, 1110, 200
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    ctx.set_source_rgba(0.75, 0.75, 0.75, 0.6)
-    ctx.set_line_width(6)
-    for dx in (-85, 85):
-        ctx.move_to(cx, cy)
-        ctx.line_to(cx + dx, G)
-    ctx.stroke()
-    rot = -u * 7.5
-    ctx.set_source_rgba(0.9, 0.9, 0.9, 0.85)
-    ctx.set_line_width(5)
-    ctx.arc(cx, cy, R, 0, 2 * math.pi)
-    ctx.stroke()
-    ctx.set_line_width(2)
-    ctx.set_source_rgba(0.9, 0.9, 0.9, 0.35)
-    ctx.arc(cx, cy, R - 14, 0, 2 * math.pi)
-    ctx.stroke()
-    for k in range(10):
-        a = rot + k * math.pi / 5
-        ctx.move_to(cx, cy)
-        ctx.line_to(cx + math.cos(a) * (R - 14), cy + math.sin(a) * (R - 14))
-        ctx.stroke()
-        ctx.set_line_width(4)
-        ctx.move_to(cx + math.cos(a) * (R - 14), cy + math.sin(a) * (R - 14))
-        ctx.line_to(cx + math.cos(a) * R, cy + math.sin(a) * R)
-        ctx.stroke()
-        ctx.set_line_width(2)
-    ctx.arc(cx, cy, 9, 0, 2 * math.pi)
-    ctx.fill()
-    # corredor (corre sem sair do sítio)
-    s = 0.8
-    J = M.draw_fig(ctx, cx + 4, cy + R - 16, M.run(u * 17), f=1, s=s, bright=0.95)
-    for k in range(3):     # riscos de esforço atrás
-        a = (u * 3 + k / 3) % 1
-        y = J["sh"][1] + 10 + k * 40
-        ctx.set_source_rgba(1, 1, 1, 0.35 * (1 - a))
-        ctx.set_line_width(3)
-        ctx.move_to(J["hip"][0] - 60 - 60 * a, y)
-        ctx.line_to(J["hip"][0] - 30 - 60 * a, y)
-        ctx.stroke()
-    for k in range(4):     # gotas de suor
-        a = (u * 1.6 + k * 0.27) % 1
-        hx, hy = J["head"]
-        M.halo(ctx, hx - 20 - 50 * a, hy - 10 - 40 * a + 90 * a * a, 7, 0.6 * (1 - a), (0.7, 0.9, 1.0))
-    M.label(ctx, "Busy", cx, cy - R - 40, size=34)
-    # Productive: caminha calmamente até à bandeira
-    FX = 790
-    M.flag(ctx, FX, G, 1.0, ramp(u, 3.75, 4.1) * (1 + 0.15 * pk), wave=u)
-    x = lerp(500, FX - 45, smooth(ramp(u, 0.15, 3.75)))
-    p = M.walk(u * 6.5, amp=22) if u < 3.75 else M.pose()
-    up = ramp(u, 3.8, 4.15)
-    if up > 0:
-        p = M.arms_up(up)
-        M.halo(ctx, x, G - 160, 230, 0.10 * up + 0.04 * pk)
-        for k, (dx, dy) in enumerate([(-80, -220), (85, -250), (70, -140)]):
-            M.sparkle(ctx, x + dx, G + dy, 15 + 6 * math.sin(u * 7 + k), 0.8 * up)
-    D = M.draw_fig(ctx, x, G, p, f=1, s=0.9, bright=1 + 0.05 * pk)
-    M.label(ctx, "Productive", min(x, 760), D["head"][1] - 70, size=32)
+def fit(ctx, text, width, spacing=6):
+    _, w = layout(ctx, text, 100, 0, spacing)
+    return 100 * width / w
 
 
-# ---------------------------------------------------------------- cena 2: a vista e a subida
-MOUNT = [(300, 1400), (470, 1060), (540, 1100), (660, 760), (760, 960), (820, 920), (880, 1010), (880, 1400)]
-CLIMB = [(330, 1400), (470, 1060), (540, 1100), (660, 760)]
+def cap_h(ctx, size):
+    _font(ctx, size)
+    return -ctx.text_extents("M").y_bearing
 
 
-def scene2(ctx, u, pk):
-    G = 1400
-    top = ramp(u, 3.95, 4.15)
-    sun = smooth(ramp(u, 3.95, 5.0))
-    # vista: brilho atrás do cume (fraco antes, nascer do sol no topo)
-    M.halo(ctx, 680, 800, 380 + 220 * sun, 0.10 + 0.05 * math.sin(u * 3) + 0.25 * sun, WARM)
-    if sun > 0:
-        sy = lerp(900, 690, sun)
-        for k in range(12):
-            ang = -math.pi / 2 + (k - 5.5) * 0.24 + 0.03 * math.sin(u * 2 + k)
-            ctx.set_source_rgba(*WARM, 0.12 * sun)
-            ctx.move_to(680, sy)
-            ctx.line_to(680 + math.cos(ang - 0.05) * 700, sy + math.sin(ang - 0.05) * 700)
-            ctx.line_to(680 + math.cos(ang + 0.05) * 700, sy + math.sin(ang + 0.05) * 700)
-            ctx.close_path()
-            ctx.fill()
-        g = cairo.RadialGradient(680, sy, 0, 680, sy, 95)
-        g.add_color_stop_rgba(0, 1, 0.95, 0.75, sun)
-        g.add_color_stop_rgba(0.8, 1, 0.78, 0.35, sun)
-        g.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
-        ctx.set_source(g)
-        ctx.arc(680, sy, 95, 0, 2 * math.pi)
-        ctx.fill()
-    # montanha
-    ctx.move_to(*MOUNT[0])
-    for pt in MOUNT[1:]:
-        ctx.line_to(*pt)
-    ctx.close_path()
-    ctx.set_source_rgb(0.055, 0.055, 0.055)
+def glyph(ctx, ch, x, base, size, lit=0.0, alpha=1.0, rot=0.0, piv=None, sy=1.0, fill=0.10):
+    """Letra como bloco: enchimento escuro + contorno branco; lit acende-a a dourado.
+    rot (rad) à volta de piv (absoluto; por omissão o centro da base); sy estica na vertical a partir da base."""
+    _font(ctx, size)
+    adv = ctx.text_extents(ch).x_advance
+    px, py = piv if piv else (x + adv / 2, base)
+    ctx.save()
+    ctx.translate(px, py)
+    ctx.rotate(rot)
+    ctx.translate(-px, -py)
+    ctx.translate(x, base)
+    ctx.scale(1, sy)
+    ctx.move_to(0, 0)
+    ctx.text_path(ch)
+    ctx.restore()
+    f = (lerp(fill, WARM[0], lit), lerp(fill, WARM[1] * 0.95, lit), lerp(fill, WARM[2] * 0.8, lit))
+    ctx.set_source_rgba(*f, alpha * (1 - 0.1 * lit))
     ctx.fill_preserve()
-    ctx.set_source_rgba(0.9, 0.9, 0.9, 0.55 + 0.3 * sun)
+    ctx.set_source_rgba(lerp(0.92, 1.0, lit), lerp(0.92, 0.95, lit), lerp(0.92, 0.75, lit), alpha)
+    ctx.set_line_width(3.5)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.stroke()
+
+
+def word_glow(ctx, x0, x1, base, ch_, a):
+    if a > 0:
+        M.halo(ctx, (x0 + x1) / 2, base - ch_ / 2, (x1 - x0) * 0.75, 0.22 * a, WARM)
+
+
+def climb_pose(ph):
+    c = math.sin(ph)
+    return M.pose(ls=165 + 10 * c, le=-12, rs=-190 - 10 * c, re=10, lh=30 + 16 * c, lk=65, rh=10 - 16 * c, rk=65)
+
+
+# ---------------------------------------------------------------- cena 1: o icebergue
+SURF = 1100
+DCAM = 1050
+TIP = [(370, SURF), (440, 960), (480, 900), (515, 935), (560, 1010), (610, SURF)]
+BERG = [(610, SURF), (760, 1280), (860, 1650), (850, 2150), (760, 2600), (560, 2860), (330, 2800), (150, 2450),
+        (75, 1900), (130, 1450), (250, 1230), (370, SURF)]
+_BUB = None
+
+
+def trophy(ctx, x, y, a=1.0, glow=0.0):
+    """Taça com a base em (x, y)."""
+    if glow > 0:
+        M.halo(ctx, x, y - 50, 120, 0.35 * glow, WARM)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.move_to(x - 34, y - 92)
+    ctx.line_to(x + 34, y - 92)
+    ctx.curve_to(x + 32, y - 50, x + 16, y - 38, x + 5, y - 34)
+    ctx.line_to(x + 5, y - 14)
+    ctx.line_to(x + 20, y - 6)
+    ctx.line_to(x + 20, y)
+    ctx.line_to(x - 20, y)
+    ctx.line_to(x - 20, y - 6)
+    ctx.line_to(x - 5, y - 14)
+    ctx.line_to(x - 5, y - 34)
+    ctx.curve_to(x - 16, y - 38, x - 32, y - 50, x - 34, y - 92)
+    ctx.close_path()
+    ctx.set_source_rgba(*WARM, 0.85 * a)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(1, 0.95, 0.8, a)
     ctx.set_line_width(3)
     ctx.stroke()
-    M.ground(ctx, G, x0=60, x1=880)
-    # multidão a olhar para cima
-    s = 0.62
-    for i, (x, ss) in enumerate([(85, 0.58), (130, 0.64), (178, 0.6), (225, 0.66)]):
-        sway = 3 * math.sin(u * 1.5 + i * 1.3)
-        M.draw_fig(ctx, x, G, M.pose(head=-28 + sway, ls=8, rs=-8, torso=-4), f=1, s=ss,
-                   bright=0.62 + 0.25 * sun)
-    # quem sobe
-    if u < 0.65:
-        x, y = lerp(272, 330, smooth(ramp(u, 0.25, 0.65))), G
-        p = M.walk(u * 9) if u > 0.25 else M.pose(head=-28, ls=8, rs=-8, torso=-4)
-    else:
-        k = ramp(u, 0.65, 3.95)
-        x, y, _, _ = along(CLIMB, k)
-        p = M.blend(M.walk(u * 10, amp=30), M.pose(torso=28, ls=70, le=20, rs=40, re=30), 0.45) \
-            if k < 1 else M.pose()
-    if top > 0:
-        p = M.arms_up(top)
-        for k, (dx, dy) in enumerate([(-80, -200), (80, -230), (95, -110)]):
-            M.sparkle(ctx, x + dx, y + dy, 15 + 5 * math.sin(u * 8 + k), 0.8 * top)
-    M.draw_fig(ctx, x, y + 4, p, f=1, s=s, bright=1 + 0.06 * pk, glow=top)
+    for sgn in (-1, 1):
+        ctx.arc(x + sgn * 40, y - 72, 13, 0, 2 * math.pi)
+        ctx.stroke()
 
 
-# ---------------------------------------------------------------- cena 3: capítulo 1 vs capítulo 20
-ROAD_Y = 900
-ROWS = [1480, 1380, 1280, 1180, 1080]
+def ledge(ctx, x0, x1, y):
+    ctx.set_source_rgba(0.75, 0.9, 1.0, 0.35)
+    ctx.set_line_width(3)
+    ctx.move_to(x0, y)
+    ctx.line_to(x1, y)
+    ctx.stroke()
 
 
-def _trail():
-    pts = [(60, ROWS[0])]
-    x_l, x_r = 130, 830
-    for i, y in enumerate(ROWS):
-        right = i % 2 == 0
-        xe = x_r if right else x_l
-        if i == len(ROWS) - 1:
-            xe = 520
-        pts.append((xe, y))
-        if i < len(ROWS) - 1:   # meia-volta
-            yn = ROWS[i + 1]
-            r = (y - yn) / 2
-            for k in range(1, 12):
-                a = math.pi * k / 12
-                pts.append((xe + (r * math.sin(a)) * (1 if right else -1), y - r + r * math.cos(a)))
-    for k in range(1, 11):     # sobe até à estrada e segue até ao da frente
-        e = k / 10
-        pts.append((lerp(520, 610, smooth(e)) + 40 * math.sin(math.pi * e), lerp(ROWS[-1], ROAD_Y, e)))
-    pts.append((650, ROAD_Y))
-    return pts
+def _fail_cycle(u, per=1.7):
+    ph = (u % per) / per
+    if ph < 0.35:
+        return M.walk(u * 9, amp=22)
+    if ph < 0.47:
+        return M.blend(M.trip(), M.fall_fwd(), smooth((ph - 0.35) / 0.12))
+    if ph < 0.7:
+        return M.fall_fwd()
+    if ph < 0.85:
+        return M.blend(M.fall_fwd(), M.crouch(0.9), smooth((ph - 0.7) / 0.15))
+    return M.blend(M.crouch(0.9), M.pose(), smooth((ph - 0.85) / 0.15))
 
 
-TRAIL = path_pts(_trail(), 26)
-
-
-def foot(ctx, x, y, ux, uy, side, a, rgb):
-    px, py = -uy, ux
-    fx_, fy_ = x + px * 7 * side, y + py * 7 * side
+def scene1(ctx, u, pk):
+    global _BUB
+    cam = pchip([(0, 0), (0.85, 0), (3.0, DCAM), (5.4, DCAM + 30)])(u)
     ctx.save()
-    ctx.translate(fx_, fy_)
-    ctx.rotate(math.atan2(uy, ux))
-    ctx.scale(1, 0.55)
-    ctx.arc(0, 0, 8, 0, 2 * math.pi)
-    ctx.restore()
-    ctx.set_source_rgba(*rgb, a)
+    ctx.translate(0, -cam)
+    # água
+    g = cairo.LinearGradient(0, SURF, 0, SURF + 1900)
+    g.add_color_stop_rgba(0, 0.03, 0.08, 0.14, 1)
+    g.add_color_stop_rgba(1, 0.0, 0.015, 0.04, 1)
+    ctx.set_source(g)
+    ctx.rectangle(0, SURF, W, 2200)
     ctx.fill()
+    # icebergue submerso
+    ctx.move_to(*BERG[0])
+    for pt in BERG[1:]:
+        ctx.line_to(*pt)
+    ctx.close_path()
+    g = cairo.LinearGradient(0, SURF, 0, 2860)
+    g.add_color_stop_rgba(0, 0.13, 0.18, 0.23, 1)
+    g.add_color_stop_rgba(1, 0.06, 0.09, 0.13, 1)
+    ctx.set_source(g)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(0.7, 0.88, 1.0, 0.45)
+    ctx.set_line_width(3)
+    ctx.stroke()
+    # ponta
+    ctx.move_to(*TIP[0])
+    for pt in TIP[1:]:
+        ctx.line_to(*pt)
+    ctx.close_path()
+    ctx.set_source_rgb(0.16, 0.21, 0.26)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(0.85, 0.95, 1.0, 0.9)
+    ctx.stroke()
+    # superfície a ondular
+    ctx.set_source_rgba(0.8, 0.92, 1.0, 0.55)
+    ctx.set_line_width(2.5)
+    for i in range(0, 1081, 12):
+        y = SURF + 4 * math.sin(i * 0.03 + u * 3)
+        (ctx.move_to if i == 0 else ctx.line_to)(i, y)
+    ctx.stroke()
+    # bolhas
+    if _BUB is None:
+        rng = np.random.default_rng(3)
+        _BUB = list(zip(rng.uniform(120, 820, 40), rng.uniform(0, 1, 40), rng.uniform(2, 6, 40)))
+    for x, ph, r in _BUB:
+        y = 2700 - ((u * 0.12 + ph) % 1) * 1550
+        ctx.set_source_rgba(0.8, 0.95, 1, 0.25)
+        ctx.set_line_width(1.5)
+        ctx.arc(x + 6 * math.sin(y * 0.02), y, r, 0, 2 * math.pi)
+        ctx.stroke()
+    # o vencedor na ponta, de troféu no ar
+    s = 0.62
+    tx, ty = 480, 900
+    p = M.arms_up(1.0)
+    J0 = M.joints(p, 1, s)
+    low = max(max(v[1] for v in J0.values()), J0["head"][1] + M.LEN["head"] * s)
+    hy = ty - low - 5 * s
+    top = hy + min(J0["lha"][1], J0["rha"][1]) - 6 + 3 * math.sin(u * 4)
+    M.halo(ctx, tx, ty - 160, 220, 0.10 + 0.04 * pk, WARM)
+    trophy(ctx, tx, top, glow=0.6 + 0.3 * pk)
+    M.draw_fig(ctx, tx, ty, p, f=1, s=s, bright=1 + 0.05 * pk, reach={"l": (tx - 14, top - 4), "r": (tx + 14, top - 4)})
+    for k, (dx, dy) in enumerate([(-75, -250), (70, -280), (90, -170)]):
+        M.sparkle(ctx, tx + dx, ty + dy, 13 + 5 * math.sin(u * 7 + k), 0.75)
+    # por baixo: o percurso
+    sb = 0.55
+    A = 0.9
+    # FAILURES: cai e levanta-se
+    ledge(ctx, 170, 470, 1780)
+    M.draw_fig(ctx, 300, 1780, _fail_cycle(u), f=1, s=sb, bright=A)
+    M.label(ctx, "FAILURES", 320, 1600, size=26)
+    # LATE NIGHTS: à secretária com candeeiro
+    ledge(ctx, 470, 800, 1990)
+    ctx.set_source_rgba(0.85, 0.85, 0.85, 0.8)
+    ctx.set_line_width(4)
+    ctx.move_to(640, 1915)
+    ctx.line_to(770, 1915)
+    ctx.move_to(755, 1915)
+    ctx.line_to(755, 1990)
+    ctx.move_to(560, 1950)   # cadeira
+    ctx.line_to(600, 1950)
+    ctx.line_to(600, 1990)
+    ctx.stroke()
+    ctx.move_to(735, 1915)
+    ctx.line_to(720, 1860)
+    ctx.line_to(700, 1850)
+    ctx.stroke()
+    M.halo(ctx, 690, 1880, 110, 0.35 + 0.08 * math.sin(u * 5), WARM)
+    write = math.sin(u * 14) * 6
+    M.draw_fig(ctx, 585, 1948, M.pose(torso=14, head=18, lh=88, lk=88, rh=82, rk=86), f=1, s=sb, anchor="hip",
+               bright=A, reach={"l": (668 + write, 1908), "r": (690, 1910)})
+    M.label(ctx, "LATE NIGHTS", 650, 1800, size=26)
+    # DOUBT: cabeça baixa e pontos de interrogação
+    ledge(ctx, 150, 420, 2230)
+    DJ = M.draw_fig(ctx, 280, 2230, M.pose(torso=6, head=30, ls=-5, le=8, rs=5, re=8), f=1, s=sb, bright=0.8)
+    for k in range(3):
+        a = (u * 0.6 + k / 3) % 1
+        draw_text(ctx, "?", 250 + k * 34 + 8 * math.sin(u * 3 + k), DJ["head"][1] - 30 - 60 * a, 30,
+                  (0.9, 0.9, 0.9, 0.8 * math.sin(math.pi * a)), font=THIN, align="center")
+    M.label(ctx, "DOUBT", 290, 1995, size=26)
+    # PRACTICE: agachamentos com barra, sem parar
+    ledge(ctx, 470, 760, 2440)
+    sq = math.sin(u * 2 * math.pi / (2 * BEAT)) ** 2
+    pp = M.blend(M.pose(ls=-60, le=-80, rs=-70, re=-80), M.crouch(0.75), sq)
+    pp.update(ls=-60, le=-80, rs=-70, re=-80)
+    PJ = M.draw_fig(ctx, 610, 2440, pp, f=1, s=sb, bright=A)
+    bx, by = PJ["sh"]
+    ctx.set_source_rgba(0.9, 0.9, 0.9, 0.9)
+    ctx.set_line_width(5)
+    ctx.move_to(bx - 70, by)
+    ctx.line_to(bx + 70, by)
+    ctx.stroke()
+    for d in (-1, 1):
+        M.rrect(ctx, bx + d * 70 - 8, by - 26, 16, 52, 4)
+        ctx.fill()
+    M.label(ctx, "PRACTICE", 615, 2265, size=26)
+    ctx.restore()
+    # antes de a câmara descer, o fundo do mar fica escuro (a revelação é a descida)
+    hide = 0.92 * (1 - ramp(u, 0.85, 2.3))
+    if hide > 0:
+        g = cairo.LinearGradient(0, SURF - cam, 0, SURF - cam + 260)
+        g.add_color_stop_rgba(0, 0, 0, 0, hide * 0.4)
+        g.add_color_stop_rgba(1, 0, 0, 0, hide)
+        ctx.set_source(g)
+        ctx.rectangle(0, SURF - cam + 6, W, H)
+        ctx.fill()
+
+
+# ---------------------------------------------------------------- cena 2: IMPOSSIBLE -> I'M POSSIBLE
+def scene2(ctx, u, pk):
+    G = 1400
+    M.ground(ctx, G)
+    size = fit(ctx, "IMPOSSIBLE", 680)
+    L, w = layout(ctx, "IMPOSSIBLE", size, 510)
+    SY = 2.0
+    ch_ = cap_h(ctx, size) * SY
+    split = smooth(ramp(u, 2.3, 2.75))
+    lit = ramp(u, 2.8, 3.05)
+    gap = 26 * split
+    push = 1.5 * math.sin(u * 30) * (1 - ramp(u, 1.5, 1.7)) if u < 1.7 else 0
+    xs = []
+    for i, (ch, x, a) in enumerate(L):
+        dx = -gap if i < 2 else gap
+        xs.append((ch, x + dx + push, a))
+    word_glow(ctx, xs[0][1], xs[-1][1] + xs[-1][2], G, ch_, lit * (1 + 0.2 * pk))
+    for ch, x, a in xs:
+        glyph(ctx, ch, x, G, size, lit=lit, sy=SY)
+    # apóstrofo: aparece a brilhar, desce e encaixa
+    ax = (xs[1][1] + xs[1][2] + xs[2][1]) / 2
+    if u > 1.8:
+        k = smooth(ramp(u, 2.25, 2.75))
+        ay = lerp(G - ch_ - 140, G, k) + (6 * math.sin(u * 6) if k == 0 else 0)
+        al = ramp(u, 1.8, 2.1)
+        M.halo(ctx, ax, ay - ch_ + 20, 60, 0.4 * al * (1 - lit * 0.5), WARM)
+        _font(ctx, size)
+        aw = ctx.text_extents("'").x_advance
+        glyph(ctx, "'", ax - aw / 2, ay, size, lit=max(lit, 0.6 * al), alpha=al, sy=SY)
+    if 2.75 < u < 2.95:
+        M.halo(ctx, ax, G - ch_ * 0.8, 160, 0.5 * (1 - (u - 2.75) / 0.2), WARM)
+    # o boneco: empurra, olha para cima, salta para cima do "I'M"
+    s = 0.72
+    fx0 = xs[0][1] - 58
+    if u < 1.7:
+        p = M.pose(torso=32, head=-8, ls=75, le=20, rs=60, re=25, lh=40, lk=35, rh=-25, rk=10)
+        x, y = fx0, G
+    elif u < 3.2:
+        p = M.pose(head=-30 if u < 2.8 else -5, ls=10 if u < 2.3 else 30, rs=-10)
+        x, y = fx0 - 10 * ramp(u, 1.7, 2.0), G
+    else:
+        top = (xs[0][1] + xs[1][1] + xs[1][2]) / 2
+        x, y, k = M.hop(u, 3.2, 0.45, (fx0 - 10, G), (top, G - ch_), 90)
+        p = M.blend(M.crouch(0.4), M.pose(lh=20, rh=-20, ls=60, rs=-50), math.sin(math.pi * k)) if k < 1 else M.pose()
+    up = ramp(u, 3.7, 4.0)
+    if up > 0:
+        p = M.arms_up(up)
+        for k, (dx, dy) in enumerate([(-80, -210), (80, -240), (95, -120)]):
+            M.sparkle(ctx, x + dx, y + dy, 14 + 5 * math.sin(u * 8 + k), 0.8 * up)
+    M.draw_fig(ctx, x, y, p, f=1, s=s, bright=1 + 0.06 * pk, glow=up)
+
+
+# ---------------------------------------------------------------- cena 3: a escada na parede certa
+WR = (60, 330, 480)       # parede certa: x0, x1, altura
+WW = (560, 650, 480)      # parede errada
+WX = (650, 880, 760)      # a outra parede, atrás da errada
+
+
+def ladder(ctx, bx, by, tx, ty, a=1.0):
+    dx, dy = tx - bx, ty - by
+    L = math.hypot(dx, dy)
+    ux, uy = dx / L, dy / L
+    px, py = -uy * 18, ux * 18
+    ctx.set_source_rgba(0.85, 0.85, 0.85, a)
+    ctx.set_line_width(5)
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for sg in (-1, 1):
+        ctx.move_to(bx + px * sg, by + py * sg)
+        ctx.line_to(tx + px * sg, ty + py * sg)
+    ctx.stroke()
+    ctx.set_line_width(3.5)
+    n = int(L // 40)
+    for i in range(1, n + 1):
+        cx, cy = bx + ux * i * 40, by + uy * i * 40
+        ctx.move_to(cx - px, cy - py)
+        ctx.line_to(cx + px, cy + py)
+    ctx.stroke()
+
+
+def wall(ctx, x0, x1, h, G, a=1.0):
+    M.block(ctx, x0, G - h, x1 - x0, h, fill=0.07, alpha=a)
+    for j in range(1, int(h // 44)):
+        ctx.set_source_rgba(1, 1, 1, 0.06)
+        ctx.rectangle(x0 + 6, G - h + j * 44, x1 - x0 - 12, 1.5)
+        ctx.fill()
 
 
 def scene3(ctx, u, pk):
-    z = lerp(1.45, 1.0, smooth(ramp(u, 0.9, 2.6)))
-    e = smooth(ramp(u, 0.9, 2.6))
-    ccx, ccy = lerp(480, W / 2, e), lerp(ROAD_Y + 20, 1000, e)
-    ctx.save()
-    ctx.translate(W / 2, 1000)
-    ctx.scale(z, z)
-    ctx.translate(-ccx, -ccy)
-    # estrada
-    ctx.set_source_rgba(1, 1, 1, 0.22)
-    ctx.rectangle(200, ROAD_Y, 680, 2.5)
+    G = 1400
+    s = 0.7
+    sunk = smooth(ramp(u, 4.1, 5.2))
+    # nascer do sol atrás da parede certa (escondido até ele chegar ao topo)
+    sy = lerp(G - 380, G - 650, sunk)
+    M.halo(ctx, 190, sy, 260 + 200 * sunk, 0.08 + 0.3 * sunk, WARM)
+    if sunk > 0:
+        for k in range(11):
+            ang = -math.pi / 2 + (k - 5) * 0.26
+            ctx.set_source_rgba(*WARM, 0.12 * sunk)
+            ctx.move_to(190, sy)
+            ctx.line_to(190 + math.cos(ang - 0.05) * 650, sy + math.sin(ang - 0.05) * 650)
+            ctx.line_to(190 + math.cos(ang + 0.05) * 650, sy + math.sin(ang + 0.05) * 650)
+            ctx.close_path()
+            ctx.fill()
+    g = cairo.RadialGradient(190, sy, 0, 190, sy, 90)
+    g.add_color_stop_rgba(0, 1, 0.95, 0.75, 1)
+    g.add_color_stop_rgba(0.8, 1, 0.78, 0.35, 1)
+    g.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
+    ctx.set_source(g)
+    ctx.arc(190, sy, 90, 0, 2 * math.pi)
     ctx.fill()
-    # rasto do da frente: acende do início até ele
-    rev = ramp(u, 1.0, 3.1)
-    n = len(TRAIL)
-    for i, (x, y, ux, uy) in enumerate(TRAIL):
-        lit = clamp(rev * n - i)
-        a = 0.10 + 0.75 * lit
-        if lit > 0:
-            M.halo(ctx, x, y, 16, 0.18 * lit * (0.8 + 0.2 * math.sin(u * 6 + i * 0.5)), WARM)
-        foot(ctx, x, y, ux, uy, 1 if i % 2 else -1, a, WARM if lit > 0 else (1, 1, 1))
-    if rev > 0 and rev < 1:     # ponta a brilhar
-        x, y, _, _ = TRAIL[min(n - 1, int(rev * n))]
-        M.halo(ctx, x, y, 45, 0.5, WARM)
-    # o da frente (capítulo 20)
-    s = 0.62
-    FXp = lerp(650, 720, ramp(u, 3.3, 5.3))
-    pf = M.walk(u * 6, amp=18) if 3.3 < u < 5.3 else M.pose(head=-3 * math.sin(u * 2))
-    Fj = M.draw_fig(ctx, FXp, ROAD_Y, pf, f=1, s=s, bright=0.95)
-    M.label(ctx, "CHAPTER 20", FXp, Fj["head"][1] - 45, size=22)
-    # o do início (capítulo 1)
-    go = ramp(u, 3.35, 3.7)
-    BX = lerp(250, 350, ramp(u, 3.75, 5.3))
-    if u < 3.75:
-        pb = M.blend(M.pose(torso=8, head=24, ls=-4, le=6, rs=4, re=6, lh=4, rh=-4), M.pose(head=-6), go)
+    ctx.set_source_rgb(0, 0, 0)
+    ctx.rectangle(WR[0] - 2, G - WR[2], WR[1] - WR[0] + 4, WR[2] + 2)
+    ctx.fill()
+    M.ground(ctx, G)
+    wall(ctx, WR[0], WR[1], WR[2], G)
+    wall(ctx, WX[0], WX[1], WX[2], G)
+    wall(ctx, WW[0], WW[1], WW[2], G)
+    # escada e boneco
+    LW = ((515, G), (565, G - WW[2] + 10))
+    LR = ((375, G), (325, G - WR[2] + 10))
+    climb_up_w, climb_dn_w = (0.25, 1.35), (1.95, 2.55)
+    carry = (2.6, 3.25)
+    climb_up_r = (3.4, 4.1)
+    hip_off = (M.LEN["th"] + M.LEN["sh"]) * s * 0.75
+
+    def on_ladder(lad, k, f):
+        (bx, by), (tx, ty) = lad
+        x = lerp(bx, tx, k) - 24 * f
+        y = lerp(by, ty, k) - hip_off * (1 - k * 0.2)
+        return x, y
+
+    q = ""
+    if u < climb_up_w[0]:
+        ladder(ctx, *LW[0], *LW[1])
+        x, y, p, f, anc = 480, G, M.pose(head=-20), 1, "low"
+    elif u < climb_up_w[1]:
+        ladder(ctx, *LW[0], *LW[1])
+        k = ramp(u, *climb_up_w)
+        x, y = on_ladder(LW, k, 1)
+        p, f, anc = climb_pose(u * 14), 1, "hip"
+    elif u < climb_dn_w[0]:
+        ladder(ctx, *LW[0], *LW[1])
+        x, y, f, anc = 605, G - WW[2], 1, "low"
+        p = M.pose(head=-25 + 5 * math.sin(u * 3), ls=20, le=40, rs=-5, re=50)
+        q = "?"
+    elif u < climb_dn_w[1]:
+        ladder(ctx, *LW[0], *LW[1])
+        k = 1 - ramp(u, *climb_dn_w)
+        x, y = on_ladder(LW, k, 1)
+        p, f, anc = climb_pose(u * 16), 1, "hip"
+    elif u < climb_up_r[0]:
+        k = smooth(ramp(u, *carry))
+        x = lerp(490, 420, k)
+        y, f, anc = G, -1, "low"
+        p = M.walk(u * 10, amp=22) if carry[0] < u < carry[1] else M.pose()
+        if u < carry[1]:
+            ladder(ctx, x - 140, G - 205, x + 140, G - 205)
+            p = dict(p, ls=150, le=10, rs=-150, re=10)
+        else:
+            kk = smooth(ramp(u, carry[1], climb_up_r[0]))
+            ladder(ctx, lerp(x - 140, LR[0][0], kk), lerp(G - 205, LR[0][1], kk), lerp(x + 140, LR[1][0], kk),
+                   lerp(G - 205, LR[1][1], kk))
     else:
-        pb = M.walk(u * 7, amp=20)
-    if u > 3.75:     # as primeiras pegadas dele
-        for j in range(int((BX - 250) / 26)):
-            foot(ctx, 262 + j * 26, ROAD_Y + 4, 1, 0, 1 if j % 2 else -1, 0.85, WARM)
-    Bj = M.draw_fig(ctx, BX, ROAD_Y, pb, f=1, s=s, bright=0.85 + 0.15 * go + 0.05 * pk, glow=go * 0.6)
-    if go > 0:   # sorriso
-        hx, hy = Bj["head"]
-        ctx.set_source_rgba(0, 0, 0, go)
-        ctx.set_line_width(2.6)
-        ctx.arc(hx + 4, hy + 1, 7.5, 0.25 * math.pi, 0.8 * math.pi)
-        ctx.stroke()
-    M.label(ctx, "CHAPTER 1", BX, Bj["head"][1] - 45, size=22)
-    ctx.restore()
+        ladder(ctx, *LR[0], *LR[1])
+        k = ramp(u, *climb_up_r)
+        if k < 1:
+            x, y = on_ladder(LR, k, -1)
+            p, f, anc = climb_pose(u * 14), -1, "hip"
+        else:
+            x, y, f, anc = 280, G - WR[2], -1, "low"
+            up = ramp(u, 4.15, 4.45)
+            p = M.arms_up(up)
+            for kk, (dx, dy) in enumerate([(-80, -200), (75, -235), (95, -110)]):
+                M.sparkle(ctx, x + dx, y + dy, 14 + 5 * math.sin(u * 8 + kk), 0.8 * up)
+    M.draw_fig(ctx, x, y, p, f=f, s=s, anchor=anc, bright=1 + 0.06 * pk, glow=sunk)
+    if q:
+        draw_text(ctx, "?", 640, G - WW[2] - 210 - 6 * math.sin(u * 4), 60,
+                  (0.9, 0.9, 0.9, ramp(u, 1.4, 1.6)), font=THIN, align="center")
 
 
-# ---------------------------------------------------------------- cena 4: hábitos e o eu futuro
-def day_at(u):
-    t_drop = DROP - S4
-    if u < t_drop:
-        return 1 + u / (t_drop / 2.2)
-    k = ramp(u, t_drop, 4.0)
-    return min(365.0, 3.2 * math.exp(math.log(365 / 3.2) * k ** 1.4))
-
-
+# ---------------------------------------------------------------- cena 4: NOWHERE -> NOW HERE (drop)
 def scene4(ctx, u, pk):
     G = 1400
     M.ground(ctx, G)
-    day = day_at(u)
-    prog = (day - 1) / 364
-    # muro de blocos (um por dia, até 4 x 14)
-    BW, BH, X0 = 42, 26, 80
-    nb = min(56, int(1 + 55 * prog ** 0.55))
-    for i in range(nb):
-        r, c = divmod(i, 4)
-        new = i == nb - 1 and day < 365
-        M.block(ctx, X0 + c * BW, G - (r + 1) * BH, BW, BH, fill=0.25 if new else 0.11)
-    # construtor
-    s = 0.85
-    if day < 365:
-        ph = (day % 1.0) if day < 6 else (u * 5.0) % 1.0
-        bend = math.sin(math.pi * ph)
-        p = M.blend(M.pose(head=-4), M.pose(torso=40, ls=70, le=10, rs=55, re=20, lh=30, lk=40, rh=-5, rk=15), bend)
-        f = -1
+    size = fit(ctx, "NOWHERE", 470, spacing=4)
+    t_drop = DROP - S4
+    L, w = layout(ctx, "NOWHERE", size, 470, spacing=4)
+    SY = 2.0
+    ch_ = cap_h(ctx, size) * SY
+    burst = ramp(u, t_drop, t_drop + 0.35)
+    # mola com ressalto
+    sp = 1 - math.exp(-7 * max(0, u - t_drop)) * math.cos(14 * max(0, u - t_drop)) if u > t_drop else 0
+    open_ = 125 * sp
+    press = (ramp(u, 0, t_drop) ** 2) * 5 * math.sin(u * 40) if u < t_drop else 0
+    lit = ramp(u, t_drop, t_drop + 0.25)
+    xs = [(ch, x + (-open_ - 40 if i < 3 else open_ + 40) + (press if i < 3 else -press), a)
+          for i, (ch, x, a) in enumerate(L)]
+    gap_l, gap_r = xs[2][1] + xs[2][2], xs[3][1]
+    gx = (gap_l + gap_r) / 2
+    if lit > 0:
+        M.light_pool(ctx, gx, G, 120 + 60 * sp, a=lit * (1 + 0.2 * pk), top=G - 900, warm=WARM)
+        word_glow(ctx, xs[0][1], xs[2][1] + xs[2][2], G, ch_, lit * 0.8)
+        word_glow(ctx, xs[3][1], xs[-1][1] + xs[-1][2], G, ch_, lit * 0.8)
+    if 0 <= u - t_drop < 0.18:
+        M.halo(ctx, gx, G - 150, 500, 0.45 * (1 - (u - t_drop) / 0.18), WARM)
+    for ch, x, a in xs:
+        glyph(ctx, ch, x, G, size, lit=lit, sy=SY)
+    s = 0.72
+    if u < t_drop:
+        k = ramp(u, 0, t_drop)
+        p = M.pose(torso=0, head=8 * math.sin(u * 20) * k, lh=12, rh=-12)
+        reach = {"l": (gap_l + 2, G - 150 + 6 * math.sin(u * 33)), "r": (gap_r - 2, G - 140 - 6 * math.sin(u * 31))}
+        M.draw_fig(ctx, gx + 2 * math.sin(u * 37) * k, G, p, f=1, s=s, bright=0.95, reach=reach)
+        for d in (-1, 1):      # poeira de esforço
+            M.halo(ctx, gx + d * 32, G - 150, 18, 0.25 * k * (0.5 + 0.5 * math.sin(u * 25 + d)))
     else:
-        p, f = M.pose(head=-6), 1
-    M.draw_fig(ctx, 330, G, p, f=f, s=s, bright=0.95)
-    # eu futuro: transparente -> sólido, cresce e fica mais forte
-    sol = ramp(u, 4.0, 4.35)
-    fs = lerp(0.7, 1.28, smooth(prog))
-    fa = lerp(0.14, 0.55, prog) + 0.45 * sol
-    pf = M.blend(M.pose(ls=18, rs=-18), M.arms_up(1.0), sol)
-    if sol > 0:
-        M.halo(ctx, 650, G - 200 * fs, 300, 0.12 * sol + 0.05 * pk)
-        for k, (dx, dy) in enumerate([(-130, -330), (120, -370), (140, -170), (-110, -150)]):
-            M.sparkle(ctx, 650 + dx, G + dy, 16 + 6 * math.sin(u * 8 + k), 0.85 * sol)
-    J = M.draw_fig(ctx, 650, G, pf, f=-1, s=fs, alpha=fa, bright=1 + 0.06 * pk, glow=sol)
-    if sol < 1:      # contorno tracejado enquanto é "fantasma"
-        ctx.set_source_rgba(1, 1, 1, 0.5 * (1 - sol))
-        ctx.set_line_width(2)
-        ctx.set_dash([6, 7])
-        ctx.arc(J["head"][0], J["head"][1], M.LEN["head"] * fs + 9, 0, 2 * math.pi)
-        ctx.stroke()
-        ctx.set_dash([])
-    M.label(ctx, "FUTURE YOU", 650, J["head"][1] - 60 * fs, alpha=0.5 + 0.5 * sol, size=26)
-    return f"DAY {int(day)}"
+        up = ramp(u, t_drop + 0.05, t_drop + 0.3)
+        p = M.arms_up(up)
+        M.draw_fig(ctx, gx, G, p, f=1, s=s, bright=1 + 0.08 * pk, glow=up)
+        for k in range(6):
+            a = (u * 0.8 + k / 6) % 1
+            ang = k * 1.05 + u * 0.4
+            M.sparkle(ctx, gx + math.cos(ang) * (120 + 40 * a), G - 200 + math.sin(ang) * 120 - 60 * a, 12,
+                      0.8 * up * math.sin(math.pi * a))
 
 
-# ---------------------------------------------------------------- cena 5: cai 7, levanta 8
-CYC = 1.25 * BEAT
-C0 = 0.12
-FIGX = 330
-STEP = 150
+# ---------------------------------------------------------------- cena 5: a ampulheta
+HX, HTOP, HNECK, HBOT = 470, 650, 1010, 1375
+SAND = (0.86, 0.72, 0.45)
 
 
-def _fall_state(u):
-    """(nº de quedas, fase da queda 0..1 ou None, deslocação do mundo, pose)."""
-    i = int((u - C0) // CYC) if u >= C0 else -1
-    if 0 <= i < 7:
-        ph = (u - C0 - i * CYC) / CYC
-        if ph < 0.32:                     # anda até ao obstáculo
-            k = ph / 0.32
-            return i, STEP * (i + k), M.walk(u * 11, amp=26)
-        if ph < 0.48:                     # tropeça e cai
-            k = (ph - 0.32) / 0.16
-            p = M.blend(M.trip(), M.fall_fwd(), smooth(k)) if k > 0.3 else M.blend(M.walk(u * 11), M.trip(), k / 0.3)
-            return i + 1, STEP * (i + 1), p
-        if ph < 0.6:
-            return i + 1, STEP * (i + 1), M.fall_fwd()
-        k = (ph - 0.6) / 0.4              # levanta-se
-        p = M.blend(M.fall_fwd(), M.crouch(0.9), smooth(k / 0.5)) if k < 0.5 else \
-            M.blend(M.crouch(0.9), M.pose(), smooth((k - 0.5) / 0.5))
-        return i + 1, STEP * (i + 1), p
-    if u < C0:
-        return 0, 0.0, M.walk(u * 11, amp=26)
-    t8 = C0 + 7 * CYC
-    return 7, STEP * 7 + (u - t8) * 230, M.walk(u * 9, amp=24)
-
-
-def rock(ctx, x, y, kind):
-    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    if kind == 0:
-        ctx.move_to(x - 26, y)
-        ctx.line_to(x - 18, y - 24)
-        ctx.line_to(x + 4, y - 32)
-        ctx.line_to(x + 24, y - 16)
-        ctx.line_to(x + 28, y)
-    elif kind == 1:
-        M.rrect(ctx, x - 22, y - 30, 44, 30, 4)
+def hw(y):
+    """Meia-largura do vidro da ampulheta na altura y."""
+    if y < HNECK:
+        k = (y - HTOP) / (HNECK - HTOP)
     else:
-        ctx.move_to(x - 30, y)
-        ctx.curve_to(x - 26, y - 22, x + 26, y - 22, x + 30, y)
+        k = (HBOT - y) / (HBOT - HNECK)
+    d = 1 - clamp(k)          # 0 no gargalo, 1 na tampa
+    return 16 + 190 * math.sin(d * math.pi / 2) ** 1.3
+
+
+def bulb_path(ctx, y0, y1):
+    ys = np.linspace(y0, y1, 40)
+    ctx.move_to(HX - hw(ys[0]), ys[0])
+    for y in ys[1:]:
+        ctx.line_to(HX - hw(y), y)
+    for y in ys[::-1]:
+        ctx.line_to(HX + hw(y), y)
     ctx.close_path()
-    ctx.set_source_rgba(0.13, 0.13, 0.13, 1)
-    ctx.fill_preserve()
-    ctx.set_source_rgba(0.9, 0.9, 0.9, 0.8)
-    ctx.set_line_width(3)
-    ctx.stroke()
 
 
 def scene5(ctx, u, pk):
-    G = 1340
-    falls, scroll, p = _fall_state(u)
+    G = 1420
     M.ground(ctx, G)
-    for j in range(7):        # obstáculos (o pé chega a cada um no fim de cada caminhada)
-        x = FIGX + 40 + STEP * (j + 1) - scroll
-        if 40 < x < 900:
-            rock(ctx, x, G, j % 3)
-    for j in range(16):       # marcas no chão a passar
-        x = (j * 70 - scroll) % 980 - 50
-        ctx.set_source_rgba(1, 1, 1, 0.12)
-        ctx.rectangle(x, G + 22, 24, 2)
+    T_BREAK = 3.35
+    broke = u >= T_BREAK
+    lvl_k = smooth(ramp(u, 0.0, T_BREAK)) * 0.9
+    level = lerp(HBOT, HBOT - 175, lvl_k)            # areia em baixo
+    top_lvl = lerp(HTOP + 110, HNECK - 20, lvl_k)    # areia em cima a descer
+    # areia de cima
+    ctx.save()
+    bulb_path(ctx, HTOP, HNECK)
+    ctx.clip()
+    ctx.set_source_rgba(*SAND, 0.85)
+    ctx.rectangle(0, top_lvl, W, HNECK - top_lvl)
+    ctx.fill()
+    ctx.restore()
+    if not broke:
+        ctx.set_source_rgba(*SAND, 0.9)
+        ctx.rectangle(HX - 3, HNECK - 10, 6, level - HNECK + 10)
         ctx.fill()
-    t8 = C0 + 7 * CYC
-    st = ramp(u, t8, t8 + 0.3)
-    s = 0.85
-    if st > 0:
-        M.halo(ctx, FIGX, G - 140, 240, 0.12 * st + 0.05 * pk)
-        for k, (dx, dy) in enumerate([(-80, -210), (85, -240), (100, -120)]):
-            M.sparkle(ctx, FIGX + dx, G + dy, 15 + 6 * math.sin(u * 8 + k), 0.8 * st)
-    # poeira em cada queda
-    if 0 <= u - C0 and falls >= 1 and st == 0:
-        ph = ((u - C0) % CYC) / CYC
-        if 0.42 < ph < 0.75:
-            a = (ph - 0.42) / 0.33
-            for d in (-1, 1):
-                M.halo(ctx, FIGX + 60 + d * (30 + 70 * a), G - 8, 22 + 20 * a, 0.2 * (1 - a))
-    M.draw_fig(ctx, FIGX, G, p, f=1, s=s, bright=0.9 + 0.1 * st + 0.05 * pk, glow=st)
-    if st > 0:
-        return "STAND UP  8"
-    return f"FALL  {falls}" if falls else "FALL  0"
-
-
-# ---------------------------------------------------------------- cena 6: trabalhar em silêncio
-def megaphone(ctx, x, y, ang, a=1.0):
-    ux, uy = math.cos(ang), math.sin(ang)
-    px, py = -uy, ux
-    L = 62
-    ctx.move_to(x + px * 8, y + py * 8)
-    ctx.line_to(x + ux * L + px * 28, y + uy * L + py * 28)
-    ctx.line_to(x + ux * L - px * 28, y + uy * L - py * 28)
-    ctx.line_to(x - px * 8, y - py * 8)
-    ctx.close_path()
-    ctx.set_source_rgba(0.2, 0.2, 0.2, a)
-    ctx.fill_preserve()
-    ctx.set_source_rgba(0.92, 0.92, 0.92, a)
-    ctx.set_line_width(3.5)
-    ctx.stroke()
-    return x + ux * L, y + uy * L
-
-
-FW = [(3.75, 560, 690, (1.0, 0.82, 0.4)), (4.05, 790, 640, (1.0, 0.45, 0.6)), (4.35, 680, 560, (0.5, 0.9, 1.0)),
-      (4.7, 560, 600, (1.0, 1.0, 1.0)), (4.95, 800, 720, (1.0, 0.82, 0.4))]
-
-
-def scene6(ctx, u, pk):
-    G = 1440
-    M.ground(ctx, G)
-    # torre (o construtor fica por cima e põe um bloco por baixo de cada vez)
-    TX, TW, BH, NB = 600, 96, 52, 9
-    tb = [0.35 + i * 0.36 for i in range(NB)]
-    done = ramp(u, tb[-1] + 0.35, tb[-1] + 0.6)
-    lit = ramp(u, 3.6, 3.85)
-    h = 0.0
-    p = M.pose(head=4)
-    for i, t0 in enumerate(tb):
-        if u < t0:
-            break
-        k = clamp((u - t0) / 0.3)
-        h = (i + smooth(k)) * BH
+    # boneco
+    s = 0.8
+    shake = 3 * math.sin(u * 30) * ramp(u, 2.2, T_BREAK)
+    if u < 1.0:
+        p, x, y, f = M.pose(head=-30, ls=10, rs=-10), HX, HBOT, 1
+    elif u < 2.6:
+        p, x, y, f = M.pose(torso=-5, head=-15, lh=10, rh=-10), HX + shake, HBOT, 1
+    elif not broke:
+        k = ramp(u, 2.6, T_BREAK)
+        wind = math.sin(math.pi * clamp((u - 2.6) / 0.35)) if u < 2.95 else 0
+        punch = ramp(u, 3.1, T_BREAK)
+        p = M.blend(M.pose(torso=-10, ls=-40, le=90, rs=60, re=60), M.pose(torso=20, ls=95, le=0, rs=-30, re=70), punch)
+        x, y, f = HX + shake, HBOT, 1
+    else:
+        x, y, k = M.hop(u, T_BREAK + 0.05, 0.45, (HX, HBOT), (720, G), 90)
         if k < 1:
-            p = M.blend(M.crouch(0.5), M.pose(lh=20, rh=-20, ls=30, rs=-30), math.sin(math.pi * k))
-    nfull = int(h // BH + 1e-6)
-    for i in range(nfull + 1):
-        top = G - min(h, (i + 1) * BH)
-        bot = G - i * BH
-        if bot - top < 1:
-            continue
-        M.block(ctx, TX, top, TW, bot - top, fill=lerp(0.11, 0.0, lit))
-        if lit > 0:
-            M.rrect(ctx, TX + 6, top + 6, TW - 12, bot - top - 12, 4)
-            ctx.set_source_rgba(*WARM, 0.55 * lit * (0.85 + 0.15 * math.sin(u * 9 + i)))
-            ctx.fill()
-    if lit > 0:
-        M.halo(ctx, TX + TW / 2, G - h / 2, 380, 0.16 * lit + 0.05 * pk, WARM)
-    M.draw_fig(ctx, TX + TW / 2, G - h, p, f=-1, s=0.75, bright=1 + 0.06 * pk * lit)
-    for t0, x, y, rgb in FW:
-        M.firework(ctx, x, y, u - t0, rgb, seed=int(x))
-    # o do megafone: muito barulho, nada construído
-    calm = ramp(u, 3.65, 4.1)
-    s = 0.85
-    base = M.blend(M.pose(torso=-6 + 4 * math.sin(u * 13), ls=70 + 6 * math.sin(u * 13), le=8, rs=-25, re=40,
-                          lh=8, rh=-8), M.pose(head=-30, ls=10, le=10, rs=-10), calm)
-    J = M.draw_fig(ctx, 190, G, base, f=1, s=s * lerp(1.0, 0.9, calm), bright=lerp(0.95, 0.7, calm))
-    ang = lerp(-0.35, 1.3, calm)
-    mx, my = megaphone(ctx, J["lha"][0], J["lha"][1], ang)
-    for k in range(12):
-        a = (u - k * 0.31) / 1.1
-        if 0 <= a <= 1 and u - k * 0.31 < 3.4 and calm < 1:
-            r = 30 + 300 * a
-            ctx.set_source_rgba(0.92, 0.92, 0.92, 0.75 * (1 - a) * (1 - calm))
-            ctx.set_line_width(5 - 2 * a)
-            ctx.arc(mx, my, r, -0.35 - 0.6, -0.35 + 0.6)
+            p, f = M.blend(M.crouch(0.4), M.pose(lh=40, lk=60, rh=-20, rk=50, ls=70, rs=-60), math.sin(math.pi * k)), 1
+        else:
+            x = 720 + (u - T_BREAK - 0.5) * 120
+            p, f = M.run(u * 15), 1
+    reach = None
+    if 1.0 <= u < 2.6:
+        reach = {"l": (HX + hw(HBOT - 150) - 6, HBOT - 160), "r": (HX + hw(HBOT - 120) - 8, HBOT - 120)}
+    M.draw_fig(ctx, x, y, p, f=f, s=s, bright=1 + 0.05 * pk, reach=reach)
+    # areia de baixo (por cima das pernas)
+    if not broke:
+        ctx.save()
+        bulb_path(ctx, HNECK, HBOT)
+        ctx.clip()
+        ctx.set_source_rgba(*SAND, 0.92)
+        ctx.move_to(0, HBOT + 5)
+        ctx.line_to(0, level + 30)
+        ctx.curve_to(HX - 100, level + 10, HX - 30, level - 18, HX, level - 22)
+        ctx.curve_to(HX + 30, level - 18, HX + 100, level + 10, W, level + 30)
+        ctx.line_to(W, HBOT + 5)
+        ctx.close_path()
+        ctx.fill()
+        ctx.restore()
+    else:          # areia espalhada no chão
+        k = smooth(ramp(u, T_BREAK, T_BREAK + 0.8))
+        wdt = 210 + 160 * k
+        hgt = lerp(150, 60, k)
+        ctx.set_source_rgba(*SAND, 0.9)
+        ctx.move_to(HX - wdt, G)
+        ctx.curve_to(HX - wdt * 0.5, G - hgt * 0.4, HX - 60, G - hgt, HX, G - hgt)
+        ctx.curve_to(HX + 60, G - hgt, HX + wdt * 0.5, G - hgt * 0.4, HX + wdt, G)
+        ctx.close_path()
+        ctx.fill()
+    # vidro + armação
+    ga = 1.0 if not broke else 0.0
+    ctx.set_line_width(4)
+    ctx.set_source_rgba(0.9, 0.95, 1.0, 0.85)
+    bulb_path(ctx, HTOP, HNECK)
+    ctx.stroke()
+    if ga:
+        bulb_path(ctx, HNECK, HBOT)
+        ctx.stroke()
+        if u > 3.1:    # racha
+            k = ramp(u, 3.1, T_BREAK)
+            cx_, cy_ = HX + hw(HBOT - 140) - 4, HBOT - 140
+            ctx.set_line_width(2.5)
+            for j in range(5):
+                ang = math.pi + (j - 2) * 0.5
+                ctx.move_to(cx_, cy_)
+                ctx.line_to(cx_ + math.cos(ang) * 70 * k, cy_ + math.sin(ang) * 70 * k)
             ctx.stroke()
+    else:          # estilhaços
+        a = u - T_BREAK
+        if a < 0.08:
+            M.halo(ctx, HX + 150, HBOT - 140, 260, 0.5, (0.9, 0.95, 1.0))
+        for j in range(22):
+            ang = -math.pi * (0.1 + 0.8 * ((j * 0.618) % 1))
+            sp = 380 + 260 * ((j * 0.37) % 1)
+            px = HX + 120 * math.cos(j) + math.cos(ang) * sp * a
+            py = HBOT - 150 + 60 * math.sin(j * 1.3) + math.sin(ang) * sp * a + 900 * a * a
+            if py > G or a > 1.2:
+                continue
+            r = 9 + 6 * ((j * 0.53) % 1)
+            rot = a * 9 + j
+            ctx.save()
+            ctx.translate(px, py)
+            ctx.rotate(rot)
+            ctx.move_to(-r, -r * 0.4)
+            ctx.line_to(r * 0.8, -r * 0.7)
+            ctx.line_to(r * 0.3, r)
+            ctx.close_path()
+            ctx.restore()
+            ctx.set_source_rgba(0.9, 0.95, 1.0, 0.8 * (1 - a / 1.2))
+            ctx.stroke()
+    for yy in (HTOP - 38, HBOT):
+        M.block(ctx, HX - 245, yy, 490, 38, fill=0.12)
+    if not broke:
+        for sx in (-228, 228):
+            ctx.set_source_rgba(0.85, 0.85, 0.85, 0.8)
+            ctx.set_line_width(6)
+            ctx.move_to(HX + sx, HTOP)
+            ctx.line_to(HX + sx, HBOT)
+            ctx.stroke()
+    secs = max(1, math.ceil(4.6 - u * 1.08)) if not broke else 1
+    return f"0:0{secs}"
+
+
+# ---------------------------------------------------------------- cena 6: CAN'T -> CAN
+def scene6(ctx, u, pk):
+    G = 1400
+    M.ground(ctx, G)
+    size = 200
+    _font(ctx, size)
+    tw = ctx.text_extents("T").x_advance
+    aw = ctx.text_extents("'").x_advance
+    L, w = layout(ctx, "CAN", size, 400, spacing=5)
+    SY = 1.4
+    ch_ = cap_h(ctx, size) * SY
+    xa = L[-1][1] + L[-1][2] + 4
+    xt = xa + aw + 4
+    T_KICK = 2.95
+    lit = ramp(u, 3.6, 3.85)
+    word_glow(ctx, L[0][1], L[-1][1] + L[-1][2], G, ch_, lit * (1 + 0.2 * pk))
+    for ch, x, a in L:
+        glyph(ctx, ch, x, G, size, lit=lit, sy=SY)
+    # T alto e apóstrofo
+    k = max(0, u - T_KICK)
+    rot = min(math.pi / 2, 9 * k * k + 2.5 * k)
+    slide = max(0, k - 0.3) ** 1.5 * 2200
+    fall = max(0, k - 0.3) ** 2 * 900
+    if slide < 900:
+        glyph(ctx, "T", xt + slide, G + fall, size, rot=rot, piv=(xt + tw + slide, G + fall), sy=2.8)
+    if k < 1.2:
+        glyph(ctx, "'", xa + 260 * k, G - 900 * k + 1400 * k * k, size, rot=k * 12,
+              piv=(xa + aw / 2 + 260 * k, G - ch_ * 0.8 - 900 * k + 1400 * k * k), alpha=1 - k / 1.2, sy=SY)
+    if u >= T_KICK and k < 0.12:
+        M.halo(ctx, xt, G - ch_ * 1.5, 140, 0.5 * (1 - k / 0.12), (1, 1, 1))
+    # boneco em cima das letras
+    s = 0.62
+    top = G - ch_
+    wall_x = xt - 30
+    p, f, anc = M.pose(), 1, "low"
+    if u < 1.0:
+        x, y = lerp(L[0][1] + 30, wall_x - 10, smooth(ramp(u, 0.05, 0.95))), top
+        p = M.walk(u * 9, amp=22)
+    elif u < 1.6:
+        x, y = wall_x - 10, top - 40 * math.sin(math.pi * ramp(u, 1.0, 1.6))
+        p = climb_pose(u * 16)
+        anc = "low"
+    elif u < 2.0:
+        kk = ramp(u, 1.6, 2.0)
+        x, y = lerp(wall_x - 10, wall_x - 110, smooth(kk)), top - 60 * math.sin(math.pi * kk)
+        p = M.blend(M.pose(ls=150, rs=-150, lh=30, rh=-20), M.lying(), smooth(kk))
+        f = 1
+    elif u < 2.5:
+        x, y = wall_x - 110, top
+        kk = ramp(u, 2.0, 2.5)
+        p = M.blend(M.lying(), M.crouch(0.8), smooth(kk / 0.6)) if kk < 0.6 else \
+            M.blend(M.crouch(0.8), M.pose(), smooth((kk - 0.6) / 0.4))
+    elif u < T_KICK + 0.25:
+        x = lerp(wall_x - 110, wall_x - 55, smooth(ramp(u, 2.5, 2.8)))
+        y = top
+        if u < 2.8:
+            p = M.walk(u * 10, amp=22)
+        elif u < T_KICK:
+            p = M.blend(M.pose(), M.pose(torso=-12, lh=-40, lk=70, rh=8, rk=5, ls=40, rs=-50), ramp(u, 2.8, T_KICK))
+        else:
+            p = M.blend(M.pose(torso=-18, lh=100, lk=0, rh=0, rk=5, ls=-50, rs=60),
+                        M.pose(), ramp(u, T_KICK + 0.12, T_KICK + 0.25))
+    else:
+        x = lerp(wall_x - 55, wall_x - 30, smooth(ramp(u, T_KICK + 0.3, 3.6)))
+        y = top
+        up = ramp(u, 3.7, 4.0)
+        p = M.arms_up(up)
+        for kk, (dx, dy) in enumerate([(-80, -200), (75, -230), (95, -110)]):
+            M.sparkle(ctx, x + dx, y + dy, 14 + 5 * math.sin(u * 8 + kk), 0.8 * up)
+    if 1.95 < u < 2.25:
+        M.halo(ctx, wall_x - 110, top - 10, 60, 0.3 * (1 - (u - 1.95) / 0.3))
+    M.draw_fig(ctx, x, y, p, f=f, s=s, anchor=anc, bright=1 + 0.06 * pk, glow=ramp(u, 3.7, 4.0))
+
+
 SCENES = [scene1, scene2, scene3, scene4, scene5, scene6]
 
 
@@ -604,10 +840,10 @@ def main():
     ensure_font()
     os.makedirs(OUT, exist_ok=True)
     sync()
-    sheet(os.path.join(OUT, "lessons2_v1_frames.png"))
+    sheet(os.path.join(OUT, "lessons2_v2_frames.png"))
     if "--sheet" in sys.argv:
         return
-    raw = os.path.join(OUT, "lessons2_v1.mp4")
+    raw = os.path.join(OUT, "lessons2_v2.mp4")
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}",
            "-r", str(FPS), "-i", "-", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-shortest",
            "-c:a", "aac", "-b:a", "64k", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
@@ -620,7 +856,7 @@ def main():
                 print(f"{n}/{N}", flush=True)
     p.stdin.close()
     p.wait()
-    prev = os.path.join(OUT, "lessons2_v1_preview_musica.mp4")
+    prev = os.path.join(OUT, "lessons2_v2_preview_musica.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", raw, "-ss", f"{MUSIC_START:.2f}", "-i", MUSIC, "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", "-af", f"afade=t=out:st={T - 0.6:.2f}:d=0.6",
                     "-shortest", prev], check=True)
