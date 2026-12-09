@@ -431,8 +431,8 @@ def scene3(ctx, u, pk):
     # escada e boneco
     LW = ((515, G), (565, G - WW[2] + 10))
     LR = ((375, G), (325, G - WR[2] + 10))
-    climb_up_w, climb_dn_w = (0.25, 1.35), (1.95, 2.55)
-    carry = (2.6, 3.25)
+    climb_up_w, climb_dn_w = (0.2, 1.2), (1.7, 2.2)
+    carry = (2.25, 3.15)
     climb_up_r = (3.4, 4.1)
     hip_off = (M.LEN["th"] + M.LEN["sh"]) * s * 0.75
 
@@ -488,7 +488,7 @@ def scene3(ctx, u, pk):
     M.draw_fig(ctx, x, y, p, f=f, s=s, anchor=anc, bright=1 + 0.06 * pk, glow=sunk)
     if q:
         draw_text(ctx, "?", 640, G - WW[2] - 210 - 6 * math.sin(u * 4), 60,
-                  (0.9, 0.9, 0.9, ramp(u, 1.4, 1.6)), font=THIN, align="center")
+                  (0.9, 0.9, 0.9, ramp(u, 1.25, 1.4)), font=THIN, align="center")
 
 
 # ---------------------------------------------------------------- cena 4: NOWHERE -> NOW HERE (drop)
@@ -538,7 +538,7 @@ def scene4(ctx, u, pk):
 
 
 # ---------------------------------------------------------------- cena 5: a ampulheta
-HX, HTOP, HNECK, HBOT = 470, 650, 1010, 1375
+HX, HTOP, HNECK, HBOT = 470, 600, 1000, 1400
 SAND = (0.86, 0.72, 0.45)
 
 
@@ -549,7 +549,7 @@ def hw(y):
     else:
         k = (HBOT - y) / (HBOT - HNECK)
     d = 1 - clamp(k)          # 0 no gargalo, 1 na tampa
-    return 16 + 190 * math.sin(d * math.pi / 2) ** 1.3
+    return 18 + 235 * math.sin(d * math.pi / 2) ** 1.3
 
 
 def bulb_path(ctx, y0, y1):
@@ -563,12 +563,12 @@ def bulb_path(ctx, y0, y1):
 
 
 def scene5(ctx, u, pk):
-    G = 1420
+    G = 1440
     M.ground(ctx, G)
     T_BREAK = 3.35
     broke = u >= T_BREAK
     lvl_k = smooth(ramp(u, 0.0, T_BREAK)) * 0.9
-    level = lerp(HBOT, HBOT - 175, lvl_k)            # areia em baixo
+    level = lerp(HBOT, HBOT - 120, lvl_k)            # areia em baixo
     top_lvl = lerp(HTOP + 110, HNECK - 20, lvl_k)    # areia em cima a descer
     # areia de cima
     ctx.save()
@@ -583,7 +583,7 @@ def scene5(ctx, u, pk):
         ctx.rectangle(HX - 3, HNECK - 10, 6, level - HNECK + 10)
         ctx.fill()
     # boneco
-    s = 0.8
+    s = 0.85
     shake = 3 * math.sin(u * 30) * ramp(u, 2.2, T_BREAK)
     if u < 1.0:
         p, x, y, f = M.pose(head=-30, ls=10, rs=-10), HX, HBOT, 1
@@ -596,11 +596,11 @@ def scene5(ctx, u, pk):
         p = M.blend(M.pose(torso=-10, ls=-40, le=90, rs=60, re=60), M.pose(torso=20, ls=95, le=0, rs=-30, re=70), punch)
         x, y, f = HX + shake, HBOT, 1
     else:
-        x, y, k = M.hop(u, T_BREAK + 0.05, 0.45, (HX, HBOT), (720, G), 90)
+        x, y, k = M.hop(u, T_BREAK + 0.05, 0.45, (HX, HBOT), (800, G), 90)
         if k < 1:
             p, f = M.blend(M.crouch(0.4), M.pose(lh=40, lk=60, rh=-20, rk=50, ls=70, rs=-60), math.sin(math.pi * k)), 1
         else:
-            x = 720 + (u - T_BREAK - 0.5) * 120
+            x = 800 + (u - T_BREAK - 0.5) * 120
             p, f = M.run(u * 15), 1
     reach = None
     if 1.0 <= u < 2.6:
@@ -622,7 +622,7 @@ def scene5(ctx, u, pk):
         ctx.restore()
     else:          # areia espalhada no chão
         k = smooth(ramp(u, T_BREAK, T_BREAK + 0.8))
-        wdt = 210 + 160 * k
+        wdt = 250 + 170 * k
         hgt = lerp(150, 60, k)
         ctx.set_source_rgba(*SAND, 0.9)
         ctx.move_to(HX - wdt, G)
@@ -672,9 +672,9 @@ def scene5(ctx, u, pk):
             ctx.set_source_rgba(0.9, 0.95, 1.0, 0.8 * (1 - a / 1.2))
             ctx.stroke()
     for yy in (HTOP - 38, HBOT):
-        M.block(ctx, HX - 245, yy, 490, 38, fill=0.12)
+        M.block(ctx, HX - 290, yy, 580, 38, fill=0.12)
     if not broke:
-        for sx in (-228, 228):
+        for sx in (-272, 272):
             ctx.set_source_rgba(0.85, 0.85, 0.85, 0.8)
             ctx.set_line_width(6)
             ctx.move_to(HX + sx, HTOP)
@@ -704,9 +704,14 @@ def scene6(ctx, u, pk):
         glyph(ctx, ch, x, G, size, lit=lit, sy=SY)
     # T alto e apóstrofo
     k = max(0, u - T_KICK)
-    rot = min(math.pi / 2, 9 * k * k + 2.5 * k)
-    slide = max(0, k - 0.3) ** 1.5 * 2200
-    fall = max(0, k - 0.3) ** 2 * 900
+    kr = clamp(k / 0.38)
+    rot = math.pi / 2 * kr * kr - (0.06 * math.sin(math.pi * clamp((k - 0.38) / 0.18)) if 0.38 < k < 0.56 else 0)
+    slide = max(0, k - 0.95) ** 1.5 * 2600
+    fall = 0
+    if 0.38 < k < 1.1:      # pó quando o T bate no chão
+        a = (k - 0.38) / 0.72
+        for j in range(5):
+            M.halo(ctx, xt + tw + 60 + j * 70 + 40 * a, G - 12 - 18 * a, 30 + 30 * a, 0.22 * (1 - a))
     if slide < 900:
         glyph(ctx, "T", xt + slide, G + fall, size, rot=rot, piv=(xt + tw + slide, G + fall), sy=2.8)
     if k < 1.2:
