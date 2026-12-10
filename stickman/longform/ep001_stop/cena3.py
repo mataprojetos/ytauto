@@ -52,6 +52,7 @@ def bed_top(c, t, mood, light=None, glow=None, hands=None):
     gfx.rrect(c, 520, 120, 880, 420, 90)
     gfx.fill_stroke(c, gfx.rad(c, 960, 300, 600, [(0, (0.92, 0.93, 0.98)), (1, (0.62, 0.65, 0.75))]), 6)
     breathe = math.sin(2 * math.pi * t / 4.6)
+    hero.lying_body_top(c)
     c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)
     hero.head(c, mood, light_dir=(0.5, -0.4), glow=glow)
     c.restore()
@@ -219,8 +220,12 @@ def shot_c(t):
     gfx.fill_stroke(c, hero.HOOD_SH, 6)
     gfx.smooth(c, [(790, 600), (960, 575), (1130, 600), (1175, 760), (1170, 1150), (750, 1150), (745, 760)])
     gfx.fill_stroke(c, gfx.lin(c, 750, 0, 1170, 0, [(0, (0.3, 0.31, 0.35)), (0.5, hero.HOOD), (1, hero.HOOD_SH)]), 6)
+    gfx.rrect(c, 922, 520, 76, 80, 30)  # pescoço
+    gfx.fill_stroke(c, gfx.lin(c, 0, 520, 0, 600, [(0, hero.SKIN_SH), (1, hero.SKIN)]), 5)
+    gfx.smooth(c, [(870, 585), (960, 615), (1050, 585), (960, 640)])  # gola
+    gfx.fill_stroke(c, (0.2, 0.21, 0.24), 5)
     for sx in (-1, 1):  # cordões laranja
-        gfx.line(c, [(960 + sx * 30, 610), (960 + sx * 34, 700), (960 + sx * 28, 760)], 7, hero.ACCENT)
+        gfx.line(c, [(960 + sx * 30, 615), (960 + sx * 34, 700), (960 + sx * 28, 760)], 7, hero.ACCENT)
     # cabeça
     look = (0.9, 0.2) if T_REACH - 0.2 < t < T_HOLD else (0.0, 0.85)
     c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)

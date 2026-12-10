@@ -293,3 +293,21 @@ def sleeve(ctx, pts, lw=46):
     x, y = pts[-1]
     ctx.arc(x, y, lw * 0.52, 0, 2 * math.pi)
     gfx.fill_stroke(ctx, HOOD_SH, 5)
+
+
+def lying_body_top(ctx, cx=960, head_y=400, s=1.55):
+    """Deitado visto de cima: capuz amarrotado debaixo da cabeça, pescoço e ombros da camisola
+    (desenhar ANTES da cabeça e do edredão). Liga a cabeça ao corpo."""
+    ctx.save(); ctx.translate(cx, head_y + 100); ctx.scale(1, 0.62); ctx.arc(0, 0, 200, 0, 2 * math.pi); ctx.restore()
+    gfx.fill_stroke(ctx, HOOD_SH, 6)
+    gfx.smooth(ctx, [(cx - 170, head_y + 200), (cx, head_y + 175), (cx + 170, head_y + 200), (cx + 215, head_y + 360),
+                     (cx + 210, head_y + 750), (cx - 210, head_y + 750), (cx - 215, head_y + 360)])
+    gfx.fill_stroke(ctx, gfx.lin(ctx, cx - 210, 0, cx + 210, 0, [(0, (0.3, 0.31, 0.35)), (0.5, HOOD), (1, HOOD_SH)]), 6)
+    # pescoço (pele) entre o queixo e a gola
+    gfx.rrect(ctx, cx - 38, head_y + 120, 76, 80, 30)
+    gfx.fill_stroke(ctx, gfx.lin(ctx, 0, head_y + 120, 0, head_y + 200, [(0, SKIN_SH), (1, SKIN)]), 5)
+    # gola do capuz
+    gfx.smooth(ctx, [(cx - 90, head_y + 185), (cx, head_y + 215), (cx + 90, head_y + 185), (cx, head_y + 240)])
+    gfx.fill_stroke(ctx, (0.2, 0.21, 0.24), 5)
+    for sx in (-1, 1):
+        gfx.line(ctx, [(cx + sx * 30, head_y + 215), (cx + sx * 34, head_y + 300)], 7, ACCENT)

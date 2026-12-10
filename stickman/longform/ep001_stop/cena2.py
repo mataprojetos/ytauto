@@ -382,6 +382,7 @@ def shot_e(t):
     gfx.line(c, [(640, 330), (800, 360)], 5, (0, 0, 0, 0.15)); gfx.line(c, [(1150, 300), (1280, 330)], 5, (0, 0, 0, 0.15))
     breathe = math.sin(2 * math.pi * t / 4.6)
     closing = ease((t - (26.9 - OFF)) / 0.6)
+    hero.lying_body_top(c)
     c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)
     hero.head(c, dict(eye_open=max(0.05, 0.75 * (1 - closing)), brow="neutral", mouth="smile", bags=0.4, look=(0, 0)),
               light_dir=(-0.6, -0.3), glow=(LAMP, (-160, 0), 260, 0.2 * (1 - ease((t - T_LAMP_OFF) / 0.1))))
