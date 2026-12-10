@@ -135,21 +135,32 @@ def thought_cloud(c, u):
     ic = ease((u - 0.55) / 0.3)
     if ic > 0:
         c.push_group()
-        # haltere
-        gfx.line(c, [(-190, 0), (-110, 0)], 10, (0.25, 0.25, 0.3))
-        for x in (-190, -110):
-            gfx.rrect(c, x - 12, -28, 24, 56, 6); gfx.fill_stroke(c, (0.3, 0.3, 0.36), 4)
-        # livro aberto
+        # haltere (barra + 2 discos de cada lado)
+        gfx.line(c, [(-205, 0), (-95, 0)], 9, (0.3, 0.3, 0.34))
+        for x, hh in ((-196, 44), (-182, 60), (-118, 60), (-104, 44)):
+            gfx.rrect(c, x - 7, -hh / 2, 14, hh, 4); gfx.fill_stroke(c, (0.22, 0.22, 0.26), 3.5)
+        # livro aberto: capa, páginas brancas com linhas, lombada
+        gfx.smooth(c, [(-62, -34), (0, -26), (62, -34), (66, 40), (0, 46), (-66, 40)])
+        gfx.fill_stroke(c, (0.8, 0.25, 0.2), 4)
         for sx in (-1, 1):
-            gfx.smooth(c, [(0, -30), (sx * 55, -38), (sx * 58, 30), (0, 36)])
-            gfx.fill_stroke(c, (0.92, 0.5, 0.3) if sx < 0 else (0.95, 0.6, 0.35), 4)
-        gfx.line(c, [(0, -30), (0, 36)], 4, INK)
-        # despertador 6:00
-        c.arc(125, 2, 40, 0, 2 * math.pi); gfx.fill_stroke(c, (1, 0.85, 0.35), 5)
-        c.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); c.set_font_size(30)
-        e = c.text_extents("6:00"); c.move_to(125 - e.x_advance / 2, 13); c.set_source_rgb(*INK); c.show_text("6:00")
+            c.move_to(0, -22); c.curve_to(sx * 20, -32, sx * 44, -32, sx * 56, -28)
+            c.line_to(sx * 58, 34); c.curve_to(sx * 44, 28, sx * 20, 28, 0, 38); c.close_path()
+            gfx.fill_stroke(c, (0.98, 0.97, 0.92), 3.5)
+            for k in range(4):
+                gfx.line(c, [(sx * 10, -12 + k * 11), (sx * 46, -16 + k * 11)], 2.5, (0.45, 0.45, 0.5))
+        gfx.line(c, [(0, -22), (0, 38)], 3.5, INK)
+        # despertador clássico: 2 campainhas, martelo, pés, mostrador branco com 6:00
+        cx = 135
         for sx in (-1, 1):
-            gfx.line(c, [(125 + sx * 22, -36), (125 + sx * 34, -48)], 7, INK)
+            c.save(); c.translate(cx + sx * 26, -36); c.rotate(sx * 0.5)
+            c.arc(0, 0, 15, math.pi, 2 * math.pi); c.close_path(); gfx.fill_stroke(c, (0.85, 0.2, 0.18), 3.5)
+            c.restore()
+            gfx.line(c, [(cx + sx * 22, 34), (cx + sx * 32, 48)], 6, INK)
+        gfx.line(c, [(cx, -42), (cx, -30)], 4, INK)
+        c.arc(cx, 2, 40, 0, 2 * math.pi); gfx.fill_stroke(c, (0.85, 0.2, 0.18), 4)
+        c.arc(cx, 2, 31, 0, 2 * math.pi); gfx.fill_stroke(c, (0.98, 0.97, 0.94), 3)
+        c.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); c.set_font_size(24)
+        e = c.text_extents("6:00"); c.move_to(cx - e.x_advance / 2, 11); c.set_source_rgb(*INK); c.show_text("6:00")
         c.pop_group_to_source()
         c.paint_with_alpha(ic)
     c.restore()
