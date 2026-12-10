@@ -19,11 +19,14 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - **Som (10/12/2026): sem música.** Só som ambiente e das ações (passos, despertador, porta, respiração, chuva, trânsito…), adaptado a cada cena, como se fosse o som real do sítio. Silêncios usados como recurso dramático.
   - Nunca usar sons da biblioteca de Shorts (ex.: Stakillaz) nos longos. Efeitos: por código ou sem direitos (Biblioteca de áudio do YouTube Studio).
 - **Capa (10/12/2026): parecida com a do Day One.** Frase curta e dura em letras gigantes brancas, condensadas, contorno escuro e **ponto final** (ex.: "I'LL DO IT LATER."), o nosso stickman com emoção forte, luz dramática quente em fundo escuro, um adereço temático.
+  - Capas do Day One analisadas (12 mais vistas): personagem em grande plano do peito para cima, emoção extrema (olheiras, suor, lágrimas, dentes cerrados), luz de um adereço a brilhar (telemóvel, despertador 5:00/3:00 AM, ampulheta, ícones de apps néon), fundo escuro do tema (cama, quarto, neve), texto no topo numa letra redonda e grossa, branca com contorno preto e ponto final (1–3 palavras: "DOPAMINE.", "WAKE UP.", "SOMEDAY."). Ilustração com sombras suaves e muito detalhe.
+  - A nossa letra de capa: **Luckiest Guy** (OFL, em `fonts/`).
+- **Personagens (10/12/2026): nada de stickman igual aos Shorts.** Personagem mais profissional, com volume, sombras, cara expressiva (olhos com pálpebras, olheiras, sobrancelhas, boca), mãos com dedos e roupa. Proposta atual: `lib/hero.py` (miúdo de capuz cinzento com cordões laranja, cabelo escuro despenteado). Cenários com muito detalhe (quarto: cortiça com objetivos, prateleira, janela com estores e luar, cama, mesa de cabeceira) e luz com bloom/grão (`lib/gfx.py`). Estudo: `estudos/estudo2.py`.
 - **Sem voz (10/12/2026):** só imagem e texto no ecrã; nada de narração.
 - **Título:** frase direta que complementa a capa (ex.: "Stop Saying Later."). A fechar.
 
 ## Por decidir
-- Estilo visual (2 opções com frame de exemplo por código), duração (2,5–3 min).
+- Aprovação da personagem/estilo v2; duração (2,5–3 min); se a capa pode usar 1 imagem nano_banana_pro (~2 créditos) para chegar ao nível de ilustração do Day One.
 
 ## Produção
 - Tudo por código salvo autorização do dono; zero créditos Higgsfield por omissão.
