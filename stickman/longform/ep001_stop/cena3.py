@@ -45,16 +45,17 @@ def label_chapter(c, t, a0, a1):
 
 
 def bed_top(c, t, mood, light=None, glow=None, hands=None):
-    """Cama vista de cima (como no fim da cena 2), luz fria da madrugada."""
-    c.set_source_rgb(0.5, 0.52, 0.6)
-    c.paint()
+    """Cama vista de cima (chão, estrutura, mesa de cabeceira), luz fria da madrugada."""
+    props.bedroom_top(c)
+    c.arc(1760, 380, 60, 0, 2 * math.pi); gfx.fill_stroke(c, (0.85, 0.84, 0.8), 5)
+    c.arc(1760, 380, 44, 0, 2 * math.pi); c.set_source_rgb(0.2, 0.12, 0.07); c.fill()
     gfx.rrect(c, 520, 120, 880, 420, 90)
     gfx.fill_stroke(c, gfx.rad(c, 960, 300, 600, [(0, (0.92, 0.93, 0.98)), (1, (0.62, 0.65, 0.75))]), 6)
     breathe = math.sin(2 * math.pi * t / 4.6)
     c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)
     hero.head(c, mood, light_dir=(0.5, -0.4), glow=glow)
     c.restore()
-    props.blanket(c, [(-80, 1200), (-80, 600), (500, 560), (960, 600 + 6 * breathe), (1420, 560), (2000, 600), (2000, 1200)],
+    props.blanket(c, [(-80, 1200), (-80, 600), (500, 560), (960, 600 + 6 * breathe), (1420, 560), (1470, 600), (1470, 1200)],
                   base=(0.2, 0.24, 0.42), folds=[[(600, 700), (760, 660), (900, 720)], [(1100, 760), (1280, 700), (1400, 760)],
                                                  [(300, 900), (500, 860)], [(1500, 950), (1700, 900)]])
     if hands:
@@ -165,9 +166,18 @@ def ik(S, T, bend):
     return (S[0] + math.cos(th) * UPPER, S[1] + math.sin(th) * UPPER)
 
 
-def arm(c, S, T, bend, pose, side, hand_scale=2.2, draw_hand=True):
-    """Desenha manga (ombro→cotovelo→pulso) e devolve a função que desenha a mão (para pôr adereços no meio)."""
-    E = ik(S, T, bend)
+def rest_elbow(S, out):
+    """Cotovelo pousado na cama junto ao tronco (braço ao longo do corpo, vista de cima)."""
+    return (S[0] + out * 28, S[1] + 175)
+
+
+def arm(c, S, T, bend, pose, side, hand_scale=2.2, draw_hand=True, reach=0.0):
+    """Manga ombro→cotovelo→pulso; o cotovelo fica junto ao corpo e só vai para o meio do braço quando estica (reach).
+    Devolve a função que desenha a mão (para pôr adereços entre a manga e a mão)."""
+    out = -1 if S[0] < 960 else 1
+    R = rest_elbow(S, out)
+    M = ((S[0] + T[0]) / 2, (S[1] + T[1]) / 2)
+    E = (R[0] + (M[0] - R[0]) * reach, R[1] + (M[1] - R[1]) * reach)
     dx, dy = T[0] - E[0], T[1] - E[1]
     L = math.hypot(dx, dy) or 1
     W = (T[0] - dx / L * 18, T[1] - dy / L * 18)  # pulso um pouco antes do centro da mão
@@ -197,9 +207,7 @@ def shot_c(t):
     on = (1 - ease((t - T_OFF) / 0.12)) * ease((t - T_HOLD + 0.3) / 0.4)
     breathe = math.sin(2 * math.pi * t / 4.6)
     # lençol, mesa de cabeceira (direita) com o telemóvel pousado
-    c.set_source_rgb(0.5, 0.52, 0.6); c.paint()
-    gfx.rrect(c, 1560, 260, 420, 600, 18)
-    gfx.fill_stroke(c, gfx.lin(c, 1560, 0, 1980, 0, [(0, (0.3, 0.21, 0.16)), (1, (0.2, 0.14, 0.1))]), 6)
+    props.bedroom_top(c)
     c.arc(1760, 380, 60, 0, 2 * math.pi); gfx.fill_stroke(c, (0.85, 0.84, 0.8), 5)
     c.arc(1760, 380, 44, 0, 2 * math.pi); c.set_source_rgb(0.2, 0.12, 0.07); c.fill()
     if t < T_GRAB:
@@ -221,7 +229,7 @@ def shot_c(t):
     c.restore()
     # edredão: começa no queixo e é empurrado para a cintura
     yb = 600 + 300 * ease((t - T_PUSH[0]) / (T_PUSH[1] - T_PUSH[0]))
-    props.blanket(c, [(-80, 1200), (-80, yb + 10), (500, yb - 30), (960, yb + 6 * breathe), (1420, yb - 30), (1560, yb + 20), (1560, 1200)],
+    props.blanket(c, [(-80, 1200), (-80, yb + 10), (500, yb - 30), (960, yb + 6 * breathe), (1420, yb - 30), (1470, yb + 20), (1470, 1200)],
                   base=(0.2, 0.24, 0.42), folds=[[(600, yb + 90), (760, yb + 60), (900, yb + 110)], [(1100, yb + 140), (1280, yb + 90)],
                                                  [(300, yb + 260), (500, yb + 230)]])
     # braços
@@ -243,17 +251,20 @@ def shot_c(t):
             rt = (1070 + (STAND[0] - 70 - 1070) * k, (yb - 10) + (STAND[1] + 60 - yb + 10) * k)
             pose_r = "open" if k > 0.3 else "relaxed"
             ph = None
+            reach_r = k
         elif t < T_HOLD:
             k = ease((t - T_GRAB) / (T_HOLD - T_GRAB))
             rt = (STAND[0] - 70 + (HOLD[0] + 95 - STAND[0] + 70) * k, STAND[1] + 60 + (HOLD[1] + 10 - STAND[1] - 60) * k)
             pose_r = "grip"
             ph = (rt[0] - 95 * (1 - k) - 95 * k * 0 , rt[1] - 10, 0.15 * (1 - k) - 0.05 * k)
+            reach_r = 1 - k
         else:
             rt = (HOLD[0] + 95, HOLD[1] + 10 - 6 * max(0.0, math.sin((t - T_HOLD) * 2.0)) * 0)
             pose_r = "grip"
             ph = (HOLD[0], HOLD[1], -0.05)
+            reach_r = 0.0
         hl = arm(c, SH_L, left_t, 1, "grip" if t >= T_HOLD - 0.1 else "relaxed", -1, draw_hand=False)
-        hr = arm(c, SH_R, rt, -1, pose_r, 1, draw_hand=False)
+        hr = arm(c, SH_R, rt, -1, pose_r, 1, draw_hand=False, reach=reach_r)
         if ph:  # telemóvel por cima das mangas e por baixo das mãos (os dedos agarram as bordas)
             phone_back(c, ph[0], ph[1], ph[2], on, light)
         hl()

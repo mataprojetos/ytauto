@@ -129,3 +129,38 @@ def phone(c, x, y, w, h, ang=0.0, on=1.0, scroll=0.0, reflection=None):
     c.paint()
     c.restore()
     c.restore()
+
+
+def bedroom_top(c, W=1920, H=1080, stand=True):
+    """Quarto visto de cima: chão de madeira, cama com estrutura e cabeceira (colchão até x≈1470) e
+    mesa de cabeceira no chão à direita (x 1590–1880), cada um com a sua sombra. Devolve a área do colchão."""
+    # chão de tábuas
+    c.set_source(gfx.lin(c, 0, 0, W, H, [(0, (0.36, 0.25, 0.17)), (1, (0.26, 0.17, 0.11))]))
+    c.paint()
+    for k in range(0, W + 120, 120):
+        gfx.line(c, [(k, 0), (k, H)], 3, (0, 0, 0, 0.3))
+        for j in range(4):
+            y = (j * 330 + (k // 120) * 140) % (H + 200) - 100
+            gfx.line(c, [(k, y), (k + 120, y)], 2.5, (0, 0, 0, 0.22))
+    # sombras (cama e mesa) desfocadas no chão
+    sh = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
+    g = cairo.Context(sh)
+    g.rectangle(-60, -20, 1600, H + 60); g.set_source_rgba(0, 0, 0, 0.6); g.fill()
+    if stand:
+        gfx.rrect(g, 1605, 250, 300, 540, 16); g.set_source_rgba(0, 0, 0, 0.6); g.fill()
+    gfx.composite(c, gfx.blur_layer(sh, 18))
+    # estrutura da cama em madeira + cabeceira
+    c.rectangle(-60, -20, 1560, H + 60)
+    gfx.fill_stroke(c, gfx.lin(c, 1440, 0, 1520, 0, [(0, (0.3, 0.2, 0.14)), (1, (0.2, 0.13, 0.09))]), 6)
+    c.rectangle(-60, -20, 1560, 90)
+    gfx.fill_stroke(c, gfx.lin(c, 0, -20, 0, 70, [(0, (0.34, 0.23, 0.16)), (1, (0.22, 0.15, 0.1))]), 6)
+    # colchão com lençol (borda arredondada e lado em sombra)
+    gfx.rrect(c, -40, 70, 1510, H + 40, 26)
+    gfx.fill_stroke(c, gfx.lin(c, 1380, 0, 1470, 0, [(0, (0.52, 0.54, 0.62)), (1, (0.4, 0.42, 0.5))]), 5)
+    gfx.line(c, [(1452, 90), (1452, H + 10)], 3, (1, 1, 1, 0.08))
+    if stand:
+        gfx.rrect(c, 1590, 230, 290, 530, 14)
+        gfx.fill_stroke(c, gfx.lin(c, 1590, 0, 1880, 0, [(0, (0.42, 0.29, 0.2)), (1, (0.3, 0.2, 0.14))]), 6)
+        gfx.rrect(c, 1604, 244, 262, 502, 10)
+        c.set_line_width(3); c.set_source_rgba(1, 1, 1, 0.08); c.stroke()
+    return (-40, 70, 1470, H)

@@ -375,7 +375,7 @@ def shot_e(t):
     u = ease((t - T_E) / (DUR - T_E))
     z = 1.0 + 0.08 * u
     c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2)
-    c.set_source_rgb(0.62, 0.62, 0.68); c.paint()  # lençol visto de cima
+    props.bedroom_top(c)  # chão, cama com estrutura e mesa de cabeceira
     gfx.rrect(c, 520, 120, 880, 420, 90)
     gfx.fill_stroke(c, gfx.rad(c, 960, 300, 600, [(0, (0.97, 0.97, 1)), (1, (0.7, 0.72, 0.8))]), 6)
     gfx.line(c, [(640, 330), (800, 360)], 5, (0, 0, 0, 0.15)); gfx.line(c, [(1150, 300), (1280, 330)], 5, (0, 0, 0, 0.15))
@@ -385,7 +385,7 @@ def shot_e(t):
     hero.head(c, dict(eye_open=max(0.05, 0.75 * (1 - closing)), brow="neutral", mouth="smile", bags=0.4, look=(0, 0)),
               light_dir=(-0.6, -0.3), glow=(LAMP, (-160, 0), 260, 0.2 * (1 - ease((t - T_LAMP_OFF) / 0.1))))
     c.restore()
-    props.blanket(c, [(-80, 1200), (-80, 600), (500, 560), (960, 600 + 6 * breathe), (1420, 560), (2000, 600), (2000, 1200)],
+    props.blanket(c, [(-80, 1200), (-80, 600), (500, 560), (960, 600 + 6 * breathe), (1420, 560), (1470, 600), (1470, 1200)],
                   base=(0.2, 0.24, 0.42), folds=[[(600, 700), (760, 660), (900, 720)], [(1100, 760), (1280, 700), (1400, 760)],
                                                  [(300, 900), (500, 860)], [(1500, 950), (1700, 900)]])
     hero.hand(c, 1180, 640, 2.9, 1.9)
