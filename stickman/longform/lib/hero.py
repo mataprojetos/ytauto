@@ -311,3 +311,33 @@ def lying_body_top(ctx, cx=960, head_y=400, s=1.55):
     gfx.fill_stroke(ctx, (0.2, 0.21, 0.24), 5)
     for sx in (-1, 1):
         gfx.line(ctx, [(cx + sx * 30, head_y + 215), (cx + sx * 34, head_y + 300)], 7, ACCENT)
+
+
+def phone_hands_back(ctx, cx, cy, w, h, ang=0.0, s=3.1):
+    """Pega de telemóvel vista por quem o segura: mangas + mãos POR TRÁS do telemóvel (desenhar antes dele).
+    Depois do telemóvel, chamar phone_thumbs() para os polegares na borda do ecrã."""
+    from . import hands
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang)
+    for side in (-1, 1):
+        hx, hy = side * (w / 2 + 8), h * 0.33
+        wx, wy = side * (w / 2 + 55), h * 0.43
+        sleeve(ctx, [(side * (w / 2 + 480), h * 1.05), (side * (w / 2 + 220), h * 0.7), (wx, wy)], 36 * s)
+        hands.hand(ctx, hx, hy, side * -0.95, s * 1.15, "grip", side)
+    ctx.restore()
+
+
+def phone_thumbs(ctx, cx, cy, w, h, ang=0.0, s=3.1):
+    """Polegares pousados na borda do ecrã (desenhar depois do telemóvel)."""
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(ang)
+    for side in (-1, 1):
+        p0 = (side * (w / 2 + 20), h * 0.30)
+        p1 = (side * (w / 2 - 7 * s), h * 0.235)
+        gfx.line(ctx, [p0, p1], 17 * s + 7, INK)
+        gfx.line(ctx, [p0, p1], 17 * s, SKIN)
+        gfx.line(ctx, [(p0[0], p0[1] - 2 * s), (p1[0], p1[1] - 2 * s)], 3 * s, (1, 1, 1, 0.18))
+        a = math.atan2(p1[1] - p0[1], p1[0] - p0[0])  # unha
+        ctx.save(); ctx.translate(p1[0] - math.cos(a) * 3 * s, p1[1] - math.sin(a) * 3 * s); ctx.rotate(a + math.pi / 2)
+        ctx.scale(1, 1.2); ctx.arc(0, 0, 4.2 * s, 0, 2 * math.pi); ctx.restore()
+        ctx.set_source_rgb(0.97, 0.79, 0.70); ctx.fill_preserve()
+        ctx.set_line_width(1.2); ctx.set_source_rgba(*SKIN_DK, 0.35); ctx.stroke()
+    ctx.restore()

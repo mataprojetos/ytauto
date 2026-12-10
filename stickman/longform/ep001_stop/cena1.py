@@ -24,6 +24,7 @@ T_SMIRK = 14.6     # o reflexo sorri
 FLICKS = [1.0, 2.6, 3.9, 5.4, 7.0, 8.3, 9.6, 11.0]
 BLINKS = [2.1, 5.6, 8.9, 11.4]
 BUZZ = (10.4, 10.85)
+CAL_CROSSED = 16  # dias riscados no calendário (a cena 5 usa 20)
 
 
 def ease(x):
@@ -74,7 +75,7 @@ def bust_world(c, t, s):
     gfx.fill_stroke(c, gfx.lin(c, 0, 520, 0, 940, [(0, (0.14, 0.11, 0.1)), (1, (0.05, 0.04, 0.04))]), 6)
     for k in range(6):
         gfx.line(c, [(500 + k * 180, 560), (500 + k * 180, 920)], 4, (0, 0, 0, 0.35))
-    props.calendar(c, 250, 470, 1.05, crossed=16)
+    props.calendar(c, 250, 470, 1.05, crossed=CAL_CROSSED)
     gfx.rrect(c, 1450, 880, 380, 260, 14)
     gfx.fill_stroke(c, (0.12, 0.09, 0.08), 6)
     colon = 1.0 if (t % 1.0) < 0.5 else 0.0
@@ -185,16 +186,14 @@ def frame_phone(t):
     gfx.composite(c, gfx.blur_layer(s, 6))
     breathe = math.sin(2 * math.pi * t / 4.2)
     py = 560 + 6 * breathe
-    hero.sleeve(c, [(380, 1300), (560, 1110), (700, 990)], 170)
-    hero.sleeve(c, [(1540, 1300), (1360, 1110), (1220, 990)], 170)
+    hero.phone_hands_back(c, 960, py, 430, 800, -0.04, 3.1)
     props.phone(c, 960, py, 430, 800, -0.04, 0.0, 0, reflection=reflection_drawer(t))
     # aresta do telemóvel apanhada pela luz vermelha do despertador
     c.save(); c.translate(960, py); c.rotate(-0.04)
     gfx.rrect(c, -215, -400, 430, 800, 69)
     c.set_line_width(5); c.set_source(gfx.lin(c, -215, 0, 215, 0, [(0, (*CLOCK_RED, 0.0)), (1, (*CLOCK_RED, 0.75))])); c.stroke()
     c.restore()
-    hero.hand(c, 745, py + 330, 1.35, 3.1)
-    hero.hand(c, 1175, py + 320, -1.4, 3.1)
+    hero.phone_thumbs(c, 960, py, 430, 800, -0.04, 3.1)
     L = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     g = cairo.Context(L)
     gfx.glow_spot(g, 1900, 250, 900, CLOCK_RED, 0.35)
