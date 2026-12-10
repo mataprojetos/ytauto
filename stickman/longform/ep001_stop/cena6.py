@@ -82,50 +82,100 @@ def shot_a(t):
 
 # ------------------------------------------------------------------------ B: copo de água
 def shot_b(t):
+    """Cozinha de madrugada: segura o copo debaixo da torneira; a água cai, o nível sobe, ondula, e ele tira o copo."""
     s, c = gfx.surface(W, H)
     u = (t - T_B) / (T_C - T_B)
-    c.set_source(gfx.lin(c, 0, 0, 0, H, [(0, (0.08, 0.09, 0.13)), (1, (0.04, 0.04, 0.06))])); c.paint()
-    c.rectangle(0, 820, W, H - 820)
-    c.set_source(gfx.lin(c, 0, 820, 0, H, [(0, (0.3, 0.21, 0.15)), (1, (0.18, 0.12, 0.08))])); c.fill()
-    gfx.line(c, [(0, 822), (W, 822)], 6, INK)
-    # copo (transparente) com a água a subir
-    gx, gy, gw, gh = 900, 470, 230, 360
-    level = ease((t - (T_B + 0.9)) / 2.6)
-    c.save()
-    c.move_to(gx, gy); c.line_to(gx + gw, gy); c.line_to(gx + gw - 22, gy + gh); c.line_to(gx + 22, gy + gh); c.close_path()
-    c.clip_preserve()
-    c.set_source_rgba(0.75, 0.85, 1.0, 0.10); c.fill()
-    wl = gy + gh - (gh - 40) * level
-    c.rectangle(gx, wl, gw, gh); c.set_source(gfx.lin(c, 0, wl, 0, gy + gh, [(0, (0.55, 0.75, 1.0, 0.55)), (1, (0.35, 0.55, 0.9, 0.7))])); c.fill()
-    for k in range(6):  # bolhas
-        bx = gx + 40 + (k * 37) % (gw - 80)
-        by = wl + 20 + ((t * 120 + k * 50) % max(1, gy + gh - wl - 20))
-        if by < gy + gh - 5 and level > 0.05:
-            c.arc(bx, by, 4, 0, 2 * math.pi); c.set_source_rgba(1, 1, 1, 0.5); c.fill()
+    z = 1.0 + 0.05 * ease(u)
+    c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-W / 2, -H / 2)
+    # parede de azulejos (metro), luz fria da janela
+    c.set_source_rgb(0.12, 0.13, 0.16); c.paint()
+    for row in range(0, 720, 64):
+        off = 0 if (row // 64) % 2 == 0 else 64
+        for col in range(-128, W, 128):
+            gfx.rrect(c, col + off + 3, row + 3, 122, 58, 8)
+            c.set_source(gfx.lin(c, 0, row, 0, row + 64, [(0, (0.62, 0.65, 0.7)), (1, (0.5, 0.53, 0.58))])); c.fill()
+    c.rectangle(0, 0, W, 720); c.set_source_rgba(0.05, 0.07, 0.14, 0.55); c.fill()  # cozinha às escuras
+    # janela à esquerda (céu antes do nascer do sol)
+    wx, wy, ww, wh = 120, 90, 420, 470
+    c.rectangle(wx, wy, ww, wh)
+    c.set_source(gfx.lin(c, 0, wy, 0, wy + wh, [(0, (0.08, 0.1, 0.22)), (1, (0.3, 0.25, 0.35))])); c.fill()
+    rnd = random.Random(9)
+    for k in range(6):
+        bx, bh = wx + k * 70, rnd.uniform(90, 200)
+        c.rectangle(bx, wy + wh - bh, 60, bh); c.set_source_rgba(0.04, 0.05, 0.1, 0.9); c.fill()
+        for j in range(5):
+            if rnd.random() < 0.4:
+                c.rectangle(bx + 10 + (j % 2) * 26, wy + wh - bh + 15 + (j // 2) * 30, 8, 12); c.set_source_rgba(1, 0.8, 0.5, 0.8); c.fill()
+    c.rectangle(wx, wy, ww, wh); c.set_line_width(18); c.set_source_rgb(0.85, 0.85, 0.82); c.stroke()
+    gfx.line(c, [(wx + ww / 2, wy), (wx + ww / 2, wy + wh)], 12, (0.85, 0.85, 0.82))
+    # bancada (tampo claro) e armários
+    c.rectangle(0, 720, W, 50); gfx.fill_stroke(c, gfx.lin(c, 0, 720, 0, 770, [(0, (0.78, 0.76, 0.72)), (1, (0.6, 0.58, 0.55))]), 5)
+    c.rectangle(0, 770, W, H - 770); c.set_source_rgb(0.2, 0.22, 0.26); c.fill()
+    for x in range(40, W, 360):
+        gfx.rrect(c, x, 800, 330, 320, 10); gfx.fill_stroke(c, (0.24, 0.26, 0.31), 4)
+        gfx.rrect(c, x + 290, 840, 14, 90, 6); gfx.fill_stroke(c, (0.7, 0.72, 0.75), 3)
+    # lava-loiça encastrado
+    gfx.rrect(c, 760, 722, 520, 22, 8); c.set_source_rgb(0.08, 0.08, 0.1); c.fill()
+    # torneira cromada (pescoço de cisne)
+    bx = 1180
+    gfx.rrect(c, bx - 24, 640, 48, 84, 10); gfx.fill_stroke(c, gfx.lin(c, bx - 24, 0, bx + 24, 0, [(0, (0.55, 0.58, 0.62)), (0.4, (0.95, 0.96, 0.98)), (1, (0.45, 0.48, 0.52))]), 5)
+    c.new_path(); c.move_to(bx, 650); c.curve_to(bx, 300, 980, 260, 980, 400)
+    c.set_line_width(46); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgb(*INK); c.stroke_preserve()
+    c.set_line_width(36); c.set_source(gfx.lin(c, 980, 0, bx, 0, [(0, (0.55, 0.58, 0.62)), (0.5, (0.95, 0.96, 0.98)), (1, (0.5, 0.53, 0.57))])); c.stroke()
+    gfx.line(c, [(bx + 8, 620), (bx + 12, 420)], 6, (1, 1, 1, 0.5))
+    gfx.rrect(c, bx + 24, 620, 90, 22, 10); gfx.fill_stroke(c, (0.85, 0.86, 0.88), 4)  # alavanca
+    tip = (980, 418)
+    # copo na mão (entra pela esquerda, fica debaixo da torneira, sai a subir)
+    slide = 1 - ease((t - T_B) / 0.6)
+    lift = ease((t - (T_C - 0.8)) / 0.6)
+    gx, gy = 980 - 520 * slide - 260 * lift, 600 - 160 * lift
+    gw, gh = 170, 250
+    flow_on = (T_B + 0.85) < t < (T_C - 0.95)
+    level = ease((t - (T_B + 0.9)) / 2.7)
+    top_y = gy - gh / 2
+    wl = gy + gh / 2 - (gh - 50) * level
+    # jacto de água
+    if flow_on and slide < 0.05:
+        pts = [(tip[0] + 2 * math.sin(t * 40 + k), tip[1] + k * (wl - tip[1]) / 8) for k in range(9)]
+        gfx.line(c, pts, 18, (0.75, 0.88, 1.0, 0.55))
+        gfx.line(c, [(p[0] - 4, p[1]) for p in pts], 5, (1, 1, 1, 0.6))
+    # vidro do copo (atrás da mão)
+    def glass_path():
+        c.move_to(gx - gw / 2, top_y); c.line_to(gx + gw / 2, top_y); c.line_to(gx + gw / 2 - 18, gy + gh / 2)
+        c.line_to(gx - gw / 2 + 18, gy + gh / 2); c.close_path()
+    c.save(); glass_path(); c.clip()
+    c.set_source_rgba(0.8, 0.9, 1.0, 0.12); c.paint()
+    if level > 0.01:
+        rip = 4 * math.sin(t * 18) * flow_on
+        c.move_to(gx - gw, wl + rip); c.curve_to(gx - 20, wl - rip, gx + 20, wl + rip, gx + gw, wl - rip)
+        c.line_to(gx + gw, gy + gh); c.line_to(gx - gw, gy + gh); c.close_path()
+        c.set_source(gfx.lin(c, 0, wl, 0, gy + gh / 2, [(0, (0.6, 0.8, 1.0, 0.55)), (1, (0.35, 0.55, 0.9, 0.7))])); c.fill()
+        c.save(); c.translate(gx, wl); c.scale(1, 0.16); c.arc(0, 0, gw / 2 - 6, 0, 2 * math.pi); c.restore()
+        c.set_source_rgba(0.85, 0.95, 1.0, 0.55); c.fill()
+        for k in range(8):  # bolhas a subir
+            bx2 = gx - 50 + (k * 29) % 100
+            by2 = gy + gh / 2 - ((t * 140 + k * 37) % max(1, gy + gh / 2 - wl))
+            c.arc(bx2, by2, 3.5, 0, 2 * math.pi); c.set_source_rgba(1, 1, 1, 0.55 * flow_on); c.fill()
     c.restore()
-    c.move_to(gx, gy); c.line_to(gx + gw, gy); c.line_to(gx + gw - 22, gy + gh); c.line_to(gx + 22, gy + gh); c.close_path()
-    c.set_line_width(6); c.set_source_rgba(0.85, 0.9, 1.0, 0.9); c.stroke()
-    gfx.line(c, [(gx + 30, gy + 30), (gx + 44, gy + gh - 40)], 8, (1, 1, 1, 0.25))
-    # garrafa a verter (entra pela direita), jacto de água
-    tilt = ease((t - (T_B + 0.4)) / 0.5) * (1 - ease((t - (T_C - 0.8)) / 0.5))
-    c.save(); c.translate(1330, 300); c.rotate(-1.1 * tilt - 0.2)
-    gfx.rrect(c, -55, -60, 110, 300, 30); gfx.fill_stroke(c, (0.6, 0.78, 0.95, 0.85), 6)
-    gfx.rrect(c, -22, -110, 44, 60, 8); gfx.fill_stroke(c, (0.25, 0.45, 0.85), 5)
-    gfx.rrect(c, -55, 40, 110, 70, 6); c.set_source_rgba(1, 1, 1, 0.5); c.fill()
-    c.restore()
-    mouth = (1330 + math.sin(-1.1 * tilt - 0.2) * -110 * -1, 300 - math.cos(1.1 * tilt + 0.2) * 110)
-    if level < 0.98 and tilt > 0.6:
-        wob = [(mouth[0] - k * 18 + 6 * math.sin(t * 30 + k), mouth[1] + k * 26) for k in range(int((wl - mouth[1]) / 26) + 1)]
-        if len(wob) > 1:
-            gfx.line(c, wob, 16, (0.55, 0.75, 1.0, 0.75))
-    # mão a segurar a garrafa (com manga) e mão a segurar o copo (com manga)
-    hero.sleeve(c, [(1900, 700), (1650, 520), (1440, 420)], 120)
-    hands.hand(c, 1400, 380, -1.9 - 0.8 * tilt, 3.2, "grip", 1)
-    hero.sleeve(c, [(300, 1200), (560, 900), (820, 700)], 120)
-    hands.hand(c, 880, 660, 1.4, 3.2, "grip", -1)
+    glass_path(); c.set_line_width(5); c.set_source_rgba(0.9, 0.95, 1.0, 0.95); c.stroke()
+    gfx.line(c, [(gx - gw / 2 + 22, top_y + 20), (gx - gw / 2 + 34, gy + gh / 2 - 30)], 9, (1, 1, 1, 0.3))
+    c.save(); c.translate(gx, top_y); c.scale(1, 0.14); c.arc(0, 0, gw / 2, 0, 2 * math.pi); c.restore()
+    c.set_line_width(4); c.set_source_rgba(0.9, 0.95, 1.0, 0.8); c.stroke()
+    # salpicos no ponto de impacto
+    if flow_on and slide < 0.05:
+        for k in range(5):
+            ang = -math.pi / 2 + (k - 2) * 0.5 + 0.2 * math.sin(t * 20 + k)
+            r = 14 + 10 * ((t * 7 + k) % 1)
+            c.arc(tip[0] + math.cos(ang) * r, wl - 6 + math.sin(ang) * r * 0.6, 3, 0, 2 * math.pi)
+            c.set_source_rgba(0.9, 0.97, 1.0, 0.8); c.fill()
+    # braço e mão a segurar o copo (dedos à volta do vidro, do lado da câmara)
+    wrist = (gx - gw / 2 - 30, gy + 50)
+    hero.sleeve(c, [(wrist[0] - 420, H + 120), (wrist[0] - 210, gy + 330), wrist], 120)
+    hands.hand(c, gx - gw / 2 + 34, gy + 30, math.pi / 2 - 0.05, 3.2, "grip", 1)
+    # luz fria da janela e brilho no cromado
+    gfx.composite(c, cena2.light_layer([(330, 330, 900, (0.5, 0.6, 1.0), 0.2), (1000, 380, 260, (0.8, 0.9, 1.0), 0.15)], 26), cairo.OPERATOR_ADD)
     c.identity_matrix()
-    gfx.composite(c, cena2.light_layer([(300, 200, 900, (0.6, 0.7, 1.0), 0.18)], 26), cairo.OPERATOR_ADD)
-    gfx.bloom(s, 0.85, 12, 0.3)
+    gfx.bloom(s, 0.85, 12, 0.35)
     gfx.grade(s, grain=5, vignette=0.6, seed=int(t * FPS))
     return s
 
@@ -142,60 +192,96 @@ def pushup_depth(t):
     return d
 
 
+def _ik(S, T, l1, l2, bend):
+    dx, dy = T[0] - S[0], T[1] - S[1]
+    d = max(abs(l1 - l2) + 1, min(math.hypot(dx, dy), l1 + l2 - 0.5))
+    a = math.acos(max(-1, min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d))))
+    th = math.atan2(dy, dx) + bend * a
+    return (S[0] + math.cos(th) * l1, S[1] + math.sin(th) * l1)
+
+
 def shot_c(t):
+    """Flexões de lado (perfil, virado para a direita): apoio nos pés, mãos fixas por baixo dos ombros,
+    cotovelos a dobrar para trás; câmara baixa a deslizar devagar, sombra no chão e luz de recorte."""
     s, c = gfx.surface(W, H)
-    c.set_source(gfx.lin(c, 0, 0, 0, H, [(0, (0.07, 0.08, 0.11)), (1, (0.1, 0.1, 0.13))])); c.paint()
-    # chão em perspetiva (câmara à frente, um pouco acima): o corpo foge para trás até ao horizonte
-    hy = 250
-    c.rectangle(0, hy, W, H - hy)
-    c.set_source(gfx.lin(c, 0, hy, 0, H, [(0, (0.1, 0.07, 0.06)), (1, (0.28, 0.18, 0.13))])); c.fill()
-    for k in range(-14, 15):
-        gfx.line(c, [(960 + k * 30, hy), (960 + k * 260, H + 50)], 3, (0, 0, 0, 0.3))
-    for y in (330, 450, 640, 900):
-        gfx.line(c, [(0, y), (W, y)], 2, (0, 0, 0, 0.18))
-    gfx.line(c, [(0, hy), (W, hy)], 4, (0.05, 0.05, 0.06))
+    u = (t - T_C) / (T_D - T_C)
+    z = 1.32 + 0.06 * u
+    c.translate(W / 2, H / 2); c.scale(z, z); c.translate(-1000 + 50 * u, -700)
+    F = 860  # chão
+    # parede, rodapé e chão de tábuas em perspetiva (câmara baixa)
+    c.set_source(gfx.lin(c, 0, 0, 0, F, [(0, (0.07, 0.08, 0.12)), (1, (0.12, 0.13, 0.18))])); c.rectangle(-200, 0, W + 400, F); c.fill()
+    for x in range(-200, W + 200, 46):
+        c.rectangle(x, 0, 18, F - 40); c.set_source_rgba(1, 1, 1, 0.016); c.fill()
+    c.rectangle(-200, F - 40, W + 400, 40); gfx.fill_stroke(c, (0.08, 0.08, 0.1), 4)
+    c.rectangle(-200, F, W + 400, H); c.set_source(gfx.lin(c, 0, F, 0, H + 300, [(0, (0.16, 0.11, 0.08)), (1, (0.3, 0.2, 0.14))])); c.fill()
+    for k in range(-10, 30):
+        gfx.line(c, [(k * 120, F), (k * 120 + (k * 120 - 960) * 1.2, H + 400)], 3, (0, 0, 0, 0.3))
+    gfx.line(c, [(-200, F), (W + 200, F)], 4, INK)
+    # cama ao fundo à esquerda (contexto do quarto)
+    gfx.rrect(c, -160, 560, 420, 300, 20); gfx.fill_stroke(c, (0.14, 0.1, 0.08), 6)
+    gfx.rrect(c, -160, 600, 440, 110, 20); gfx.fill_stroke(c, (0.55, 0.56, 0.62), 5)
+    # cinemática
     d = pushup_depth(t)
     k_rep = sum(1 for r in REPS if t >= r)
     tired = max(0, k_rep - 6) / 4
-    shake = (3 + 4 * tired) * math.sin(t * 60) * (k_rep >= 7) * (d > 0.2)
-    cx = 960 + shake
-    head_y = 560 + 150 * d
-    sh_y = head_y + 150
-    hip_y = 330 + 40 * d
-    # sombra do corpo no chão
-    sh = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); g = cairo.Context(sh)
-    g.move_to(cx - 260, 960); g.line_to(cx + 260, 960); g.line_to(cx + 60, hy + 40); g.line_to(cx - 60, hy + 40); g.close_path()
-    g.set_source_rgba(0, 0, 0, 0.45 - 0.15 * d); g.fill()
-    gfx.composite(c, gfx.blur_layer(sh, 20))
-    # pernas (calças) até aos ténis, lá atrás
-    for sx in (-1, 1):
-        gfx.line(c, [(cx + sx * 55, hip_y + 30), (cx + sx * 34, hy + 22)], 44, INK)
-        gfx.line(c, [(cx + sx * 55, hip_y + 30), (cx + sx * 34, hy + 22)], 36, hero.PANTS)
-        c.save(); c.translate(cx + sx * 32, hy + 16); c.scale(1, 0.6); c.arc(0, 0, 20, 0, 2 * math.pi); c.restore()
-        gfx.fill_stroke(c, (0.62, 0.62, 0.66), 3)
-    # costas (camisola) dos ombros até à anca, com o capuz caído
-    gfx.smooth(c, [(cx - 185, sh_y - 40), (cx + 185, sh_y - 40), (cx + 100, hip_y + 40), (cx - 100, hip_y + 40)])
-    gfx.fill_stroke(c, gfx.lin(c, 0, hip_y, 0, sh_y, [(0, hero.HOOD_SH), (1, hero.HOOD)]), 6)
-    c.save(); c.translate(cx, sh_y - 110); c.scale(1, 0.55); c.arc(0, 0, 100, 0, 2 * math.pi); c.restore()
-    gfx.fill_stroke(c, hero.HOOD_SH, 5)
-    gfx.smooth(c, [(cx - 110, hip_y + 40), (cx + 110, hip_y + 40), (cx + 100, hip_y + 75), (cx - 100, hip_y + 75)])
-    gfx.fill_stroke(c, hero.PANTS, 5)  # cós das calças
-    # braços: ombros → cotovelos (abrem quando desce) → mãos no chão
-    for sx in (-1, 1):
-        S = (cx + sx * 150, sh_y)
-        T = (960 + sx * 260, 900)
-        M = ((S[0] + T[0]) / 2, (S[1] + T[1]) / 2)
-        E = (M[0] + sx * 110 * d, M[1] - 30 * d)
-        hero.sleeve(c, [S, E, (T[0] - sx * 6, T[1] - 30)], 84)
-        hands.hand(c, T[0], T[1] + 6, sx * 0.25 + math.pi, 2.6, "open", -sx, view="back")
-    # cabeça com cara de esforço; suor nas últimas
-    sweat = [(86, -46)] + ([(-80, -20)] if k_rep >= 5 else []) + ([(70, 30)] if k_rep >= 8 else [])
-    mood = dict(eye_open=0.85 - 0.6 * d * (k_rep >= 7), brow="angry", mouth="grit" if d > 0.3 or k_rep >= 7 else "flat",
-                bags=0.6, look=(0, 0), sweat=sweat)
-    c.save(); c.translate(cx, head_y); c.scale(1.5, 1.5)
-    hero.head(c, mood, light_dir=(0.0, -0.8))
+    shake = (2 + 3 * tired) * math.sin(t * 55) * (k_rep >= 7) * (d > 0.2)
+    toe = (520, F - 10)
+    L = 780.0
+    hs_top, hs_bot = 255.0, 125.0
+    a_top = math.asin(hs_top / L)
+    hand = (toe[0] + L * math.cos(a_top) + 10, F - 6)
+    hs = hs_top - (hs_top - hs_bot) * d
+    a = math.asin(hs / L)
+    dirx, diry = math.cos(a), -math.sin(a)
+    S = (toe[0] + L * dirx, toe[1] + L * diry + shake)
+    hip = (toe[0] + L * 0.48 * dirx, toe[1] + L * 0.48 * diry + 6 * d)
+    perp = (-diry, dirx)  # para baixo do corpo
+    # sombra no chão (desfocada)
+    sh = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H); g = cairo.Context(sh); g.set_matrix(c.get_matrix())
+    g.save(); g.translate((toe[0] + hand[0]) / 2, F + 4); g.scale(1, 0.08); g.arc(0, 0, (hand[0] - toe[0]) / 2 + 60, 0, 2 * math.pi); g.restore()
+    g.set_source_rgba(0, 0, 0, 0.55 + 0.2 * d); g.fill()
+    gfx.composite(c, gfx.blur_layer(sh, 14))
+
+    def arm(dark):
+        off = 22 if dark else 0
+        Sx = (S[0] - off * 0.4, S[1] - off * 0.3)
+        Hh = (hand[0] - off, hand[1])
+        E = _ik(Sx, (Hh[0], Hh[1] - 26), 125, 120, 1)  # cotovelo para trás (para os pés)
+        col = hero.HOOD_SH if dark else hero.HOOD
+        gfx.line(c, [Sx, E, (Hh[0], Hh[1] - 26)], 64, INK)
+        gfx.line(c, [Sx, E, (Hh[0], Hh[1] - 26)], 54, col)
+        hands.hand(c, Hh[0] + 18, Hh[1] - 10, math.pi / 2, 1.9, "open", 1, view="back")
+
+    arm(True)  # braço do lado de lá (mais escuro)
+    # pernas (calças) e ténis
+    gfx.line(c, [hip, toe], 82, INK)
+    gfx.line(c, [hip, toe], 72, hero.PANTS)
+    c.save(); c.translate(toe[0] - 18, toe[1] - 6); c.rotate(-a - 0.9)
+    gfx.rrect(c, -30, -26, 92, 52, 22); gfx.fill_stroke(c, (0.88, 0.88, 0.9), 5)
+    gfx.line(c, [(-30, 18), (62, 18)], 7, hero.ACCENT)
     c.restore()
-    gfx.composite(c, cena2.light_layer([(960, 300, 900, (0.55, 0.65, 0.95), 0.12)], 26), cairo.OPERATOR_ADD)
+    # tronco (camisola) com capuz caído nas costas
+    tor = [(S[0] + perp[0] * 10, S[1] + perp[1] * 10), (hip[0], hip[1])]
+    gfx.line(c, tor, 150, INK)
+    gfx.line(c, tor, 138, hero.HOOD)
+    gfx.line(c, [(p[0] - perp[0] * 40, p[1] - perp[1] * 40) for p in tor], 40, (1, 1, 1, 0.06))  # luz nas costas
+    hx, hy = S[0] - dirx * 70 - perp[0] * 60, S[1] - diry * 70 - perp[1] * 60
+    c.save(); c.translate(S[0] - dirx * 20 - perp[0] * 62, S[1] - diry * 20 - perp[1] * 62); c.rotate(-a); c.scale(1.1, 0.42)
+    c.arc(0, 0, 48, 0, 2 * math.pi); c.restore()
+    gfx.fill_stroke(c, hero.HOOD_SH, 5)  # capuz caído junto ao pescoço
+    gfx.line(c, [(S[0] + perp[0] * 40, S[1] + perp[1] * 40), (S[0] + perp[0] * 40 - dirx * 40, S[1] + perp[1] * 40 - diry * 40 + 40)], 6, hero.ACCENT)
+    # cabeça de perfil (alinhada com o corpo, a olhar ligeiramente em frente)
+    head_c = (S[0] + dirx * 92 - perp[0] * 22, S[1] + diry * 92 - perp[1] * 22)
+    sweat = [(20, -80)] + ([(-40, -60)] if k_rep >= 5 else []) + ([(60, -95)] if k_rep >= 8 else [])
+    mood = dict(eye_open=0.9 - 0.55 * d * (k_rep >= 7), brow="angry", mouth="grit" if (d > 0.3 or k_rep >= 7) else "flat", sweat=sweat)
+    c.save(); c.translate(*head_c); c.rotate(-a * 0.6 + 0.12); c.scale(0.8, 0.8)
+    hero.head_profile(c, mood)
+    c.restore()
+    arm(False)  # braço do lado da câmara
+    # luz: janela fria de cima à esquerda + recorte nas costas
+    gfx.composite(c, cena2.light_layer([(300, 0, 1300, (0.55, 0.65, 1.0), 0.16), (S[0] - 150, S[1] - 160, 420, (0.6, 0.7, 1.0), 0.14)], 26),
+                  cairo.OPERATOR_ADD)
+    c.identity_matrix()
     gfx.bloom(s, 0.85, 12, 0.3)
     gfx.grade(s, grain=5, vignette=0.6, seed=int(t * FPS))
     if k_rep > 0:
@@ -271,9 +357,15 @@ def calendar_flip(c, t, x, y, s):
         for k in range(5):
             gfx.rrect(c, -96 + k * 48 - 18, -60 + r * 50 - 18, 36, 36, 4); c.set_source_rgba(0, 0, 0, 0.1); c.fill()
     ci = ease((t - T_CIRCLE[0]) / (T_CIRCLE[1] - T_CIRCLE[0]))
-    if ci > 0:
-        c.new_path(); c.arc(-96, -60, 22, -math.pi / 2, -math.pi / 2 + 2 * math.pi * ci)
-        c.set_line_width(7); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgb(0.1, 0.65, 0.3); c.stroke()
+    if ci > 0:  # visto verde (✓) desenhado à mão
+        p0, p1, p2 = (-110, -62), (-100, -48), (-78, -78)
+        L1 = math.hypot(p1[0] - p0[0], p1[1] - p0[1]); L2 = math.hypot(p2[0] - p1[0], p2[1] - p1[1])
+        k1 = min(1, ci * (L1 + L2) / L1)
+        pts = [p0, (p0[0] + (p1[0] - p0[0]) * k1, p0[1] + (p1[1] - p0[1]) * k1)]
+        if ci * (L1 + L2) > L1:
+            k2 = (ci * (L1 + L2) - L1) / L2
+            pts.append((p1[0] + (p2[0] - p1[0]) * k2, p1[1] + (p2[1] - p1[1]) * k2))
+        gfx.line(c, pts, 8, (0.1, 0.65, 0.3))
     for kk in (-60, 0, 60):
         gfx.line(c, [(kk, -170), (kk, -135)], 8, (0.3, 0.3, 0.32))
     c.restore()
@@ -320,8 +412,11 @@ def shot_e(t):
     else:
         hk = fade_alpha(t, T_CIRCLE[0] - 0.4, T_CIRCLE[1] + 0.4, 0.3)
         if hk > 0:
-            a = -math.pi / 2 + 2 * math.pi * ci
-            tx, ty = 620 - 96 * 1.6 + math.cos(a) * 22 * 1.6, 500 - 60 * 1.6 + math.sin(a) * 22 * 1.6
+            if ci < 0.35:
+                q = ci / 0.35; px_, py_ = -110 + 10 * q, -62 + 14 * q
+            else:
+                q = (ci - 0.35) / 0.65; px_, py_ = -100 + 22 * q, -48 - 30 * q
+            tx, ty = 620 + px_ * 1.6, 500 + py_ * 1.6
             ty += (1 - hk) * 600
             hero.sleeve(c, [(tx + 420, ty + 700), (tx + 260, ty + 380), (tx + 120, ty + 200)], 120)
             gfx.line(c, [(tx, ty), (tx + 90, ty + 150)], 26, INK)

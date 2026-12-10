@@ -341,3 +341,53 @@ def phone_thumbs(ctx, cx, cy, w, h, ang=0.0, s=3.1):
         ctx.set_source_rgb(0.97, 0.79, 0.70); ctx.fill_preserve()
         ctx.set_line_width(1.2); ctx.set_source_rgba(*SKIN_DK, 0.35); ctx.stroke()
     ctx.restore()
+
+
+def head_profile(ctx, mood=None, light=(0.0, -1.0)):
+    """Cabeça de perfil (virada para a direita, +x), raio ~100, centro (0,0). mood: eye_open, brow, mouth, sweat, look."""
+    m = dict(eye_open=0.9, brow="neutral", mouth="flat", sweat=(), red=0.0)
+    m.update(mood or {})
+    # cabelo de trás (por trás da cabeça)
+    gfx.smooth(ctx, [(-112, 10), (-110, -60), (-70, -108), (0, -118), (60, -104), (40, -70), (-30, -40), (-80, 20)])
+    gfx.fill_stroke(ctx, (0.1, 0.075, 0.07), 5)
+    # cabeça: crânio redondo + queixo para a frente
+    def path():
+        gfx.smooth(ctx, [(0, -104), (70, -84), (100, -30), (104, 18), (96, 52), (70, 88), (20, 104), (-40, 98), (-88, 60), (-100, 0), (-80, -70)])
+    path()
+    ctx.set_source(gfx.rad(ctx, 30, -40, 170, [(0, SKIN), (0.6, SKIN), (1, SKIN_SH)], r0=10)); ctx.fill()
+    path(); ctx.set_line_width(6); ctx.set_source_rgb(*INK); ctx.stroke()
+    # nariz (saliência na frente) e boca
+    gfx.smooth(ctx, [(96, 6), (118, 26), (112, 38), (98, 40)], closed=False)
+    ctx.set_source_rgb(*SKIN); ctx.fill_preserve(); ctx.set_line_width(5); ctx.set_source_rgb(*INK); ctx.stroke()
+    if m["mouth"] == "grit":
+        gfx.rrect(ctx, 70, 54, 30, 18, 6); gfx.fill_stroke(ctx, (0.97, 0.95, 0.9), 4)
+        gfx.line(ctx, [(70, 63), (100, 63)], 2.5, INK)
+        gfx.line(ctx, [(85, 54), (85, 72)], 2.5, INK)
+    elif m["mouth"] == "smile":
+        gfx.line(ctx, [(70, 60), (86, 66), (100, 58)], 5, INK)
+    else:
+        gfx.line(ctx, [(72, 64), (98, 62)], 5, INK)
+    # orelha
+    ctx.save(); ctx.translate(-20, 10); ctx.scale(0.8, 1.1); ctx.arc(0, 0, 20, 0, 2 * math.pi); ctx.restore()
+    gfx.fill_stroke(ctx, SKIN_SH, 5)
+    gfx.line(ctx, [(-22, 0), (-14, 10), (-22, 20)], 3, (*SKIN_DK, 0.8))
+    # olho (amêndoa de perfil) + pálpebra + sobrancelha
+    ex, ey = 62, -6
+    op = max(0.08, m["eye_open"])
+    ctx.save(); ctx.translate(ex, ey); ctx.scale(0.75, op)
+    ctx.arc(0, 0, 18, 0, 2 * math.pi); ctx.restore()
+    gfx.fill_stroke(ctx, (1, 1 - 0.2 * m["red"], 1 - 0.25 * m["red"]), 4)
+    if op > 0.25:
+        ctx.arc(ex + 6, ey + 1, 8 * min(1, op + 0.2), 0, 2 * math.pi); ctx.set_source_rgb(0.25, 0.14, 0.09); ctx.fill()
+        ctx.arc(ex + 7, ey + 1, 4 * min(1, op + 0.2), 0, 2 * math.pi); ctx.set_source_rgb(0.03, 0.02, 0.02); ctx.fill()
+        ctx.arc(ex + 4, ey - 3, 2, 0, 2 * math.pi); ctx.set_source_rgb(1, 1, 1); ctx.fill()
+    gfx.line(ctx, [(ex - 14, ey - 18 * op + 2), (ex + 14, ey - 18 * op)], 5, INK)
+    bt = {"angry": ((40, -40), (84, -26)), "sad": ((40, -30), (84, -40)), "neutral": ((40, -38), (84, -36))}[m["brow"]]
+    gfx.line(ctx, list(bt), 10, (0.12, 0.08, 0.07))
+    # franja e topo do cabelo (por cima)
+    gfx.smooth(ctx, [(-80, -70), (-30, -112), (40, -112), (92, -70), (78, -48), (66, -68), (52, -46), (34, -72), (14, -50),
+                     (-4, -76), (-30, -60), (-60, -40)])
+    gfx.fill_stroke(ctx, gfx.lin(ctx, -40, -120, 40, -40, [(0, (0.22, 0.17, 0.15)), (0.6, (0.1, 0.075, 0.07)), (1, (0.05, 0.04, 0.04))]), 5)
+    gfx.line(ctx, [(-40, -96), (0, -104), (30, -100)], 5, (1, 1, 1, 0.12))
+    for (sx, sy) in m["sweat"]:
+        sweat(ctx, sx, sy)
