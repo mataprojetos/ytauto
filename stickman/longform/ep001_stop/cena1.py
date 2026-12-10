@@ -130,7 +130,7 @@ def bust_world(c, t, s):
 def frame_bust(t):
     s, c = gfx.surface(W, H)
     cx, cy, z = keys(t, [(0, 960, 540, 1.0), (6.0, 960, 600, 1.12), (7.0, 960, 600, 1.12),
-                         (9.4, 330, 470, 1.55), (10.2, 330, 470, 1.55), (11.4, 960, 640, 1.2), (T_CUT, 960, 650, 1.24)])
+                         (9.4, 330, 470, 1.55), (10.5, 330, 470, 1.55), (11.4, 960, 640, 1.2), (T_CUT, 960, 650, 1.24)])
     c.translate(W / 2, H / 2)
     c.scale(z, z)
     c.translate(-cx, -cy)
@@ -138,7 +138,7 @@ def frame_bust(t):
     c.identity_matrix()
     gfx.bloom(s, 0.8, 16, 0.5)
     gfx.grade(s, grain=5, vignette=0.6, seed=int(t * FPS))
-    a = fade_alpha(t, 7.6, 11.2)
+    a = fade_alpha(t, 7.6, 10.0)
     if a > 0:
         gfx.label(c, "He made the same promise", W / 2, 900, 54, (1, 1, 1, a), align="center")
         gfx.label(c, "51 times.", W / 2, 975, 62, (1, 1, 1, a), align="center", spacing=2)
