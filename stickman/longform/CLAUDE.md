@@ -12,13 +12,13 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
   - Câmara lateral fixa ("palco"), cortes secos a cada 2–4 s na fase de esforço; contador "DAY 1 → DAY 260" discreto no canto.
   - Voz negativa em texto vermelho minúsculo manuscrito junto ao vilão ("tomorrow.", "told you."); moral em texto branco centrado, frases curtas e citáveis.
   - Sem narração aparente; música contínua + efeitos realistas (despertador, tique-taque, socos) e silêncios antes dos momentos fortes.
-- Não copiar a personagem dele: a nossa "cara" é um stickman, com acabamento mais cinematográfico do que nos Shorts.
+- Não copiar a personagem dele: a nossa personagem é própria (ver "Personagens" abaixo).
 - O dono vai enviar mais exemplos de canais semelhantes: analisar e registar aqui.
 
 ## Decisões do dono
 - **Som (10/12/2026): sem música.** Só som ambiente e das ações (passos, despertador, porta, respiração, chuva, trânsito…), adaptado a cada cena, como se fosse o som real do sítio. Silêncios usados como recurso dramático.
   - Nunca usar sons da biblioteca de Shorts (ex.: Stakillaz) nos longos. Efeitos: por código ou sem direitos (Biblioteca de áudio do YouTube Studio).
-- **Capa (10/12/2026): parecida com a do Day One.** Frase curta e dura em letras gigantes brancas, condensadas, contorno escuro e **ponto final** (ex.: "I'LL DO IT LATER."), o nosso stickman com emoção forte, luz dramática quente em fundo escuro, um adereço temático.
+- **Capa (10/12/2026): parecida com a do Day One.** Frase curta e dura em letras gigantes brancas, condensadas, contorno escuro e **ponto final** (ex.: "I'LL DO IT LATER."), a nossa personagem com emoção forte, luz dramática quente em fundo escuro, um adereço temático.
   - Capas do Day One analisadas (12 mais vistas): personagem em grande plano do peito para cima, emoção extrema (olheiras, suor, lágrimas, dentes cerrados), luz de um adereço a brilhar (telemóvel, despertador 5:00/3:00 AM, ampulheta, ícones de apps néon), fundo escuro do tema (cama, quarto, neve), texto no topo numa letra redonda e grossa, branca com contorno preto e ponto final (1–3 palavras: "DOPAMINE.", "WAKE UP.", "SOMEDAY."). Ilustração com sombras suaves e muito detalhe.
   - A nossa letra de capa: **Luckiest Guy** (OFL, em `fonts/`).
 - **Personagens (10/12/2026): nada de stickman igual aos Shorts.** Personagem mais profissional, com volume, sombras, cara expressiva (olhos com pálpebras, olheiras, sobrancelhas, boca), mãos com dedos e roupa. Proposta atual: `lib/hero.py` (miúdo de capuz cinzento com cordões laranja, cabelo escuro despenteado). Cenários com muito detalhe (quarto: cortiça com objetivos, prateleira, janela com estores e luar, cama, mesa de cabeceira) e luz com bloom/grão (`lib/gfx.py`). Estudo: `estudos/estudo2.py`.
