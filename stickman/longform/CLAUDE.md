@@ -24,6 +24,7 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - **Personagens (10/12/2026): nada de stickman igual aos Shorts.** Personagem mais profissional, com volume, sombras, cara expressiva (olhos com pálpebras, olheiras, sobrancelhas, boca), mãos com dedos e roupa. Proposta atual: `lib/hero.py` (miúdo de capuz cinzento com cordões laranja, cabelo escuro despenteado). Cenários com muito detalhe (quarto: cortiça com objetivos, prateleira, janela com estores e luar, cama, mesa de cabeceira) e luz com bloom/grão (`lib/gfx.py`). Estudo: `estudos/estudo2.py`.
 - **Sem voz (10/12/2026):** só imagem e texto no ecrã; nada de narração.
 - **Duração (10/12/2026): ~3 min** por vídeo (referência Day One 2:30–3:30). Estimativa: render ~5 min por 20 s (4 processos); produção ~1–1,5 h por 20–30 s de vídeo no início.
+- **Sem loop (10/12/2026):** o fim NÃO liga ao início como nos Shorts. Os longos são outro sistema: final próprio e conclusivo (frase final, resolução da história, fade).
 - **Título:** frase direta que complementa a capa (ex.: "Stop Saying Later."). **Nunca repetir palavras da capa no título** (decisão do dono, 10/12/2026): capa e título somam-se, não se repetem.
 
 - **Capa com nano_banana_pro (10/12/2026, autorizado pelo dono, 2 créditos por capa):** 1 imagem 16:9 com a nossa personagem como referência (render por código sem texto) + título por código (`estudos/capa_texto.py`). Pedir no prompt o topo ~30 % vazio e nenhum texto na imagem. Teste: `estudos/capa_v3.jpg` (saldo 674,18 → 672,18).
