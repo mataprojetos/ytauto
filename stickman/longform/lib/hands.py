@@ -15,7 +15,8 @@ SKIN = (0.93, 0.74, 0.60)
 SKIN_LT = (0.98, 0.83, 0.70)
 SKIN_SH = (0.66, 0.45, 0.38)
 SKIN_DK = (0.45, 0.28, 0.26)
-NAIL = (0.98, 0.88, 0.84)
+NAIL = (0.97, 0.79, 0.70)       # rosado, perto da cor da pele
+FOLD = (0.80, 0.58, 0.48)       # dedos dobrados (sombra suave, não castanho)
 
 # x da base, ângulo base (rad, a partir de cima), falanges, largura
 FINGERS = [(-22, -0.10, (20, 14, 11), 18.5),   # indicador (do lado do polegar)
@@ -101,7 +102,7 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
         for p0, p1, w0, w1, d in segs:
             gfx.line(ctx, [p0, p1], (w0 + w1) / 2 + 2 * lw, INK)
         for p0, p1, w0, w1, d in segs:
-            gfx.line(ctx, [p0, p1], (w0 + w1) / 2, SKIN if d > 0.35 else SKIN_SH)
+            gfx.line(ctx, [p0, p1], (w0 + w1) / 2, SKIN if d > 0.35 else FOLD)
         for p0, p1, w0, w1, d in segs:  # brilho lateral
             if d > 0.35:
                 a = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + math.pi / 2
@@ -119,9 +120,11 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
                 px, py = pts[2]
                 a = math.atan2(ty - py, tx - px)
                 ctx.save(); ctx.translate(tx - math.cos(a) * 4, ty - math.sin(a) * 4); ctx.rotate(a + math.pi / 2)
-                ctx.scale(1, 1.3); ctx.arc(0, 0, ws[3] * 0.3, 0, 2 * math.pi); ctx.restore()
-                ctx.set_source_rgba(*NAIL, 0.95); ctx.fill_preserve()
-                ctx.set_line_width(lw * 0.45); ctx.set_source_rgba(*SKIN_DK, 0.6); ctx.stroke()
+                ctx.scale(1, 1.25); ctx.arc(0, 0, ws[3] * 0.26, 0, 2 * math.pi); ctx.restore()
+                ctx.set_source_rgb(*NAIL); ctx.fill_preserve()
+                ctx.set_line_width(lw * 0.35); ctx.set_source_rgba(*SKIN_DK, 0.35); ctx.stroke()
+                ctx.arc(tx - math.cos(a) * 5 - 1.5, ty - math.sin(a) * 5 - 1.5, ws[3] * 0.08, 0, 2 * math.pi)
+                ctx.set_source_rgba(1, 1, 1, 0.5); ctx.fill()
             for k in (1, 2):  # rugas nas articulações
                 if dirs[k - 1] > 0.5:
                     (ax, ay), (bx2, by2) = pts[k], pts[k - 1]
@@ -142,9 +145,9 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
         if back and th_curl < 0.7:
             a = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
             ctx.save(); ctx.translate(p2[0] - math.cos(a) * 4, p2[1] - math.sin(a) * 4); ctx.rotate(a + math.pi / 2)
-            ctx.scale(1, 1.3); ctx.arc(0, 0, 4.4, 0, 2 * math.pi); ctx.restore()
-            ctx.set_source_rgba(*NAIL, 0.95); ctx.fill_preserve()
-            ctx.set_line_width(lw * 0.45); ctx.set_source_rgba(*SKIN_DK, 0.6); ctx.stroke()
+            ctx.scale(1, 1.25); ctx.arc(0, 0, 4.2, 0, 2 * math.pi); ctx.restore()
+            ctx.set_source_rgb(*NAIL); ctx.fill_preserve()
+            ctx.set_line_width(lw * 0.35); ctx.set_source_rgba(*SKIN_DK, 0.35); ctx.stroke()
 
     thumb_front = (th_ang > -0.1) == back  # polegar cruzado à frente (punho) só na vista das costas
     if back:
