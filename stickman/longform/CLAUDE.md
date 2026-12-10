@@ -35,6 +35,9 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Sons proibidos (feedback do dono, 10/12/2026):** nada de respiração, suspiros ou sopros sintetizados com ruído (soam horríveis) e nada de sons de mexer no telemóvel (toques no vidro, "swish" do scroll, murmúrio de vídeos). Cliques de ecrã só muito baixos e abafados. Nos silêncios, só o ambiente do sítio muito baixo.
 
+- **Texto da cabeça (feedback do dono, 10/12/2026): muito texto do que ele pensa, ao longo do vídeo todo** (sem isso fica básico). `lib/thoughts.py`: pensamentos dele (branco, manuscrito Caveat, a escrever-se), voz interior (laranja, itálico, minúsculas), sussurros pequenos a flutuar (vários ao mesmo tempo nos momentos de pressão). Na viragem, a voz interior é **riscada** por um traço branco. Ritmo: uma frase nova a cada ~1–2 s nos momentos de luta; textos curtos (2–6 palavras). Listas por cena em `ep001_stop/pensamentos.py`.
+- **Início nunca calmo (feedback do dono):** os primeiros segundos têm de ter muita coisa: zoom-murro no 1.º frame, chuva de pensamentos à volta da cabeça desde os 0,15 s.
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 
