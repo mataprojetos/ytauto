@@ -19,10 +19,11 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - **Som (10/12/2026): sem música.** Só som ambiente e das ações (passos, despertador, porta, respiração, chuva, trânsito…), adaptado a cada cena, como se fosse o som real do sítio. Silêncios usados como recurso dramático.
   - Nunca usar sons da biblioteca de Shorts (ex.: Stakillaz) nos longos. Efeitos: por código ou sem direitos (Biblioteca de áudio do YouTube Studio).
 - **Capa (10/12/2026): parecida com a do Day One.** Frase curta e dura em letras gigantes brancas, condensadas, contorno escuro e **ponto final** (ex.: "I'LL DO IT LATER."), o nosso stickman com emoção forte, luz dramática quente em fundo escuro, um adereço temático.
+- **Sem voz (10/12/2026):** só imagem e texto no ecrã; nada de narração.
 - **Título:** frase direta que complementa a capa (ex.: "Stop Saying Later."). A fechar.
 
 ## Por decidir
-- Estilo visual (2 opções com frame de exemplo por código), duração (2,5–3 min), voz ou só texto.
+- Estilo visual (2 opções com frame de exemplo por código), duração (2,5–3 min).
 
 ## Produção
 - Tudo por código salvo autorização do dono; zero créditos Higgsfield por omissão.
