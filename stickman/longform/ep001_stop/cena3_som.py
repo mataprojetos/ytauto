@@ -89,9 +89,8 @@ mix = (rain + room * 0.04) * duck + alarm * alarm_mask
 d = 1.0
 n = int(d * SR)
 put(f(noise(d), "band", [300, 2500]) * np.hanning(n), 2.2, 0.08)
-put(f(noise(0.9), "band", [300, 1200]) * np.hanning(int(0.9 * SR)) ** 1.5, 2.9, 0.08)
 put(f(noise(1.0), "band", [300, 2500]) * np.hanning(int(1.0 * SR)), 5.4, 0.06)
-put(f(noise(0.04), "band", [1500, 4500]) * env(int(0.04 * SR), 0.0005, 0.006), T_TAP, 0.3)
+put(f(noise(0.04), "low", 1500) * env(int(0.04 * SR), 0.0005, 0.006), T_TAP, 0.1)
 
 # empurra o edredão (8,0–8,9) e agarra o telemóvel na mesa de cabeceira (9,55) + puxa-o (arrasto curto)
 put(f(noise(1.0), "band", [250, 2200]) * np.hanning(int(1.0 * SR)), 7.95, 0.10)
@@ -99,29 +98,15 @@ put(f(noise(0.06), "band", [500, 2500]) * env(int(0.06 * SR), 0.001, 0.012), 9.5
 put(f(noise(0.25), "band", [800, 3500]) * np.hanning(int(0.25 * SR)), 9.6, 0.05)
 put(f(noise(0.7), "band", [250, 1800]) * np.hanning(int(0.7 * SR)), 9.7, 0.05)
 
-# scroll: toques no vidro + som abafado dos vídeos (muda a cada scroll)
-for fl in FLICKS:
-    put(f(noise(0.05), "band", [1800, 5000]) * env(int(0.05 * SR), 0.001, 0.008), fl, 0.15)
-segs = [10.4] + FLICKS + [T_OFF]
-for a, b in zip(segs, segs[1:]):
-    d = b - a
-    n = int(d * SR)
-    tt_ = np.arange(n) / SR
-    tone = rng.choice([180, 220, 260, 140])
-    vid = f(noise(d) * (0.5 + 0.5 * np.sin(2 * np.pi * rng.uniform(2, 5) * tt_)) + 0.3 * np.sin(2 * np.pi * tone * tt_), "band", [200, 900])
-    put(vid * np.hanning(n) ** 0.3, a, 0.025)
 
 # o ecrã bloqueia: clique, respiração, zumbido grave e sopro no sorriso
-put(f(noise(0.04), "band", [1200, 3500]) * env(int(0.04 * SR), 0.0005, 0.006), T_OFF, 0.3)
-for t0 in np.arange(T_OFF + 0.4, T_E, 3.0):
-    put(f(noise(1.3), "band", [400, 1700]) * np.hanning(int(1.3 * SR)) ** 1.5, t0, 0.05)
-    put(f(noise(1.5), "band", [250, 1100]) * np.hanning(int(1.5 * SR)) ** 1.5, t0 + 1.4, 0.04)
+put(f(noise(0.04), "low", 1500) * env(int(0.04 * SR), 0.0005, 0.006), T_OFF, 0.08)
 n = int((T_E - T_REFL + 0.6) * SR)
 tt_ = np.arange(n) / SR
 drone = sum(np.sin(2 * np.pi * fr * tt_ + rng.uniform(0, 6)) for fr in (49, 49.6, 73.4, 98.7))
 drone = f(drone, "low", 300) * np.clip(tt_ / 2.0, 0, 1) * np.clip((T_E + 0.6 - T_REFL - tt_) / 0.6, 0, 1)
 put(drone, T_REFL, 0.012)
-put(f(noise(1.5), "band", [2500, 7000]) * np.hanning(int(1.5 * SR)) ** 2, T_SMIRK - 0.1, 0.03)
+pass  # (sem sopro)
 
 # marcador a riscar o X (2 traços com chiar) + folha a abanar
 for k in range(2):

@@ -78,10 +78,6 @@ for i, (a, b) in enumerate(zip(SHOT_T, SHOT_T[1:])):
     if i == len(SHOT_T) - 2:  # último plano: o som vai-se apagando
         s *= np.linspace(1, 0.15, n)
     put(s, a)
-    # toques de scroll dentro do plano
-    for off in (0.6, 1.6):
-        if a + off < b:
-            put(f(noise(0.05), "band", [1800, 5000]) * env(int(0.05 * SR), 0.001, 0.008), a + off, 0.08)
 
 # "tique" seco em cada corte (como o virar de uma página do calendário)
 for a in SHOT_T[1:-1]:

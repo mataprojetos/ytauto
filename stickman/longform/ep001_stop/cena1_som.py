@@ -49,12 +49,6 @@ for k in range(int(DUR)):
     clk = f(noise(0.03), "band", [2600, 4200], 4) * env(n, 0.0004, 0.004)
     put(clk, k + 0.02, 0.22 if k < T_OFF else 0.12)
 
-# toques de scroll no vidro
-for fl in FLICKS:
-    n = int(0.05 * SR)
-    put(f(noise(0.05), "band", [1800, 5000]) * env(n, 0.001, 0.008), fl, 0.18)
-    sw = f(noise(0.3), "band", [900, 3000]) * np.hanning(int(0.3 * SR))
-    put(sw, fl + 0.02, 0.02)
 
 # vibração de notificação (2 impulsos)
 for b0 in (10.4, 10.62):
@@ -65,13 +59,8 @@ for b0 in (10.4, 10.62):
 
 # clique do ecrã a bloquear
 n = int(0.04 * SR)
-put(f(noise(0.04), "band", [1200, 3500]) * env(n, 0.0005, 0.006), T_OFF, 0.35)
+put(f(noise(0.04), "low", 1500) * env(n, 0.0005, 0.006), T_OFF, 0.08)
 
-# respiração lenta no silêncio
-for k, t0 in enumerate(np.arange(12.4, DUR, 3.4)):
-    for part, (d, lo, hi, g) in enumerate(((1.4, 400, 1800, 0.05), (1.6, 250, 1200, 0.04))):
-        n = int(d * SR)
-        put(f(noise(d), "band", [lo, hi]) * np.hanning(n) ** 1.5, t0 + part * 1.5, g)
 
 # zumbido grave da voz interior (entra com o reflexo, cresce no sorriso)
 n = int((DUR - 13.2) * SR)
@@ -83,7 +72,7 @@ put(drone * gain, 13.2, 0.06)
 # sopro/sussurro no sorriso
 n = int(1.6 * SR)
 wh = f(noise(1.6), "band", [2500, 7000]) * np.hanning(n) ** 2
-put(wh, T_SMIRK - 0.1, 0.03)
+pass  # (sem sopro: soava a ruído)
 
 # master: fades, normalizar, estéreo leve
 fi, fo = int(0.5 * SR), int(0.6 * SR)

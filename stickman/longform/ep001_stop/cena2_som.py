@@ -99,7 +99,7 @@ put(f(noise(d), "band", [300, 2500]) * np.hanning(n) ** 0.8, T_E + 0.1, 0.07)
 d = 1.6
 n = int(d * SR)
 sigh = f(noise(d), "band", [350, 1400]) * (np.hanning(n) ** 1.2) * np.linspace(1, 0.4, n)
-put(sigh, 26.6 - OFF, 0.09)
+pass  # (sem suspiro sintetizado)
 
 # candeeiro: clique do interruptor
 n = int(0.05 * SR)
