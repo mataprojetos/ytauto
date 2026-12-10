@@ -18,10 +18,10 @@ SKIN_DK = (0.45, 0.28, 0.26)
 NAIL = (0.98, 0.88, 0.84)
 
 # x da base, ângulo base (rad, a partir de cima), falanges, largura
-FINGERS = [(-24, -0.12, (32, 21, 16), 15.5),   # indicador (do lado do polegar)
-           (-8, -0.03, (36, 23, 17), 16.5),    # médio
-           (8, 0.05, (33, 21, 16), 15.5),      # anelar
-           (23, 0.14, (26, 17, 13), 13.0)]     # mindinho
+FINGERS = [(-22, -0.10, (20, 14, 11), 18.5),   # indicador (do lado do polegar)
+           (-7, -0.02, (23, 15, 12), 19.5),    # médio
+           (8, 0.06, (21, 14, 11), 18.5),      # anelar
+           (22, 0.15, (16, 11, 9), 16.0)]      # mindinho
 
 POSES = {
     "open": ([0.05, 0.03, 0.05, 0.08], (-1.0, 0.1)),
@@ -32,7 +32,7 @@ POSES = {
     "pen": ([0.35, 0.55, 0.9, 0.95], (-0.45, 0.45)),
     "thumb_tap": ([0.55, 0.6, 0.65, 0.7], (-0.15, 0.05)),
 }
-SCALE = 0.62  # para a mão nova ter o mesmo tamanho da antiga
+SCALE = 0.5  # para a mão nova ter o mesmo tamanho da antiga
 
 
 def _seg(ctx, p0, p1, w0, w1, col, lw):
@@ -65,7 +65,7 @@ def _finger_chain(base, ang0, lens, w, curl, view):
         x += math.sin(ang0) * proj
         y += -math.cos(ang0) * proj
         pts.append((x, y))
-        ws.append(w * (0.9 ** (k + 1)))
+        ws.append(w * (0.95 ** (k + 1)))
         dirs.append(math.cos(cum))
     return pts, ws, dirs
 
@@ -82,7 +82,7 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
     lw = 3.6 / (s * SCALE) * min(1.6, max(0.8, s))
     chains = []
     for (bx, a0, lens, w), cu in zip(FINGERS, curls):
-        pts, ws, dirs = _finger_chain((bx, -58), a0, lens, w, cu, view)
+        pts, ws, dirs = _finger_chain((bx, -52), a0, lens, w, cu, view)
         chains.append((pts, ws, dirs, cu))
     back = view == "back"
 
@@ -128,17 +128,17 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
                     a = math.atan2(ay - by2, ax - bx2) + math.pi / 2
                     r = ws[k] * 0.26
                     gfx.line(ctx, [(ax - math.cos(a) * r, ay - math.sin(a) * r), (ax + math.cos(a) * r, ay + math.sin(a) * r)],
-                             lw * 0.45, (*SKIN_DK, 0.5))
+                             lw * 0.4, (*SKIN_DK, 0.3))
 
     def draw_thumb():
-        base = (-28, -16)
-        L1, L2 = 24, 20
+        base = (-27, -14)
+        L1, L2 = 18, 15
         a1 = th_ang
         p1 = (base[0] + math.sin(a1) * L1, base[1] - math.cos(a1) * L1)
         a2 = a1 + th_curl * 1.1
         k2 = 1 - 0.35 * th_curl
         p2 = (p1[0] + math.sin(a2) * L2 * k2, p1[1] - math.cos(a2) * L2 * k2)
-        stroke_segs([(base, p1, 22, 18, 1), (p1, p2, 18, 15, 1)])
+        stroke_segs([(base, p1, 23, 20, 1), (p1, p2, 20, 18, 1)])
         if back and th_curl < 0.7:
             a = math.atan2(p2[1] - p1[1], p2[0] - p1[0])
             ctx.save(); ctx.translate(p2[0] - math.cos(a) * 4, p2[1] - math.sin(a) * 4); ctx.rotate(a + math.pi / 2)
@@ -152,20 +152,18 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
     if not thumb_front:
         draw_thumb()
     # costas / palma da mão
-    gfx.smooth(ctx, [(-18, 4), (-28, -22), (-33, -52), (-22, -64), (0, -66), (21, -64), (31, -54), (27, -24), (19, 4)])
+    gfx.smooth(ctx, [(-19, 2), (-30, -18), (-33, -42), (-24, -56), (0, -59), (23, -56), (32, -44), (29, -18), (20, 2)])
     lx, ly = light
     pal = gfx.rad(ctx, lx * 20, -35 + ly * 20, 60, [(0, SKIN_LT), (0.6, SKIN), (1, SKIN_SH)], r0=4)
     gfx.fill_stroke(ctx, pal, lw)
     if back:
-        # tendões e nós dos dedos
-        for (bx, a0, lens, w), cu in zip(FINGERS, curls):
-            gfx.line(ctx, [(bx * 0.45, -14), (bx * 0.92, -52)], lw * 0.5, (*SKIN_SH, 0.45))
-            r = w * (0.42 + 0.15 * cu)
-            ctx.arc(bx, -58, r, math.pi * 1.1, math.pi * 1.9)
-            ctx.set_line_width(lw * 0.6); ctx.set_source_rgba(*SKIN_DK, 0.35 + 0.35 * cu); ctx.stroke()
+        for (bx, a0, lens, w), cu in zip(FINGERS, curls):  # covinhas dos nós (só com a mão fechada)
+            if cu > 0.5:
+                ctx.arc(bx, -52, w * 0.35, math.pi * 1.15, math.pi * 1.85)
+                ctx.set_line_width(lw * 0.5); ctx.set_source_rgba(*SKIN_DK, 0.35); ctx.stroke()
     else:
-        gfx.line(ctx, [(-24, -30), (0, -40), (26, -44)], lw * 0.55, (*SKIN_DK, 0.5))  # linhas da palma
-        gfx.line(ctx, [(-20, -14), (-6, -30), (4, -52)], lw * 0.55, (*SKIN_DK, 0.45))
+        gfx.line(ctx, [(-22, -28), (0, -35), (22, -38)], lw * 0.5, (*SKIN_DK, 0.35))  # linhas da palma
+        gfx.line(ctx, [(-18, -12), (-8, -24)], lw * 0.5, (*SKIN_DK, 0.3))
     draw_fingers(front=True)
     if thumb_front:
         draw_thumb()
