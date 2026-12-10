@@ -2,7 +2,7 @@
 
 - **Capa:** "I'LL START MONDAY." (`estudos/capa_v3b.jpg`, relógio 4:20)
 - **Título:** STOP Doing This!! (escolha do dono, 10/12/2026)
-- **Duração alvo:** ~2:45 · 16:9 · sem voz, sem música · só imagem, texto no ecrã e som ambiente/ações
+- **Duração alvo:** ~3:00 · 16:9 · sem voz, sem música · só imagem, texto no ecrã e som ambiente/ações
 - **Personagem:** o rapaz de capuz (`lib/hero.py`)
 - **Vilão:** o **reflexo dele no ecrã apagado do telemóvel**. Sempre que o ecrã escurece, o reflexo sorri e fala (texto laranja, minúsculas, itálico, junto ao telemóvel). Nunca aparece com o ecrã aceso.
 - **Fio condutor:** o calendário da capa. Cada segunda falhada = mais um X. No fim, um círculo numa terça qualquer.
