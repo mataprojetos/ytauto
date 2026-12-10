@@ -35,7 +35,9 @@ STARTS = [0.0] + [S4 + (k - 3) * LEN for k in range(1, 7)]   # último = fim da 
 OUTRO = 0.45
 T = STARTS[-1] + OUTRO
 N = int(round(T * FPS))
-CX = 500
+CX = W / 2          # texto centrado no ecrã (regra do dono)
+# cada cena foi desenhada à volta de x≈470: desloca-se para o centro do ecrã (W/2 = 540)
+DX = [73, 55, 70, 69, 70, 80]
 TY = 400
 
 PHRASES = [
@@ -193,7 +195,7 @@ def scene1(ctx, u, pk):
     g.add_color_stop_rgba(0, 0.03, 0.08, 0.14, 1)
     g.add_color_stop_rgba(1, 0.0, 0.015, 0.04, 1)
     ctx.set_source(g)
-    ctx.rectangle(0, SURF, W, 2200)
+    ctx.rectangle(-300, SURF, W + 600, 2200)
     ctx.fill()
     # icebergue submerso
     ctx.move_to(*BERG[0])
@@ -220,9 +222,9 @@ def scene1(ctx, u, pk):
     # superfície a ondular
     ctx.set_source_rgba(0.8, 0.92, 1.0, 0.55)
     ctx.set_line_width(2.5)
-    for i in range(0, 1081, 12):
+    for i in range(-300, 1381, 12):
         y = SURF + 4 * math.sin(i * 0.03 + u * 3)
-        (ctx.move_to if i == 0 else ctx.line_to)(i, y)
+        (ctx.move_to if i == -300 else ctx.line_to)(i, y)
     ctx.stroke()
     # bolhas
     if _BUB is None:
@@ -307,7 +309,7 @@ def scene1(ctx, u, pk):
         g.add_color_stop_rgba(0, 0, 0, 0, hide * 0.4)
         g.add_color_stop_rgba(1, 0, 0, 0, hide)
         ctx.set_source(g)
-        ctx.rectangle(0, SURF - cam + 6, W, H)
+        ctx.rectangle(-300, SURF - cam + 6, W + 600, H)
         ctx.fill()
 
 
@@ -792,6 +794,8 @@ def render(t, seed=0):
     ctx.translate(W / 2, 1000)
     ctx.scale(z, z)
     ctx.translate(-W / 2, -1000)
+    # na cena 6, depois de o T sair, o CAN desliza para o centro
+    ctx.translate(DX[k] + (60 * smooth(ramp(u, 3.95, 4.5)) if k == 5 else 0), 0)
     cnt = SCENES[k](ctx, u, pk)
     ctx.restore()
     M.phrase(ctx, PHRASES[k], CX, TY, alpha=text_a, rise=rise)

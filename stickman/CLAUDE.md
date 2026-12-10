@@ -154,6 +154,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   Zooms nos momentos-chave existem (`ZOOMS`) mas **v5: o dono prefere SEM zooms, só pulsação** (`USE_ZOOMS = False`).
   **Quem desiste não volta à ação** (v5: a MOTIVATION fica sentada até ao fim). Braços dos
   monstros sempre contínuos (`base_hand` + `counter_hand`; nada de poses trocadas à batida, que parecia bug).
+- **CENTRAR TUDO NO ECRÃ (o dono já avisou VÁRIAS vezes; 10/12/2026, #014)**: texto e cena centrados em
+  **x = W/2 = 540**, nunca puxados para a esquerda por causa da coluna dos botões. Antes de entregar, verificar
+  sempre numa folha com uma **linha vertical em x = 540** por cima de cada frame (início, meio e fim de cada cena) que
+  o conjunto da cena (bonecos + objetos + palavras) fica equilibrado à volta dela; se uma cena muda de largura (ex.:
+  uma letra sai), deslizar o resto para o centro. No #013/#014 v1–v2 o texto estava em x 500 e as cenas à volta de
+  x 470 (errado); o #014 corrige com `CX = W / 2` e um deslocamento por cena (`DX`).
 - **Margens laterais (pedido do dono, 07/12/2026)**: o YouTube corta as laterais dos Shorts em alguns ecrãs (no
   #004 os nomes das faixas ficavam cortados: "NGER"). Nomes, textos e barras dentro de x ≈ 60..880; nada colado
   às bordas.
@@ -164,7 +170,7 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
 - **Formato MINI-LIÇÕES (#013 lessons, `videos/013_lessons.py`, pedido do dono 09/12/2026)**: 6 mini-lições de vida
   de ~5,4 s (7,5 batidas da X-COOL), estilo **minimalista**: fundo preto puro, bonecos brancos simples (`lib/mini.py`:
   poses por ângulos, `blend`, IK de 2 ossos com `reach` para mãos a agarrar pontos, `hop` em arco, `light_pool`,
-  `balloon` sem texto, `block`, `sparkle`, `halo`), frase curta em cima em Inter Light ~42 px (centro x 500, y 400),
+  `balloon` sem texto, `block`, `sparkle`, `halo`), frase curta em cima em Inter Light ~42 px (centro x = W/2 = 540, y 400; o 500 do #013 estava errado),
   brilho subtil `add_glow_hq` fraco, pulsação ligeira (zoom 0,6 % antes do drop, 1,2 % depois). Transições por fade
   rápido a preto (0,14 s). **Loop perfeito**: depois da lição 6 volta à cena 1 e o último frame é o frame 0.
   Lições: Talker vs Doer · comfort zone (círculo de luz maior) · big leaps vs small steps (chegada ao topo no drop
