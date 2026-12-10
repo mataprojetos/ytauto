@@ -78,10 +78,11 @@ def _segment(args):
     return out
 
 
-def render(frame_fn, dur, out_mp4, wav=None, fade=(0.0, 0.0), procs=4, crf_final=27):
+def render(frame_fn, dur, out_mp4, wav=None, fade=(0.0, 0.0), procs=None, crf_final=27):
     """Renderiza frame_fn(t) -> cairo.ImageSurface em paralelo, junta o som e comprime para entrega."""
     global _FRAME, _DUR, _FADE
     _FRAME, _DUR, _FADE = frame_fn, dur, fade
+    procs = procs or max(1, os.cpu_count() or 4)
     d = os.path.dirname(os.path.abspath(out_mp4))
     os.makedirs(d, exist_ok=True)
     n = int(round(dur * FPS))
