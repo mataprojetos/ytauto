@@ -16,6 +16,8 @@ import cairo
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
+from lib import thoughts  # noqa: E402
+import pensamentos  # noqa: E402
 from lib import gfx, hero, hands, props  # noqa: E402
 from lib.gfx import INK  # noqa: E402
 from lib.props import CLOCK_RED  # noqa: E402
@@ -443,7 +445,7 @@ def shot_e(t):
     return s
 
 
-def frame(t):
+def _frame(t):
     if t < T_B:
         return shot_a(t)
     if t < T_C:
@@ -454,6 +456,11 @@ def frame(t):
         return shot_d(t)
     return shot_e(t)
 
+
+
+def frame(t):
+    """Frame da cena + texto da cabeça (pensamentos e voz interior)."""
+    return thoughts.draw(_frame(t), t, pensamentos.CENA6)
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."

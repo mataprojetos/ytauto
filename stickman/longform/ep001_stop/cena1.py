@@ -13,7 +13,9 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-from lib import gfx, hero, props  # noqa: E402
+from lib import gfx, hero, props, thoughts  # noqa: E402
+sys.path.insert(0, HERE)
+import pensamentos  # noqa: E402
 from lib.props import CLOCK_RED  # noqa: E402
 
 gfx.ensure_fonts()
@@ -130,7 +132,7 @@ def bust_world(c, t, s):
 
 def frame_bust(t):
     s, c = gfx.surface(W, H)
-    cx, cy, z = keys(t, [(0, 960, 540, 1.0), (6.0, 960, 600, 1.12), (7.0, 960, 600, 1.12),
+    cx, cy, z = keys(t, [(0, 960, 600, 1.2), (0.6, 960, 540, 1.0), (6.0, 960, 600, 1.12), (7.0, 960, 600, 1.12),
                          (9.4, 330, 470, 1.55), (10.5, 330, 470, 1.55), (11.4, 960, 640, 1.2), (T_CUT, 960, 650, 1.24)])
     c.translate(W / 2, H / 2)
     c.scale(z, z)
@@ -211,6 +213,7 @@ def frame_phone(t):
 def render_frame(i):
     t = i / FPS
     s = frame_bust(t) if t < T_CUT else frame_phone(t)
+    thoughts.draw(s, t, pensamentos.CENA1)
     c = cairo.Context(s)
     blk = max(1 - t / 0.5, ease((t - (DUR - 0.5)) / 0.5))
     if blk > 0:

@@ -13,6 +13,9 @@ import cairo
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+from lib import thoughts  # noqa: E402
+import pensamentos  # noqa: E402
 from lib import gfx, room  # noqa: E402
 from lib.render import W, H, FPS, ease, ease_out, fade_alpha, blinks, render, still  # noqa: E402
 
@@ -67,7 +70,7 @@ def notification(c, t, t0, letter, name, msg, col):
     c.set_font_size(28); c.set_source_rgba(1, 1, 1, 0.92); c.move_to(x + 116, y + 90); c.show_text(msg)
 
 
-def frame(t):
+def _frame(t):
     k, (t0, season, mess, ls, pose, mood, monday, notif), t1 = shot_at(t)
     u = (t - t0) / (t1 - t0)
     s, c = gfx.surface(W, H)
@@ -90,6 +93,11 @@ def frame(t):
         notification(c, t, t0 + 0.5, *notif)
     return s
 
+
+
+def frame(t):
+    """Frame da cena + texto da cabeça (pensamentos e voz interior)."""
+    return thoughts.draw(_frame(t), t, pensamentos.CENA4)
 
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
