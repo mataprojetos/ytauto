@@ -25,8 +25,10 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - **Sem voz (10/12/2026):** só imagem e texto no ecrã; nada de narração.
 - **Título:** frase direta que complementa a capa (ex.: "Stop Saying Later."). A fechar.
 
+- **Capa com nano_banana_pro (10/12/2026, autorizado pelo dono, 2 créditos por capa):** 1 imagem 16:9 com a nossa personagem como referência (render por código sem texto) + título por código (`estudos/capa_texto.py`). Pedir no prompt o topo ~30 % vazio e nenhum texto na imagem. Teste: `estudos/capa_v3.jpg` (saldo 674,18 → 672,18).
+
 ## Por decidir
-- Aprovação da personagem/estilo v2; duração (2,5–3 min); se a capa pode usar 1 imagem nano_banana_pro (~2 créditos) para chegar ao nível de ilustração do Day One.
+- Aprovação da personagem/estilo v2; duração (2,5–3 min).
 
 ## Produção
 - Tudo por código salvo autorização do dono; zero créditos Higgsfield por omissão.
