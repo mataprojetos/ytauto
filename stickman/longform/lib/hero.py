@@ -152,6 +152,13 @@ def mouth(ctx, kind, y=58):
         ctx.arc(0, 0, 14, 0, 2 * math.pi)
         ctx.restore()
         gfx.fill_stroke(ctx, (0.35, 0.12, 0.12), 5)
+    elif kind in ("smirk", "smile"):
+        k = 1.0 if kind == "smile" else 0.6
+        pts = [(-26, y - 4 * k), (-10, y + 8 * k), (10, y + 9 * k), (28, y - 10 * k)]
+        if kind == "smirk":
+            pts = [(-22, y + 2), (-6, y + 7), (12, y + 5), (28, y - 9)]
+        gfx.line(ctx, pts, 6, INK)
+        gfx.line(ctx, [(28, y - 9 * k), (32, y - 13 * k)], 5, INK)
     elif kind == "grit":
         gfx.rrect(ctx, -30, y - 10, 60, 24, 10)
         gfx.fill_stroke(ctx, (0.97, 0.95, 0.9), 5)
