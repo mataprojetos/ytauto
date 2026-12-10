@@ -65,6 +65,16 @@ def hair_front(ctx):
 
 def eye(ctx, cx, cy, open_=1.0, look=(0, 0), brow="neutral", side=1, red=0.0, bags=0.0, tear=False):
     rx, ry = 24, 21
+    if open_ < 0.12:  # olho fechado: só a linha da pálpebra (curva para baixo) + pestanas
+        if bags > 0:
+            ctx.save(); ctx.translate(cx, cy + 14); ctx.scale(1, 0.5)
+            ctx.arc(0, 0, rx + 6, math.radians(20), math.radians(160)); ctx.restore()
+            ctx.set_line_width(4); ctx.set_source_rgba(0.45, 0.22, 0.35, 0.4 * bags); ctx.stroke()
+        squeeze = 6 if brow == "angry" else 0
+        gfx.line(ctx, [(cx - rx, cy - squeeze * 0.5), (cx - rx * 0.4, cy + 7 - squeeze), (cx + rx * 0.4, cy + 7 - squeeze),
+                       (cx + rx, cy - squeeze * 0.5)], 6, INK)
+        gfx.line(ctx, [(cx + side * rx * 0.95, cy - squeeze * 0.5), (cx + side * (rx + 7), cy - 5 - squeeze * 0.5)], 4, INK)
+        return
     # olheiras
     if bags > 0:
         for k, a in ((0, 0.55), (1, 0.3)):
