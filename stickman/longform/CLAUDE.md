@@ -31,6 +31,8 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Realização (feedback do dono, cena 2 do LF001):** não repetir a mesma ação em planos seguidos (ex.: escrever no plano geral e depois no plano da folha). O plano de abertura serve para preparar (pensar, nuvem de pensamento com o objetivo, 3–4 s) e a ação acontece no plano seguinte. Sons de ação repetitivos (caneta) baixos e suaves; nunca incomodativos.
 
+- **Corpo coerente (feedback do dono, 10/12/2026):** nada de mãos soltas — cada mão liga sempre a um braço visível (atenção à ordem de desenho: um tampo de mesa ou edredão desenhado depois tapa o braço). Braços naturais: deitado, os cotovelos ficam pousados junto ao tronco; só esticam a direito para alcançar algo. Nada deformado. Separar bem cama, chão e móveis (estrutura, bordas, sombras próprias).
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 
