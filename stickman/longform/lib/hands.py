@@ -102,7 +102,13 @@ def hand(ctx, x, y, ang=0.0, s=1.0, pose="open", side=1, view="back", curls=None
         for p0, p1, w0, w1, d in segs:
             gfx.line(ctx, [p0, p1], (w0 + w1) / 2 + 2 * lw, INK)
         for p0, p1, w0, w1, d in segs:
-            gfx.line(ctx, [p0, p1], (w0 + w1) / 2, SKIN if d > 0.35 else FOLD)
+            gfx.line(ctx, [p0, p1], (w0 + w1) / 2, SKIN)
+        for p0, p1, w0, w1, d in segs:  # dobra: só uma linha fina na junta, sem manchas
+            if d <= 0.35:
+                a = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + math.pi / 2
+                r = (w0 + w1) * 0.22
+                gfx.line(ctx, [(p0[0] - math.cos(a) * r, p0[1] - math.sin(a) * r), (p0[0] + math.cos(a) * r, p0[1] + math.sin(a) * r)],
+                         lw * 0.45, (*SKIN_DK, 0.4))
         for p0, p1, w0, w1, d in segs:  # brilho lateral
             if d > 0.35:
                 a = math.atan2(p1[1] - p0[1], p1[0] - p0[0]) + math.pi / 2
