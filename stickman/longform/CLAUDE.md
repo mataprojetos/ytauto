@@ -33,6 +33,8 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Corpo coerente (feedback do dono, 10/12/2026):** nada de mãos soltas — cada mão liga sempre a um braço visível (atenção à ordem de desenho: um tampo de mesa ou edredão desenhado depois tapa o braço). Braços naturais: deitado, os cotovelos ficam pousados junto ao tronco; só esticam a direito para alcançar algo. Nada deformado. Separar bem cama, chão e móveis (estrutura, bordas, sombras próprias).
 
+- **Sons proibidos (feedback do dono, 10/12/2026):** nada de respiração, suspiros ou sopros sintetizados com ruído (soam horríveis) e nada de sons de mexer no telemóvel (toques no vidro, "swish" do scroll, murmúrio de vídeos). Cliques de ecrã só muito baixos e abafados. Nos silêncios, só o ambiente do sítio muito baixo.
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 
