@@ -25,4 +25,4 @@
 - Cores: noite azul-fria (telemóvel) + vermelho do despertador; o capítulo V aquece aos poucos (laranja do nascer do sol). A cor laranja dos cordões liga ao laranja do fim.
 - Títulos de capítulo: Inter Light, espaçado, canto superior esquerdo (como no estudo do quarto).
 - Frases-chave citáveis: "Monday was never the problem." · "You don't need a fresh start. You need a first step."
-- Capa ↔ final: o vídeo abre no plano da capa e responde-lhe no fim (DAY 1 numa terça).
+- Sem loop para o início: o final é conclusivo (DAY 1 numa terça, frase final, porta para a luz, fade a preto).
