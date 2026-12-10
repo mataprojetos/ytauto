@@ -66,6 +66,11 @@ def _frame_bytes(i):
     return bytes(gfx.arr(s).copy().tobytes())
 
 
+def _init(frame_fn, dur, fade):
+    global _FRAME, _DUR, _FADE
+    _FRAME, _DUR, _FADE = frame_fn, dur, fade
+
+
 def _segment(args):
     i0, i1, out = args
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}",
@@ -88,7 +93,7 @@ def render(frame_fn, dur, out_mp4, wav=None, fade=(0.0, 0.0), procs=None, crf_fi
     n = int(round(dur * FPS))
     cuts = [round(n * k / procs) for k in range(procs + 1)]
     segs = [(cuts[k], cuts[k + 1], os.path.join(d, f"_seg{k}.mp4")) for k in range(procs)]
-    with Pool(procs) as pool:
+    with Pool(procs, initializer=_init, initargs=(frame_fn, dur, fade)) as pool:  # funciona também em macOS/Windows (spawn)
         files = pool.map(_segment, segs)
     lst = os.path.join(d, "_segs.txt")
     open(lst, "w").write("".join(f"file '{os.path.abspath(f)}'\n" for f in files))
