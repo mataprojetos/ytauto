@@ -18,3 +18,6 @@ token*.json
 
 # Registo local de quota da pesquisa
 quota_ledger.json
+
+# Renders dos vídeos longos (grandes, regeneráveis por código)
+stickman/out/lf*.mp4
