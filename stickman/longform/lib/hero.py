@@ -238,26 +238,10 @@ def head(ctx, mood=None, light_dir=(-0.4, -0.5), glow=None):
         sweat(ctx, x, y)
 
 
-def hand(ctx, x, y, ang=0.0, s=1.0, fist=False, fingers_up=True):
-    """Mão com 4 dedos e polegar (vista de frente/lado), rodada `ang` radianos."""
-    ctx.save()
-    ctx.translate(x, y)
-    ctx.rotate(ang)
-    ctx.scale(s, s)
-    if not fist:
-        for k in range(4):
-            fx = -15 + k * 10
-            gfx.rrect(ctx, fx - 5.5, -34 + abs(k - 1.5) * 3, 11, 34, 5.5)
-            gfx.fill_stroke(ctx, SKIN, 3.5)
-    gfx.smooth(ctx, [(-20, -6), (0, -10), (20, -6), (22, 12), (0, 22), (-20, 12)])
-    gfx.fill_stroke(ctx, gfx.lin(ctx, 0, -10, 0, 22, [(0, SKIN), (1, SKIN_SH)]), 4)
-    if fist:
-        for k in range(3):
-            gfx.line(ctx, [(-12 + k * 10, -8), (-12 + k * 10, 2)], 3, INK)
-    # polegar
-    gfx.smooth(ctx, [(-20, 4), (-32, -10), (-30, -20), (-22, -14), (-12, 0)])
-    gfx.fill_stroke(ctx, SKIN, 3.5)
-    ctx.restore()
+def hand(ctx, x, y, ang=0.0, s=1.0, fist=False, fingers_up=True, pose=None, side=1, view="back", **kw):
+    """Mão detalhada (lib/hands.py). Compatível com as chamadas antigas: fist=True → punho, senão relaxada."""
+    from . import hands
+    hands.hand(ctx, x, y, ang, s, pose or ("fist" if fist else "relaxed"), side, view, **kw)
 
 
 def phone(ctx, x, y, w=52, h=96, ang=0.0, screen=(0.55, 0.8, 1.0)):
