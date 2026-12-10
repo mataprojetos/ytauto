@@ -207,7 +207,8 @@ def shot_a(t):
     for k in range(5):
         gfx.line(c, [(-140, -120 + k * 55), (140, -120 + k * 55)], 2, (0.45, 0.6, 0.85, 0.5))
     c.restore()
-    hero.hand(c, 1080, 930, -0.9, 1.5)
+    hero.sleeve(c, [(1175, 866), (1100, 925)], 66)  # antebraço pousado na secretária (por cima do tampo)
+    hero.hand(c, 1080, 935, -0.9, 1.5)
     # candeeiro de secretária
     gfx.rrect(c, 330, 840, 170, 34, 12); gfx.fill_stroke(c, (0.18, 0.18, 0.2), 5)
     gfx.line(c, [(415, 845), (470, 650), (610, 600)], 14, INK); gfx.line(c, [(415, 845), (470, 650), (610, 600)], 8, (0.3, 0.3, 0.33))
@@ -388,7 +389,6 @@ def shot_e(t):
     props.blanket(c, [(-80, 1200), (-80, 600), (500, 560), (960, 600 + 6 * breathe), (1420, 560), (1470, 600), (1470, 1200)],
                   base=(0.2, 0.24, 0.42), folds=[[(600, 700), (760, 660), (900, 720)], [(1100, 760), (1280, 700), (1400, 760)],
                                                  [(300, 900), (500, 860)], [(1500, 950), (1700, 900)]])
-    hero.hand(c, 1180, 640, 2.9, 1.9)
     lamp_on = 1 - ease((t - T_LAMP_OFF) / 0.08)
     gfx.composite(c, light_layer([(200, 260, 1100, LAMP, 0.4 * lamp_on)], 30), cairo.OPERATOR_ADD)
     c.identity_matrix()
