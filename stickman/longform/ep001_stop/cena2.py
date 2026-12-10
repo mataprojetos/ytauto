@@ -20,16 +20,18 @@ from lib.gfx import INK  # noqa: E402
 from lib.render import W, H, FPS, ease, ease_out, keys, fade_alpha, blinks, render, still  # noqa: E402
 
 gfx.ensure_fonts()
-DUR = 30.0
+OFF = 4.2  # o plano A passou de 8 s para 3,8 s (pedido do dono)
+DUR = 30.0 - OFF
 LAMP = (1.0, 0.72, 0.42)
 HAND_FONT, MARKER = "Caveat SemiBold", "Permanent Marker"
-TITLE_T = (8.3, 9.3)
-LINES = [("GYM  6 AM", 9.5), ("READ 10 PAGES", 11.1), ("NO PHONE IN BED", 12.7), ("SLEEP AT 11", 14.3)]
+TITLE_T = (8.3 - OFF, 9.3 - OFF)
+LINES = [(s_, t_ - OFF) for s_, t_ in (("GYM  6 AM", 9.5), ("READ 10 PAGES", 11.1), ("NO PHONE IN BED", 12.7), ("SLEEP AT 11", 14.3))]
 LINE_DUR = 1.4
-T_B, T_C, T_D, T_E = 8.0, 16.5, 21.5, 25.5
-T_SLAP, T_TAPE1, T_TAPE2 = 16.9, 17.45, 17.75
-T_TOGGLE = 22.6
-T_LAMP_OFF = 28.2
+T_B, T_C, T_D, T_E = 8.0 - OFF, 16.5 - OFF, 21.5 - OFF, 25.5 - OFF
+T_SLAP, T_TAPE1, T_TAPE2 = 16.9 - OFF, 17.45 - OFF, 17.75 - OFF
+T_TOGGLE = 22.6 - OFF
+T_LAMP_OFF = 28.2 - OFF
+T_THINK = 0.9  # nuvem de pensamento
 WRITE_TIMES = [TITLE_T] + [(t0, t0 + LINE_DUR) for _, t0 in LINES]
 
 
@@ -108,6 +110,51 @@ def light_layer(spots, sigma=24):
     return gfx.blur_layer(L, sigma)
 
 
+def thought_cloud(c, u):
+    """Nuvem de pensamento com o plano de segunda-feira (haltere, livro, despertador 6:00). u = tempo desde o início."""
+    if u <= 0:
+        return
+    for k, (x, y, r) in enumerate(((1150, 360, 14), (1200, 318, 22))):
+        if u > k * 0.15:
+            sc = ease_out((u - k * 0.15) / 0.2)
+            c.arc(x, y, r * sc, 0, 2 * math.pi)
+            gfx.fill_stroke(c, (0.97, 0.96, 0.93), 5)
+    sc = ease_out((u - 0.3) / 0.35) * (1 + 0.12 * math.sin(min(1, max(0, (u - 0.3) / 0.35)) * math.pi))
+    if sc <= 0:
+        return
+    c.save()
+    c.translate(1440, 225)
+    c.scale(sc, sc)
+    bumps = [(-170, 10, 70), (-110, -55, 80), (-15, -80, 90), (90, -60, 85), (170, 0, 70), (110, 60, 75), (0, 75, 80), (-110, 60, 75)]
+    for x, y, r in bumps:
+        c.arc(x, y, r + 5, 0, 2 * math.pi)
+        c.set_source_rgb(*INK); c.fill()
+    for x, y, r in bumps:
+        c.arc(x, y, r, 0, 2 * math.pi)
+        c.set_source_rgb(0.97, 0.96, 0.93); c.fill()
+    ic = ease((u - 0.55) / 0.3)
+    if ic > 0:
+        c.push_group()
+        # haltere
+        gfx.line(c, [(-190, 0), (-110, 0)], 10, (0.25, 0.25, 0.3))
+        for x in (-190, -110):
+            gfx.rrect(c, x - 12, -28, 24, 56, 6); gfx.fill_stroke(c, (0.3, 0.3, 0.36), 4)
+        # livro aberto
+        for sx in (-1, 1):
+            gfx.smooth(c, [(0, -30), (sx * 55, -38), (sx * 58, 30), (0, 36)])
+            gfx.fill_stroke(c, (0.92, 0.5, 0.3) if sx < 0 else (0.95, 0.6, 0.35), 4)
+        gfx.line(c, [(0, -30), (0, 36)], 4, INK)
+        # despertador 6:00
+        c.arc(125, 2, 40, 0, 2 * math.pi); gfx.fill_stroke(c, (1, 0.85, 0.35), 5)
+        c.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD); c.set_font_size(30)
+        e = c.text_extents("6:00"); c.move_to(125 - e.x_advance / 2, 13); c.set_source_rgb(*INK); c.show_text("6:00")
+        for sx in (-1, 1):
+            gfx.line(c, [(125 + sx * 22, -36), (125 + sx * 34, -48)], 7, INK)
+        c.pop_group_to_source()
+        c.paint_with_alpha(ic)
+    c.restore()
+
+
 # ------------------------------------------------------------------------ plano A: à secretária
 def shot_a(t):
     s, c = gfx.surface(W, H)
@@ -131,11 +178,10 @@ def shot_a(t):
         gfx.fill_stroke(c, col, 3); c.restore()
     # personagem atrás da secretária
     breathe = math.sin(2 * math.pi * t / 4.0)
-    scrib = math.sin(t * 9) * 0.5 + 0.5
-    hx = 905 + 70 * ((t * 0.55) % 1)
-    hy = 900 + 8 * scrib
+    tap = max(0.0, math.sin(t * 7)) * 6  # caneta a bater no queixo
+    hx, hy = 878, 700 - tap
     c.save(); c.translate(960, 650); c.scale(1.6, 1.6 * (1 + 0.008 * breathe)); hero.hoodie_torso(c, w=300, h=280, hunch=0.5); c.restore()
-    hero.sleeve(c, [(800, 720), (760, 860), (hx - 10, hy + 20)], 66)
+    hero.sleeve(c, [(800, 720), (760, 860), (hx - 10, hy + 40)], 66)
     hero.sleeve(c, [(1120, 720), (1160, 860), (1080, 930)], 66)
     # secretária
     c.rectangle(0, 860, W, H - 860)
@@ -144,15 +190,12 @@ def shot_a(t):
     gfx.line(c, [(0, 862), (W, 862)], 6, INK)
     for y in (920, 1000):
         gfx.line(c, [(0, y), (W, y + 6)], 2, (0, 0, 0, 0.18))
-    # folha na secretária (em perspetiva) com rabiscos
+    # folha em branco na secretária (em perspetiva)
     c.save(); c.translate(960, 950); c.scale(1, 0.42); c.rotate(-0.05)
     gfx.rrect(c, -170, -170, 340, 340, 6); gfx.fill_stroke(c, (0.97, 0.96, 0.92), 4)
     for k in range(5):
-        gfx.line(c, [(-130, -120 + k * 55), (-130 + 220 * min(1, max(0, t / 2 - k * 0.6)), -120 + k * 55)], 6, (0.15, 0.15, 0.25, 0.8))
+        gfx.line(c, [(-140, -120 + k * 55), (140, -120 + k * 55)], 2, (0.45, 0.6, 0.85, 0.5))
     c.restore()
-    # mão com caneta (a escrever) e mão a segurar a folha
-    gfx.line(c, [(hx - 6, hy + 4), (hx + 24, hy - 62)], 9, (0.12, 0.12, 0.14))
-    hero.hand(c, hx, hy, 0.5, 1.5, fist=True)
     hero.hand(c, 1080, 930, -0.9, 1.5)
     # candeeiro de secretária
     gfx.rrect(c, 330, 840, 170, 34, 12); gfx.fill_stroke(c, (0.18, 0.18, 0.2), 5)
@@ -162,14 +205,20 @@ def shot_a(t):
     c.restore()
     # cabeça (determinado, um pouco de sorriso)
     c.save(); c.translate(960, 470 - 3 * breathe); c.scale(1.75, 1.75)
-    hero.head(c, dict(eye_open=0.85 * blinks(t, [2.4, 6.1]) + 0.03, brow="neutral", mouth="smile", bags=0.5, look=(0.0, 1)),
+    hero.head(c, dict(eye_open=0.9 * blinks(t, [0.55, 2.9]) + 0.03, brow="neutral",
+                      mouth="smile" if t > T_THINK + 0.6 else "flat", bags=0.5, look=(0.55, -0.85)),
               light_dir=(-0.7, 0.3), glow=(LAMP, (-130, 120), 260, 0.18))
     c.restore()
+    # mão com a caneta encostada ao queixo
+    gfx.line(c, [(hx + 4, hy - 10), (hx + 40, hy - 84)], 10, INK)
+    gfx.line(c, [(hx + 4, hy - 10), (hx + 40, hy - 84)], 6, (0.15, 0.25, 0.6))
+    hero.hand(c, hx, hy, 0.35, 1.5, fist=True)
+    thought_cloud(c, t - T_THINK)
     gfx.composite(c, light_layer([(680, 760, 620, LAMP, 0.45), (960, 940, 420, LAMP, 0.35)]), cairo.OPERATOR_ADD)
     c.identity_matrix()
     gfx.bloom(s, 0.82, 14, 0.4)
     gfx.grade(s, grain=5, vignette=0.6, seed=int(t * FPS))
-    a = fade_alpha(t, 0.6, 6.5)
+    a = fade_alpha(t, 0.3, 3.3, 0.3)
     gfx.label(c, "I.  SUNDAY NIGHT", 120, 110, 32, (0.92, 0.9, 0.86, 0.9 * a), spacing=6)
     gfx.label(c, "9:47 PM", 120, 154, 24, (0.92, 0.9, 0.86, 0.55 * a), spacing=5)
     return s
@@ -250,7 +299,7 @@ def shot_c(t):
         tmp, tc = gfx.surface(W, H); tc.set_source_surface(s, shake, 0); tc.paint(); s, c = tmp, tc
     gfx.bloom(s, 0.86, 12, 0.3)
     gfx.grade(s, grain=5, vignette=0.6, seed=int(t * FPS))
-    a = fade_alpha(t, 18.2, T_D + 1, 0.5)
+    a = fade_alpha(t, 18.2 - OFF, T_D + 1, 0.5)
     if a > 0:
         gfx.label(c, "This time is different.", W / 2, 980, 60, (1, 1, 1, a), align="center")
     return s
@@ -320,7 +369,7 @@ def shot_e(t):
     gfx.fill_stroke(c, gfx.rad(c, 960, 300, 600, [(0, (0.97, 0.97, 1)), (1, (0.7, 0.72, 0.8))]), 6)
     gfx.line(c, [(640, 330), (800, 360)], 5, (0, 0, 0, 0.15)); gfx.line(c, [(1150, 300), (1280, 330)], 5, (0, 0, 0, 0.15))
     breathe = math.sin(2 * math.pi * t / 4.6)
-    closing = ease((t - 26.9) / 0.6)
+    closing = ease((t - (26.9 - OFF)) / 0.6)
     c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)
     hero.head(c, dict(eye_open=max(0.05, 0.75 * (1 - closing)), brow="neutral", mouth="smile", bags=0.4, look=(0, 0)),
               light_dir=(-0.6, -0.3), glow=(LAMP, (-160, 0), 260, 0.2 * (1 - ease((t - T_LAMP_OFF) / 0.1))))
@@ -356,7 +405,7 @@ def frame(t):
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     if len(sys.argv) > 2 and sys.argv[2] == "still":
-        print(still(frame, [3, 12.0, 15.9, 19.5, 23.5, 27.0, 29.0, 6.0], os.path.join(out, "cena2_stills.jpg")))
+        print(still(frame, [0.5, 2.0, 3.6, 8.0, 15.3, 19.3, 22.8, 24.8], os.path.join(out, "cena2_stills.jpg")))
         sys.exit()
     wav = os.path.join(out, "cena2.wav")
     subprocess.run([sys.executable, os.path.join(HERE, "cena2_som.py"), wav], check=True)

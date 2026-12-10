@@ -29,6 +29,8 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Capa com nano_banana_pro (10/12/2026, autorizado pelo dono, 2 créditos por capa):** 1 imagem 16:9 com a nossa personagem como referência (render por código sem texto) + título por código (`estudos/capa_texto.py`). Pedir no prompt o topo ~30 % vazio e nenhum texto na imagem. Teste: `estudos/capa_v3.jpg` (saldo 674,18 → 672,18).
 
+- **Realização (feedback do dono, cena 2 do LF001):** não repetir a mesma ação em planos seguidos (ex.: escrever no plano geral e depois no plano da folha). O plano de abertura serve para preparar (pensar, nuvem de pensamento com o objetivo, 3–4 s) e a ação acontece no plano seguinte. Sons de ação repetitivos (caneta) baixos e suaves; nunca incomodativos.
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 

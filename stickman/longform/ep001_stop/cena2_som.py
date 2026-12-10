@@ -10,13 +10,16 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
-SR, DUR = 44100, 30.0
+OFF = 4.2
+SR, DUR = 44100, 30.0 - OFF
 N = int(SR * DUR)
 rng = np.random.default_rng(21)
 mix = np.zeros(N)
-T_B, T_C, T_D, T_E = 8.0, 16.5, 21.5, 25.5
-WRITES = [(0.4, 7.6, 0.6)] + [(8.3, 9.3, 1.0)] + [(t0, t0 + 1.4, 1.0) for t0 in (9.5, 11.1, 12.7, 14.3)]
-T_SLAP, T_TAPE1, T_TAPE2, T_TOGGLE, T_LAMP_OFF = 16.9, 17.45, 17.75, 22.6, 28.2
+T_B, T_C, T_D, T_E = 8.0 - OFF, 16.5 - OFF, 21.5 - OFF, 25.5 - OFF
+# sem som de escrita no plano A (pedido do dono); só no plano da folha, mais baixo e suave
+WRITES = [(8.3 - OFF, 9.3 - OFF, 1.0)] + [(t0 - OFF, t0 - OFF + 1.4, 1.0) for t0 in (9.5, 11.1, 12.7, 14.3)]
+T_SLAP, T_TAPE1, T_TAPE2, T_TOGGLE, T_LAMP_OFF = 16.9 - OFF, 17.45 - OFF, 17.75 - OFF, 22.6 - OFF, 28.2 - OFF
+T_THINK = 0.9
 
 
 def f(x, kind, fr, order=2):
@@ -53,15 +56,23 @@ for (a, b, g) in WRITES:
     while tt < b:
         d = rng.uniform(0.06, 0.18)
         n = int(d * SR)
-        stroke = f(noise(d), "band", [2500, 7500], 2) * np.hanning(n) * (0.6 + 0.4 * rng.random())
-        put(stroke, tt, 0.05 * g)
+        stroke = f(noise(d), "band", [1800, 4500], 2) * np.hanning(n) * (0.6 + 0.4 * rng.random())
+        put(stroke, tt, 0.018 * g)
         tt += d + rng.uniform(0.02, 0.07)
+
+# toques da caneta no queixo + "pop" muito suave da nuvem de pensamento
+for k in range(3):
+    put(f(noise(0.03), "band", [800, 2500]) * env(int(0.03 * SR), 0.0005, 0.006), 0.25 + k * 0.9, 0.08)
+for k, fr in enumerate((660, 990)):
+    n = int(0.3 * SR)
+    tt_ = np.arange(n) / SR
+    put(np.sin(2 * np.pi * fr * tt_) * env(n, 0.01, 0.12), T_THINK + 0.3 + k * 0.08, 0.035)
 
 # folha arrancada do bloco (antes do corte para a parede)
 d = 0.55
 n = int(d * SR)
 rip = f(noise(d), "band", [1200, 6000]) * (rng.random(n) > 0.55) * np.linspace(0.4, 1, n) * np.hanning(n)
-put(rip, 16.15, 0.35)
+put(rip, 16.15 - OFF, 0.35)
 # palmada na parede
 n = int(0.25 * SR)
 slap = f(noise(0.25), "band", [300, 3000]) * env(n, 0.001, 0.03) + f(noise(0.25), "low", 200) * env(n, 0.002, 0.05)
@@ -88,7 +99,7 @@ put(f(noise(d), "band", [300, 2500]) * np.hanning(n) ** 0.8, T_E + 0.1, 0.07)
 d = 1.6
 n = int(d * SR)
 sigh = f(noise(d), "band", [350, 1400]) * (np.hanning(n) ** 1.2) * np.linspace(1, 0.4, n)
-put(sigh, 26.6, 0.09)
+put(sigh, 26.6 - OFF, 0.09)
 
 # candeeiro: clique do interruptor
 n = int(0.05 * SR)
