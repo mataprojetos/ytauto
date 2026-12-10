@@ -16,7 +16,7 @@ rng = np.random.default_rng(31)
 mix = np.zeros(N)
 T_RING, T_TAP = 0.8, 6.6
 T_C, T_OFF, T_REFL, T_SMIRK, T_E = 8.0, 14.0, 15.0, 16.3, 20.0
-FLICKS = [8.9, 9.8, 10.6, 11.3, 12.0, 12.6, 13.2]
+FLICKS = [10.8, 11.4, 11.95, 12.45, 12.9, 13.3, 13.65]
 T_MARK = (21.2, 22.4)
 
 
@@ -93,10 +93,16 @@ put(f(noise(0.9), "band", [300, 1200]) * np.hanning(int(0.9 * SR)) ** 1.5, 2.9, 
 put(f(noise(1.0), "band", [300, 2500]) * np.hanning(int(1.0 * SR)), 5.4, 0.06)
 put(f(noise(0.04), "band", [1500, 4500]) * env(int(0.04 * SR), 0.0005, 0.006), T_TAP, 0.3)
 
+# empurra o edredão (8,0–8,9) e agarra o telemóvel na mesa de cabeceira (9,55) + puxa-o (arrasto curto)
+put(f(noise(1.0), "band", [250, 2200]) * np.hanning(int(1.0 * SR)), 7.95, 0.10)
+put(f(noise(0.06), "band", [500, 2500]) * env(int(0.06 * SR), 0.001, 0.012), 9.55, 0.3)
+put(f(noise(0.25), "band", [800, 3500]) * np.hanning(int(0.25 * SR)), 9.6, 0.05)
+put(f(noise(0.7), "band", [250, 1800]) * np.hanning(int(0.7 * SR)), 9.7, 0.05)
+
 # scroll: toques no vidro + som abafado dos vídeos (muda a cada scroll)
 for fl in FLICKS:
     put(f(noise(0.05), "band", [1800, 5000]) * env(int(0.05 * SR), 0.001, 0.008), fl, 0.15)
-segs = [T_C + 0.6] + FLICKS + [T_OFF]
+segs = [10.4] + FLICKS + [T_OFF]
 for a, b in zip(segs, segs[1:]):
     d = b - a
     n = int(d * SR)

@@ -27,7 +27,7 @@ DAWN = (0.45, 0.58, 0.9)
 T_B, T_C, T_D, T_E = 4.5, 8.0, 14.0, 20.0
 T_RING = 0.8
 T_TAP = 6.6
-FLICKS = [8.9, 9.8, 10.6, 11.3, 12.0, 12.6, 13.2]
+FLICKS = [10.8, 11.4, 11.95, 12.45, 12.9, 13.3, 13.65]
 T_OFF = 14.0
 T_REFL, T_SMIRK = 15.0, 16.3
 T_MARK = (21.2, 22.4)
@@ -146,32 +146,126 @@ def shot_b(t):
     return s
 
 
-# ------------------------------------------------------------------------ C: scroll na cama, o tempo passa
+# ------------------------------------------------------------------------ C: empurra o edredão, vai buscar o telemóvel, scroll
+SH_L, SH_R = (800, 630), (1120, 630)   # ombros (vista de cima)
+UPPER, FORE = 165, 150
+T_PUSH = (8.0, 8.9)
+T_REACH, T_GRAB, T_HOLD = 8.9, 9.55, 10.25
+HOLD = (960, 735)                      # telemóvel por cima do peito (vê-se a parte de trás)
+STAND = (1720, 560)                    # telemóvel pousado na mesa de cabeceira
+
+
+def ik(S, T, bend):
+    """Cotovelo para um braço de 2 ossos (ombro S, pulso T); bend=+1/-1 escolhe o lado."""
+    dx, dy = T[0] - S[0], T[1] - S[1]
+    d = min(math.hypot(dx, dy), UPPER + FORE - 1)
+    d = max(d, abs(UPPER - FORE) + 1)
+    a = math.acos((UPPER ** 2 + d ** 2 - FORE ** 2) / (2 * UPPER * d))
+    th = math.atan2(dy, dx) + bend * a
+    return (S[0] + math.cos(th) * UPPER, S[1] + math.sin(th) * UPPER)
+
+
+def arm(c, S, T, bend, pose, side, hand_scale=2.2, draw_hand=True):
+    """Desenha manga (ombro→cotovelo→pulso) e devolve a função que desenha a mão (para pôr adereços no meio)."""
+    E = ik(S, T, bend)
+    dx, dy = T[0] - E[0], T[1] - E[1]
+    L = math.hypot(dx, dy) or 1
+    W = (T[0] - dx / L * 18, T[1] - dy / L * 18)  # pulso um pouco antes do centro da mão
+    hero.sleeve(c, [S, E, W], 74)
+    fn = lambda: hero.hand(c, T[0], T[1], math.atan2(dx, -dy), hand_scale, pose=pose, side=side)
+    if draw_hand:
+        fn()
+    return fn
+
+
+def phone_back(c, x, y, ang, on, light):
+    c.save(); c.translate(x, y); c.rotate(ang)
+    gfx.rrect(c, -78, -140, 156, 280, 26); gfx.fill_stroke(c, gfx.lin(c, -78, -140, 78, 140, [(0, (0.24, 0.25, 0.3)), (1, (0.12, 0.12, 0.15))]), 6)
+    gfx.rrect(c, -62, -124, 52, 70, 14); gfx.fill_stroke(c, (0.1, 0.1, 0.12), 4)
+    for cx, cy in ((-48, -108), (-26, -108), (-48, -72)):
+        c.arc(cx, cy, 8, 0, 2 * math.pi); gfx.fill_stroke(c, (0.05, 0.05, 0.07), 2.5)
+    if on > 0:  # a luz do ecrã escapa pelas bordas
+        gfx.rrect(c, -80, -142, 160, 284, 28)
+        c.set_line_width(5); c.set_source_rgba(*light, 0.55 * on); c.stroke()
+    c.restore()
+
+
 def shot_c(t):
     s, c = gfx.surface(W, H)
     scr = scroll_at(t)
     light = props.feed_color(scr)
-    on = 1 - ease((t - T_OFF) / 0.12)
-
-    def hands(c):
-        px, py = 1240, 520
-        hero.sleeve(c, [(1150, 650), (1300, 690), (px + 70, py + 120)], 80)
-        hero.sleeve(c, [(1050, 640), (1110, 700), (px - 70, py + 130)], 80)
-        props.phone(c, px, py, 150, 270, 0.35, on, scr)
-        flick = max([math.sin(math.pi * min(1, max(0, (t - f) / 0.3))) for f in FLICKS] + [0])
-        hero.hand(c, px + 85, py + 95 - 12 * flick, -0.9, 2.0)
-        hero.hand(c, px - 70, py + 110, 1.0, 2.0)
-
-    mood = dict(eye_open=0.45 * blinks(t, [9.4, 12.3]) + 0.03, brow="neutral", mouth="flat", bags=0.9, red=0.5, look=(0.8, 0.5))
-    bed_top(c, t, mood, glow=(light, (120, 60), 220, 0.35 * on), hands=hands)
+    on = (1 - ease((t - T_OFF) / 0.12)) * ease((t - T_HOLD + 0.3) / 0.4)
+    breathe = math.sin(2 * math.pi * t / 4.6)
+    # lençol, mesa de cabeceira (direita) com o telemóvel pousado
+    c.set_source_rgb(0.5, 0.52, 0.6); c.paint()
+    gfx.rrect(c, 1560, 260, 420, 600, 18)
+    gfx.fill_stroke(c, gfx.lin(c, 1560, 0, 1980, 0, [(0, (0.3, 0.21, 0.16)), (1, (0.2, 0.14, 0.1))]), 6)
+    c.arc(1760, 380, 60, 0, 2 * math.pi); gfx.fill_stroke(c, (0.85, 0.84, 0.8), 5)
+    c.arc(1760, 380, 44, 0, 2 * math.pi); c.set_source_rgb(0.2, 0.12, 0.07); c.fill()
+    if t < T_GRAB:
+        phone_back(c, STAND[0], STAND[1] + 90, 0.15, 0, light)
+    gfx.rrect(c, 520, 120, 880, 420, 90)
+    gfx.fill_stroke(c, gfx.rad(c, 960, 300, 600, [(0, (0.92, 0.93, 0.98)), (1, (0.62, 0.65, 0.75))]), 6)
+    # capuz amarrotado debaixo da cabeça + tronco (vista de cima)
+    c.save(); c.translate(960, 500); c.scale(1, 0.62); c.arc(0, 0, 200, 0, 2 * math.pi); c.restore()
+    gfx.fill_stroke(c, hero.HOOD_SH, 6)
+    gfx.smooth(c, [(790, 600), (960, 575), (1130, 600), (1175, 760), (1170, 1150), (750, 1150), (745, 760)])
+    gfx.fill_stroke(c, gfx.lin(c, 750, 0, 1170, 0, [(0, (0.3, 0.31, 0.35)), (0.5, hero.HOOD), (1, hero.HOOD_SH)]), 6)
+    for sx in (-1, 1):  # cordões laranja
+        gfx.line(c, [(960 + sx * 30, 610), (960 + sx * 34, 700), (960 + sx * 28, 760)], 7, hero.ACCENT)
+    # cabeça
+    look = (0.9, 0.2) if T_REACH - 0.2 < t < T_HOLD else (0.0, 0.85)
+    c.save(); c.translate(960, 400); c.rotate(0.06); c.scale(1.55, 1.55)
+    hero.head(c, dict(eye_open=0.5 * blinks(t, [8.4, 11.6, 13.4]) + 0.03, brow="neutral", mouth="flat", bags=0.9, red=0.5, look=look),
+              light_dir=(0.5, -0.4), glow=(light, (0, 190), 230, 0.38 * on))
+    c.restore()
+    # edredão: começa no queixo e é empurrado para a cintura
+    yb = 600 + 300 * ease((t - T_PUSH[0]) / (T_PUSH[1] - T_PUSH[0]))
+    props.blanket(c, [(-80, 1200), (-80, yb + 10), (500, yb - 30), (960, yb + 6 * breathe), (1420, yb - 30), (1560, yb + 20), (1560, 1200)],
+                  base=(0.2, 0.24, 0.42), folds=[[(600, yb + 90), (760, yb + 60), (900, yb + 110)], [(1100, yb + 140), (1280, yb + 90)],
+                                                 [(300, yb + 260), (500, yb + 230)]])
+    # braços
+    if t < T_PUSH[1]:  # as duas mãos a empurrar o edredão
+        u = ease((t - T_PUSH[0]) / (T_PUSH[1] - T_PUSH[0]))
+        if t >= T_PUSH[0] - 0.01:
+            arm(c, SH_L, (850, yb - 10), 1, "relaxed", -1)
+            arm(c, SH_R, (1070, yb - 10), -1, "relaxed", 1)
+    else:
+        # braço esquerdo (do lado da câmara à esquerda) vai para o lado do telemóvel quando ele o segura
+        lt = HOLD[0] - 95, HOLD[1] + 20
+        left_t = (850, yb - 30) if t < T_HOLD - 0.4 else lt
+        if T_HOLD - 0.4 <= t < T_HOLD:
+            k = ease((t - (T_HOLD - 0.4)) / 0.4)
+            left_t = (850 + (lt[0] - 850) * k, yb - 30 + (lt[1] - yb + 30) * k)
+        # braço direito: estica até à mesa de cabeceira, agarra, traz para o peito
+        if t < T_GRAB:
+            k = ease((t - T_REACH) / (T_GRAB - T_REACH))
+            rt = (1070 + (STAND[0] - 70 - 1070) * k, (yb - 10) + (STAND[1] + 60 - yb + 10) * k)
+            pose_r = "open" if k > 0.3 else "relaxed"
+            ph = None
+        elif t < T_HOLD:
+            k = ease((t - T_GRAB) / (T_HOLD - T_GRAB))
+            rt = (STAND[0] - 70 + (HOLD[0] + 95 - STAND[0] + 70) * k, STAND[1] + 60 + (HOLD[1] + 10 - STAND[1] - 60) * k)
+            pose_r = "grip"
+            ph = (rt[0] - 95 * (1 - k) - 95 * k * 0 , rt[1] - 10, 0.15 * (1 - k) - 0.05 * k)
+        else:
+            rt = (HOLD[0] + 95, HOLD[1] + 10 - 6 * max(0.0, math.sin((t - T_HOLD) * 2.0)) * 0)
+            pose_r = "grip"
+            ph = (HOLD[0], HOLD[1], -0.05)
+        hl = arm(c, SH_L, left_t, 1, "grip" if t >= T_HOLD - 0.1 else "relaxed", -1, draw_hand=False)
+        hr = arm(c, SH_R, rt, -1, pose_r, 1, draw_hand=False)
+        if ph:  # telemóvel por cima das mangas e por baixo das mãos (os dedos agarram as bordas)
+            phone_back(c, ph[0], ph[1], ph[2], on, light)
+        hl()
+        hr()
     night_tint(c, 0.45)
-    gfx.composite(c, cena2.light_layer([(1240, 520, 520, light, 0.4 * on)], 26), cairo.OPERATOR_ADD)
+    if on > 0:
+        gfx.composite(c, cena2.light_layer([(960, 560, 380, light, 0.42 * on), (HOLD[0], HOLD[1], 300, light, 0.18 * on)], 26), cairo.OPERATOR_ADD)
     gfx.bloom(s, 0.82, 14, 0.4)
     gfx.grade(s, grain=6, vignette=0.65, seed=int(t * FPS))
-    # relógio do canto: o tempo a fugir
-    u = ease((t - 8.4) / (13.6 - 8.4))
-    mins = int(1 + 46 * u)
-    gfx.label(c, f"6:{mins:02d} AM", 120, 154, 30, (1, 1, 1, 0.75), spacing=4)
+    if t > T_HOLD:
+        u = ease((t - (T_HOLD + 0.2)) / (13.6 - T_HOLD - 0.2))
+        gfx.label(c, f"6:{int(2 + 45 * u):02d} AM", 120, 154, 30, (1, 1, 1, 0.75), spacing=4)
     return s
 
 
@@ -289,7 +383,7 @@ if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out, exist_ok=True)
     if len(sys.argv) > 2 and sys.argv[2] == "still":
-        print(still(frame, [0.4, 2.5, 5.5, 7.4, 10.0, 13.5, 18.5, 22.0], os.path.join(out, "cena3_stills.jpg")))
+        print(still(frame, [8.45, 9.2, 9.55, 9.9, 10.6, 13.0, 18.5, 22.0], os.path.join(out, "cena3_stills.jpg")))
         sys.exit()
     wav = os.path.join(out, "cena3.wav")
     subprocess.run([sys.executable, os.path.join(HERE, "cena3_som.py"), wav], check=True)
