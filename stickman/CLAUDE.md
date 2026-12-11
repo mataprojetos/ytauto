@@ -202,6 +202,11 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   (`scale.rope_hang_pose`: a baloiçar, a espernear, escorregões secos, uma mão a soltar-se). `scale.draw_rope`.
   Afinações v2: nomes dos inimigos em linhas sem sobreposição, cena 8 % maior (`BASE_Z`), clarão do drop mais
   suave, véu de luz dourada atrás da frase final e câmara presa ao cenário (sem faixas pretas).
+  v3 (pedido do dono): **frase final simples, não dourada nem cheia de efeitos**, em forma de pergunta que toca a
+  pessoa (o dono rejeitou "YOUR DREAM." e as opções fracas tipo "EXCUSES WEIGH NOTHING…"; pediu algo como
+  "Também já estiveste por um fio do fim?"): **"HAVE YOU EVER BEEN / HANGING BY A THREAD?"** em Inter Light branca
+  (54 px), centrada no espaço vazio por cima da balança (y ~410/490), linhas a somar; câmara fica no plano geral e a
+  luz dourada da vitória é curta e contida.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
