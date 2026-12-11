@@ -58,20 +58,20 @@ class Balance:
         """Poste, base e mostrador semicircular (metade esquerda na cor do sonho, direita na das desculpas)
         com o ponteiro preso ao braço (inclina para o lado que está a ganhar)."""
         x, y = self.px, self.py
-        ctx.move_to(x - 120, floor)
-        ctx.line_to(x - 46, floor - 46)
-        ctx.line_to(x + 46, floor - 46)
-        ctx.line_to(x + 120, floor)
+        ctx.move_to(x - 82, floor)
+        ctx.line_to(x - 40, floor - 40)
+        ctx.line_to(x + 40, floor - 40)
+        ctx.line_to(x + 82, floor)
         ctx.close_path()
         ctx.set_source_rgb(0.018, 0.018, 0.026)
         ctx.fill()
-        _neon_line(ctx, gctx, [(x - 120, floor), (x - 46, floor - 46), (x + 46, floor - 46), (x + 120, floor)],
+        _neon_line(ctx, gctx, [(x - 82, floor), (x - 40, floor - 40), (x + 40, floor - 40), (x + 82, floor)],
                    STEEL, 2.6, 0.85, 0.35 + 0.25 * pulse)
-        ctx.rectangle(x - 9, y, 18, floor - 46 - y)
+        ctx.rectangle(x - 9, y, 18, floor - 40 - y)
         ctx.set_source_rgb(0.02, 0.02, 0.03)
         ctx.fill()
         for xx in (x - 9, x + 9):
-            _neon_line(ctx, gctx, [(xx, y + 20), (xx, floor - 46)], STEEL, 2.2, 0.8, 0.3 + 0.25 * pulse)
+            _neon_line(ctx, gctx, [(xx, y + 20), (xx, floor - 40)], STEEL, 2.2, 0.8, 0.3 + 0.25 * pulse)
         # mostrador
         R = 78
         for a0, a1, col in ((math.pi, 1.5 * math.pi, col_l), (1.5 * math.pi, 2 * math.pi, col_r)):
@@ -185,3 +185,109 @@ def spotlight(ctx, x_top, x, y, half_w, col, alpha):
     ctx.set_source(rg)
     ctx.fill()
     ctx.restore()
+
+
+# ---------- YOU a puxar o prato por uma corda (#015 v2) ----------
+def _unit(v):
+    n = math.hypot(*v) or 1.0
+    return (v[0] / n, v[1] / n)
+
+
+def _rot(v, a):
+    c, s = math.cos(a), math.sin(a)
+    return (v[0] * c - v[1] * s, v[0] * s + v[1] * c)
+
+
+def _pick(S, a, target, l1, l2, key):
+    j1, e1 = S.ik2(a, target, l1, l2, 1)
+    j2, e2 = S.ik2(a, target, l1, l2, -1)
+    return (j1, e1) if key(j1) >= key(j2) else (j2, e2)
+
+
+def tug_pose(S, fx, floor, anchor, lean=35.0, heave=0.0, tremble=(0.0, 0.0), toes=0.0):
+    """Cabo de guerra, virado para a ESQUERDA: pé da frente em fx, anca atrás e baixa, corpo deitado para trás
+    `lean` graus, braços esticados ao longo da corda até ao ponto `anchor` (onde a corda está presa).
+    heave 0..1 = puxão (deita-se mais e baixa a anca); toes 0..1 = em bicos de pés (a corda já não chega).
+    Devolve (pose, mãos)."""
+    K = S.K
+    lam = math.radians(lean + 12 * heave)
+    leg = (S.THIGH + S.SHIN) * (0.86 - 0.12 * heave + 0.1 * toes)
+    lift = 10 * K * toes
+    foot_f, foot_b = (fx, floor), (fx + 20 * K, floor)
+    hip = (fx + math.sin(lam) * leg + 8 * K + tremble[0], floor - lift - math.cos(lam) * leg + tremble[1])
+    lt = lam - math.radians(8)
+    neck = (hip[0] + math.sin(lt) * S.TORSO, hip[1] - math.cos(lt) * S.TORSO)
+    arms = (S.UPPER + S.FORE) * 0.96
+    u = _unit((anchor[0] - neck[0], anchor[1] - neck[1]))
+    ha = (neck[0] + u[0] * arms, neck[1] + u[1] * arms)
+    hb = (neck[0] + u[0] * (arms - 9 * K), neck[1] + u[1] * (arms - 9 * K))
+    hd = _rot((math.sin(lt), -math.cos(lt)), 0.3 + 0.15 * heave)        # cabeça para trás, a fazer força
+    head = (neck[0] + hd[0] * (S.HEAD_R + 4 * K), neck[1] + hd[1] * (S.HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    fl = (foot_f[0], foot_f[1] - lift)
+    fr = (foot_b[0], foot_b[1] - lift * 0.6)
+    for nm, ft in (("L", fl), ("R", fr)):
+        p["knee" + nm], p["foot" + nm] = _pick(S, hip, ft, S.THIGH, S.SHIN, key=lambda j: -j[0])   # joelhos à frente
+    p["elbL"], p["handL"] = _pick(S, neck, ha, S.UPPER, S.FORE, key=lambda j: j[1])
+    p["elbR"], p["handR"] = _pick(S, neck, hb, S.UPPER, S.FORE, key=lambda j: j[1])
+    return p, (ha, hb)
+
+
+def rope_hang_pose(S, hand_a, hand_b, swing, t, pull=0.0, kick=1.0):
+    """Pendurado na corda (mãos uma por cima da outra), corpo a baloiçar, pernas a espernear, cabeça para cima.
+    pull 0..1 = tenta içar-se (cotovelos dobram)."""
+    K = S.K
+    dn = (math.sin(swing), math.cos(swing))
+    hm = ((hand_a[0] + hand_b[0]) / 2, (hand_a[1] + hand_b[1]) / 2)
+    A = (S.UPPER + S.FORE) * (0.93 - 0.4 * pull)
+    neck = (hm[0] + dn[0] * A + 4 * K, hm[1] + dn[1] * A)
+    td = _rot(dn, 0.25 * swing - 0.12)
+    hip = (neck[0] + td[0] * S.TORSO, neck[1] + td[1] * S.TORSO)
+    hd = _rot((-dn[0], -dn[1]), 0.45)
+    head = (neck[0] + hd[0] * (S.HEAD_R + 4 * K), neck[1] + hd[1] * (S.HEAD_R + 4 * K))
+    p = {"hip": hip, "neck": neck, "head": head}
+    for nm, ph in (("L", 0.0), ("R", math.pi)):
+        a_t = swing + 0.15 - 0.55 * kick * (0.5 + 0.5 * math.sin(9.5 * t + ph))     # coxa para a frente (-x)
+        a_s = a_t + 0.5 + 0.5 * kick * (0.5 + 0.5 * math.sin(9.5 * t + ph + 1.2))   # canela dobra para trás
+        knee = (hip[0] + math.sin(-a_t) * S.THIGH, hip[1] + math.cos(a_t) * S.THIGH)
+        p["knee" + nm] = knee
+        p["foot" + nm] = (knee[0] + math.sin(-a_t + a_s) * S.SHIN, knee[1] + math.cos(-a_t + a_s) * S.SHIN)
+    for nm, hd_ in (("L", hand_a), ("R", hand_b)):
+        p["elb" + nm], p["hand" + nm] = _pick(S, neck, hd_, S.UPPER, S.FORE, key=lambda j: -j[0])
+    return p
+
+
+def draw_rope(ctx, gctx, anchor, hands, length, floor, col, sway=0.0, alpha=1.0):
+    """Corda de néon presa ao prato: esticada até às mãos e o resto pendurado (dobra no chão). Sem mãos = solta."""
+    pts = [anchor]
+    used = 0.0
+    if hands is not None:
+        pts.append(hands)
+        used = math.hypot(hands[0] - anchor[0], hands[1] - anchor[1])
+    rest = max(0.0, length - used)
+    x, y = pts[-1]
+    n = 8
+    for i in range(1, n + 1):
+        u = i / n
+        nx, ny = x + sway * u * u * 0.4, y + rest * u
+        if ny > floor - 2:                                       # deita-se no chão
+            over = ny - (floor - 2)
+            nx, ny = nx + over, floor - 2
+        pts.append((nx, ny))
+    _neon_line(ctx, gctx, pts, col, 3.0, alpha, 0.45)
+    ex, ey = pts[-1]
+    ctx.arc(ex, ey, 5, 0, 2 * math.pi)                           # nó na ponta
+    ctx.set_source_rgba(*col, alpha)
+    ctx.fill()
+
+
+def strain_marks(ctx, gctx, head, r, col, t, alpha=1.0, side=1):
+    """Três risquinhos de esforço a piscar à volta da cabeça."""
+    if alpha <= 0:
+        return
+    for k, ang in enumerate((-0.9, -0.45, 0.0)):
+        f = 0.5 + 0.5 * math.sin(t * 22 + k * 2.1)
+        a = side * ang - math.pi / 2 + side * 0.9
+        x0, y0 = head[0] + math.cos(a) * (r + 8), head[1] + math.sin(a) * (r + 8)
+        x1, y1 = head[0] + math.cos(a) * (r + 18 + 6 * f), head[1] + math.sin(a) * (r + 18 + 6 * f)
+        _neon_line(ctx, gctx, [(x0, y0), (x1, y1)], col, 2.4, alpha * (0.5 + 0.5 * f), 0.5, dark=False)

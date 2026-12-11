@@ -26,13 +26,13 @@ from lib.core import FPS, H, W, Writer, clamp, draw_text, ensure_font, lerp, pch
 from lib.fx import Particles, add_glow_hq, add_grain  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
-from lib.scale import Balance, spotlight  # noqa: E402
+from lib.scale import Balance, draw_rope, rope_hang_pose, spotlight, strain_marks, tug_pose  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
 
 S.set_scale(1.3)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "scale_v1"
+VER = "scale_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -51,7 +51,9 @@ def snap(t):
 # ---------- layout ----------
 FLOOR = 1340
 TITLE_Y = 330
-TEXT_MAX_X = 880
+BASE_Z = 1.08                    # cena maior (a balança enchia pouco o ecrã)
+Z_ANCHOR = (W / 2, 1010)
+TEXT_MAX_X = W / 2 + (880 - W / 2) / BASE_Z     # 880 no ecrã depois do zoom
 B = Balance(pivot=(W / 2, 780), arm=275, hang=380, pan_hw=125, bowl=46)
 TMAX = B.max_tilt(FLOOR)            # ~29°: o prato que desce bate no chão
 
@@ -87,8 +89,8 @@ KICKS = [(-0.25, 4.0), (T_FEAR + LAND, 3.0), (T_MOT + LAND, -2.5), (T_DOUBT + LA
          (T_LAZY + LAND, 4.0), (T_WWTT + LAND, 2.5), (DROP, -5.0), (T_OBS, -4.0), (T_WIN + 0.18, 4.5)]
 
 ENEMIES = [  # (nome, t_in, deslocamento no prato, pose)
-    ("FEAR", T_FEAR, -82, "stand"), ("DOUBT", T_DOUBT, -22, "stand"), ("LAZINESS", T_LAZY, 10, "lie"),
-    ("WHAT WILL\nTHEY THINK", T_WWTT, 62, "point")]
+    ("FEAR", T_FEAR, 66, "stand"), ("DOUBT", T_DOUBT, -30, "stand"), ("LAZINESS", T_LAZY, -6, "lie"),
+    ("WHAT WILL\nTHEY THINK", T_WWTT, -92, "point")]
 FALL = 0.14
 ALLY_SLOT = {"MOTIVATION": -40, "DISCIPLINE": -30, "OBSESSION": -88}
 
@@ -195,49 +197,66 @@ def enemy_pose(t, i, name, t_in, dx, kind, rcx, rim, pulse):
     return S.offset(q, 0, bob)
 
 
+ROPE = 76                        # corda presa à borda de dentro do prato do sonho (px)
+
+
+def rope_anchor(lcx, lrim):
+    return (lcx + B.hw - 8, lrim + 3)
+
+
 def you_pose(t, lcx, lrim, pulse):
-    """YOU agarrado à borda de dentro do prato do sonho: pendurado quando ele sobe, de pé a puxar quando desce."""
+    """YOU a puxar o prato do sonho por uma corda: de lado, pés cravados e corpo deitado para trás (força);
+    quando o prato sobe demais, a corda levanta-o do chão e fica pendurado na ponta a espernear e a escorregar.
+    Devolve (pose, mãos na corda ou None, esforço 0..1)."""
     K = S.K
-    hx = lcx + B.hw + 6
-    if t >= T_WIN + 0.08:                                # larga o prato e levanta os braços
-        x = hx + 30
-        return S.blend(N.front_stand(FLOOR, x, "down"), N.front_stand(FLOOR, x, "up", t),
-                       ramp(t, T_WIN + 0.08, T_WIN + 0.4))
+    R = rope_anchor(lcx, lrim)
+    fx = R[0] + 40
+    if t >= T_WIN + 0.08:                                # larga a corda e levanta os braços
+        x = fx + 18
+        u = ramp(t, T_WIN + 0.08, T_WIN + 0.45)
+        return S.blend(N.front_stand(FLOOR, x, "down"), N.front_stand(FLOOR, x, "up", t), u), None, 0.0
     crisis = ramp(t, T_QUIT, T_QUIT + 0.5) * (1 - ramp(t, DROP, DROP + 0.6))
-    swing = 7 * math.sin(t * 2.2) * (0.4 + crisis) + 4 * crisis * math.sin(t * 13)
-    grip = 11
-    hl, hr = (hx - grip * K, lrim), (hx + grip * K, lrim)
-    if 15.0 < t < 16.1:                                  # a mão esquerda escorrega e volta a agarrar
-        s = math.sin(math.pi * (t - 15.0) / 1.1)
-        hl = (hl[0] - 10 * s, hl[1] + 58 * s)
-    A = 2 * 21 * K * 0.97
-    leg = S.THIGH + S.SHIN
-    kick = 0.5 + 0.5 * math.sin(t * 9) if crisis > 0.3 else 0.15
-    neck_y = lrim + A
-    hip_y = neck_y + S.TORSO
-    crouch = 0.0
-    if T_PUSH <= t < T_WIN:
+    heave = 0.0
+    if T_PUSH <= t < T_WIN:                              # um puxão em cada batida
         v = (t - T_PUSH) / P
-        crouch = 14 * K * math.exp(-(v - int(v)) * 5)
-    stand_hip = FLOOR - leg * 0.97 + crouch
-    if hip_y > stand_hip:                                # chega ao chão: de pé, braços dobrados a puxar
-        hip_y = stand_hip
-        neck_y = hip_y - S.TORSO
-        swing = 0
-    x = hx + swing
-    neck = (x, neck_y)
-    hip = (x + swing * 0.5, hip_y)
-    p = {"neck": neck, "head": (x, neck_y - S.HEAD_R - 4 * K), "hip": hip}
-    for nm, s in (("L", -1), ("R", 1)):
-        foot = (hip[0] + s * 8 * K, min(FLOOR, hip[1] + leg * (0.97 - 0.2 * kick * crisis)))
-        if foot[1] >= FLOOR - 0.5:
-            p["knee" + nm], p["foot" + nm] = N._outer_joint(hip, foot, S.THIGH, S.SHIN, x)
-        else:
-            p["knee" + nm] = ((hip[0] + foot[0]) / 2 + s * (3 + 10 * kick * crisis) * K, (hip[1] + foot[1]) / 2)
-            p["foot" + nm] = foot
-    p["elbL"], p["handL"] = N._outer_joint(neck, hl, 21 * K, 21 * K, x)
-    p["elbR"], p["handR"] = N._outer_joint(neck, hr, 21 * K, 21 * K, x)
-    return p
+        heave = math.exp(-(v - int(v)) * 4.5)
+    elif t >= DROP:
+        heave = 0.25 + 0.25 * pulse
+    else:
+        heave = 0.15 + 0.2 * pulse
+    tr0 = 1.2 + 2.5 * (0.4 + 0.6 * heave * (t >= T_PUSH))
+    tremble = (tr0 * math.sin(t * 57), tr0 * 0.6 * math.sin(t * 43 + 1))
+    # quanta corda faria falta para ficar de pé (> 0: a corda puxa-o para cima)
+    st, (ha, hb) = tug_pose(S, fx, FLOOR, R, 42, heave, tremble)
+    need = math.hypot(ha[0] - R[0], ha[1] - R[1]) - ROPE
+    toes = clamp(need / 45)
+    if toes > 0:
+        st, (ha, hb) = tug_pose(S, fx, FLOOR, R, 42 * (1 - 0.75 * toes), heave * (1 - toes), tremble, toes)
+    hang = smooth(ramp(need, 35, 75))
+    effort = clamp(0.4 + 0.6 * max(hang, toes) + 0.5 * heave * (t >= T_PUSH))
+    stand = st
+    hm = ha
+    g = ROPE - 4
+    if hang <= 0:
+        return stand, (hb, ha), effort
+    # pendurado: corda na vertical (a baloiçar) e mãos a deslizar para a ponta
+    sw = 0.10 * math.sin(t * 2.3) + crisis * (0.08 * math.sin(t * 5.1) + 0.03 * math.sin(t * 17))
+    slip = 0.0
+    for t0 in (T_QUIT + 0.35, 15.45, 16.35):              # escorregões secos
+        slip += 9 * smooth(clamp((t - t0) / 0.12))
+    slip *= 1 - smooth(ramp(t, DROP + 0.3, T_OBS))       # depois do drop sobe outra vez pela corda
+    gh = min(ROPE - 3, ROPE - 30 + slip)
+    dirr = (math.sin(sw), math.cos(sw))
+    h1 = (R[0] + dirr[0] * (gh - 9 * K), R[1] + dirr[1] * (gh - 9 * K))
+    h2 = (R[0] + dirr[0] * gh, R[1] + dirr[1] * gh)
+    if 15.0 < t < 16.1:                                  # uma mão escorrega e volta a agarrar
+        k = math.sin(math.pi * (t - 15.0) / 1.1)
+        h1 = (h1[0] + 34 * k, h1[1] + 44 * k)
+    pull = (0.35 + 0.35 * math.sin(t * 3.1)) * (1 - crisis) + crisis * 0.12
+    hp = rope_hang_pose(S, h1, h2, sw, t, pull, 0.6 + 0.6 * crisis)
+    hp = S.offset(hp, tremble[0] * 0.5, 0)
+    hands = (h1, h2) if not (15.0 < t < 16.1) else (h2, h2)
+    return S.blend(stand, hp, hang), (hands[0], hands[1]) if hang > 0.5 else (hb, ha), effort
 
 
 def ally_pose(t, name, lcx, lrim, pulse):
@@ -284,7 +303,7 @@ def ally_pose(t, name, lcx, lrim, pulse):
 
 # ---------- câmara ----------
 def camera(t, you_mid, lpan):
-    f, a, z = [W / 2, FLOOR - 330], [W / 2, FLOOR - 330], 1.0
+    f, a, z = list(Z_ANCHOR), [W / 2, 960], BASE_Z
     c = smooth(ramp(t, T_WWTT + 0.3, DROP - 0.25)) * (1 - smooth(ramp(t, DROP - FALL - 0.07, DROP - FALL + 0.03)))
     if c > 0:
         f = [lerp(f[0], you_mid[0], c), lerp(f[1], you_mid[1] - 40, c)]
@@ -298,7 +317,7 @@ def camera(t, you_mid, lpan):
     cam = smooth(ramp(t, T_WIN + 0.3, T_END + 0.6))       # entra na luz do prato do sonho
     f = [lerp(f[0], lpan[0], cam), lerp(f[1], lpan[1] - 120, cam)]
     a = [lerp(a[0], W / 2, cam), lerp(a[1], H / 2, cam)]
-    return z * (1 + 0.38 * cam), f, a, cam
+    return z * (1 + 0.16 * cam), f, a, cam
 
 
 IMPACTS = [(DROP, N.WD_GOLD, 1.0), (T_OBS, N.WD_GOLD_HOT, 0.75)]
@@ -322,8 +341,9 @@ def draw_name(ctx, gctx, name, p, col, alpha, row=0, dy=0):
     hx, hy = p["head"]
     y = hy - S.HEAD_R - 16 - 30 * row + dy
     lines = name.split("\n")
+    half = max(len(ln) for ln in lines) * 19 * 0.42 + 6
     for k, ln in enumerate(lines):
-        N.name_tag(ctx, gctx, ln, clamp(hx, 90, TEXT_MAX_X - 60), y - 22 * (len(lines) - 1 - k), col, alpha, 19)
+        N.name_tag(ctx, gctx, ln, clamp(hx, W - TEXT_MAX_X + half, TEXT_MAX_X - half), y - 22 * (len(lines) - 1 - k), col, alpha, 19)
 
 
 def main():
@@ -404,7 +424,7 @@ def main():
         spotlight(ctx, rcx + 60, rcx, rrim, 150, EXC, ra * (1 - ramp(t, T_WIN, T_WIN + 0.5)))
 
         # --- poses
-        you = you_pose(t, lcx, lrim, pulse)
+        you, you_hands, effort = you_pose(t, lcx, lrim, pulse)
         figs = []
         for name in ("MOTIVATION", "DISCIPLINE", "OBSESSION"):
             p, a = ally_pose(t, name, lcx, lrim, pulse)
@@ -436,10 +456,14 @@ def main():
         if T_PUSH <= t < T_WIN and new_beat:
             burst.emit(B.px, B.py, 24, vx=(-420, 420), vy=(-380, 120), life=(0.3, 0.7), size=(1.3, 2.8),
                        color=(1, 0.85, 0.5), g=600, kind="spark")
-        if T_QUIT <= t < DROP and rnd.random() < 0.25:     # suor/faíscas a cair de quem escorrega
-            hx, hy = you["handL"]
+        if you_hands is not None and rnd.random() < 0.08 + 0.35 * effort:   # suor a saltar da cabeça
+            hx, hy = you["head"]
+            parts.emit(hx, hy - 4, 1, vx=(-40, 120), vy=(-160, -60), life=(0.35, 0.6), size=(1.6, 2.6),
+                       color=(0.75, 1.0, 0.85), g=700, kind="sweat")
+        if T_QUIT <= t < DROP and rnd.random() < 0.25:     # faíscas das mãos a escorregar na corda
+            hx, hy = you["handR"]
             parts.emit(hx, hy, 1, vx=(-30, 30), vy=(20, 80), life=(0.3, 0.6), size=(1, 2),
-                       color=N.YOU_GREEN, g=500, kind="spark")
+                       color=GOLD, g=500, kind="spark")
         for t0, col, s in IMPACTS:
             if abs(t - t0) < dt / 2 and t0 in land_x:
                 lx, ly = land_x[t0]
@@ -461,7 +485,7 @@ def main():
         rays = 0.0
         for t0, _, s_ in IMPACTS:
             if t >= t0:
-                rays += 1.2 * s_ * math.exp(-(t - t0) * 2.2)
+                rays += 0.8 * s_ * math.exp(-(t - t0) * 2.4)
         if t >= T_WIN + 0.18:
             rays += 0.35 + 1.4 * math.exp(-(t - T_WIN - 0.18) * 1.4)
         if rays > 0:
@@ -493,9 +517,14 @@ def main():
             N.glass_cracks(ctx, gctx, lcx, FLOOR, t - T_WIN - 0.18, GOLD, seed=4, size=420)
         if T_DARK <= t < DROP:                             # na escuridão antes do drop
             pass
+        R = rope_anchor(lcx, lrim)
+        rh = None if you_hands is None else you_hands[1]
+        draw_rope(ctx, gctx, R, rh, ROPE, FLOOR, GOLD, sway=12 * math.sin(t * 2.7), alpha=0.6 + 0.4 * dream_light)
         for name, p, a, g in reversed(figs):
             if a > 0:
                 N.figure(ctx, gctx, p, COL[name], g, a)
+        if you_hands is not None and effort > 0.45:
+            strain_marks(ctx, gctx, you["head"], S.HEAD_R, N.YOU_GREEN, t, min(1, (effort - 0.45) * 2.5), side=1)
         parts.draw(ctx, gctx)
         burst.draw(ctx, gctx)
         for c in (ctx, gctx):
@@ -505,7 +534,7 @@ def main():
         N.reflect(glow, FLOOR, alpha=0.2)
 
         # --- texto do mundo (sem reflexo)
-        rows = {"DOUBT": 2, "DISCIPLINE": 0, "OBSESSION": 1, "MOTIVATION": 0}
+        rows = {"DOUBT": 2, "FEAR": 0, "WHAT WILL\nTHEY THINK": 0, "DISCIPLINE": 0, "OBSESSION": 1, "MOTIVATION": 0}
         txt_a = 1 - ramp(t, T_END - 0.3, T_END + 0.1)
         name_a = 1 - ramp(t, T_WIN + 0.1, T_WIN + 0.4)
         for name, p, a, g in figs:
@@ -526,13 +555,13 @@ def main():
             hx, hy = p["head"]
             big = who in ("YOU", "DISCIPLINE")
             size = 44 if big else 34
-            off = {"DOUBT": 160, "WHAT WILL\nTHEY THINK": 150, "LAZINESS": 110, "DISCIPLINE": 120,
+            off = {"DOUBT": 160, "WHAT WILL\nTHEY THINK": 150, "LAZINESS": 250, "DISCIPLINE": 120,
                    "OBSESSION": 150}.get(who, 120)
             y = hy - off
             if who == "YOU":
                 y = min(hy - 120, lrim - 150) if t > T_QUIT else hy - 120
             wtxt = len(txt) * size * 0.42
-            x = clamp(hx, 70 + wtxt / 2, TEXT_MAX_X - wtxt / 2)
+            x = clamp(hx, W - TEXT_MAX_X + wtxt / 2, TEXT_MAX_X - wtxt / 2)
             a = min(1, age / 0.15) * (1 - ramp(age, TH_DUR - 0.35, TH_DUR)) * fig[2]
             N.thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), col, a, size, N.pop(age),
                       shake=1.6 if big or (who == "FEAR" and t > DROP) else 0, rnd=rnd)
@@ -543,10 +572,10 @@ def main():
         fl, punch = 0.0, 0.0
         for t0, col, s in IMPACTS:
             if t >= t0:
-                fl = max(fl, 0.30 * s * math.exp(-(t - t0) * 11))
+                fl = max(fl, 0.17 * s * math.exp(-(t - t0) * 11))
                 punch = max(punch, 0.08 * s * math.exp(-(t - t0) * 6))
         if t >= T_WIN + 0.18:
-            fl = max(fl, 0.32 * math.exp(-(t - T_WIN - 0.18) * 9))
+            fl = max(fl, 0.2 * math.exp(-(t - T_WIN - 0.18) * 9))
             punch = max(punch, 0.07 * math.exp(-(t - T_WIN - 0.18) * 5))
         if down and t < T_WIN:
             fl = max(fl, 0.05 * math.exp(-bt * 16))
@@ -581,6 +610,19 @@ def main():
         N.neon_title(fctx, None, title, ty, size, N.WHITE, ta, pulse, max_w=800)
         N.day_counter(fctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
         draw_text(fctx, HANDLE, 60, 236, 22, (0.85, 0.85, 0.9, 0.5 * (1 - 0.6 * cam)), 1.5)
+        if t >= T_END - 0.35:                              # véu de luz dourada atrás da frase (tapa cordas/braço)
+            k = smooth(ramp(t, T_END - 0.35, T_END + 0.1))
+            rg = cairo.RadialGradient(W / 2, H / 2 + 5, 0, W / 2, H / 2 + 5, 560)
+            rg.add_color_stop_rgba(0, 1, 0.9, 0.66, 0.82 * k)
+            rg.add_color_stop_rgba(0.55, 1, 0.82, 0.5, 0.45 * k)
+            rg.add_color_stop_rgba(1, 1, 0.8, 0.45, 0)
+            fctx.save()
+            fctx.translate(W / 2, H / 2 + 5)
+            fctx.scale(1, 0.55)
+            fctx.translate(-W / 2, -(H / 2 + 5))
+            fctx.set_source(rg)
+            fctx.paint()
+            fctx.restore()
         if t >= T_END:
             age = t - T_END
             N.phrase_line(fctx, phrase, W / 2, H / 2 + 40, 130 * N.pop(age, 0.3) * (1 + 0.015 * pulse),
