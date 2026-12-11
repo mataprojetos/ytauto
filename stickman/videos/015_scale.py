@@ -317,7 +317,9 @@ def camera(t, you_mid, lpan):
     cam = smooth(ramp(t, T_WIN + 0.3, T_END + 0.6))       # entra na luz do prato do sonho
     f = [lerp(f[0], lpan[0], cam), lerp(f[1], lpan[1] - 120, cam)]
     a = [lerp(a[0], W / 2, cam), lerp(a[1], H / 2, cam)]
-    return z * (1 + 0.16 * cam), f, a, cam
+    z = z * (1 + 0.16 * cam)
+    f[0] = clamp(f[0], a[0] / z, W - (W - a[0]) / z)    # nunca mostrar fora do cenário (faixas pretas)
+    return z, f, a, cam
 
 
 IMPACTS = [(DROP, N.WD_GOLD, 1.0), (T_OBS, N.WD_GOLD_HOT, 0.75)]
