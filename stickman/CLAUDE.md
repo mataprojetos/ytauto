@@ -186,6 +186,15 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   branco, `lit` acende a dourado), `layout`/`fit` para medir. O dono rejeitou um trocadilho fora do tema do canal
   (STRESSED -> DESSERTS): os trocadilhos têm de ser de mindset/disciplina. Stakillaz aos 3,97 s, 11,5 batidas por
   lição (~5,34 s), 32,5 s. Novos em `lib/mini.py` (v1): `run`, `trip`, `fall_fwd`, `flag`, `firework`.
+- **#015 scale (sequela do #005 crowd, `videos/015_scale.py`, 11/12/2026)**: estilo néon do #005 com uma **balança
+  gigante** (`lib/scale.py`: `Balance` com poste, mostrador cujo ponteiro inclina para quem ganha, braço, cordas e
+  pratos com letreiro; `spotlight` cone de teatro). Prato "YOUR DREAM" dourado com YOU pendurado na borda (de pé a
+  puxar quando o prato desce), prato "EXCUSES" vermelho-escuro; a inclinação é o placar (`TILT` pchip + impulsos
+  `KICKS` a oscilar depois de cada aterragem; pratos baloiçam em pêndulo). Inimigos saltam para o prato (Fear vermelho,
+  Doubt roxo, Laziness cinzento deitado, What Will They Think rosa); Motivation azul ajuda e salta fora; Discipline
+  dourado cai num relâmpago no drop 17,00 s, Obsession dourado intenso aos ~21 s, PUSH batida a batida, aos ~27 s o
+  prato do sonho bate no chão, os inimigos são catapultados e "YOUR DREAM." fica ao centro na luz dourada.
+  Stakillaz aos 3,97 s. Render ~6 min (1 processo).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
