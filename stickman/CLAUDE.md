@@ -195,6 +195,13 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   dourado cai num relâmpago no drop 17,00 s, Obsession dourado intenso aos ~21 s, PUSH batida a batida, aos ~27 s o
   prato do sonho bate no chão, os inimigos são catapultados e "YOUR DREAM." fica ao centro na luz dourada.
   Stakillaz aos 3,97 s. Render ~6 min (1 processo).
+  v2 (pedido do dono: o YOU "agarrado à balança parecia muito default"): **corda presa à borda do prato** e YOU em
+  **cabo de guerra** (`scale.tug_pose`: de lado, pé da frente cravado, anca atrás e baixa, corpo deitado ~42° para
+  trás, braços esticados ao longo da corda, a tremer, suor e risquinhos de esforço `strain_marks`; puxão em cada
+  batida no PUSH). Quando o prato sobe, a corda põe-no em bicos de pés e depois levanta-o: fica **pendurado na ponta**
+  (`scale.rope_hang_pose`: a baloiçar, a espernear, escorregões secos, uma mão a soltar-se). `scale.draw_rope`.
+  Afinações v2: nomes dos inimigos em linhas sem sobreposição, cena 8 % maior (`BASE_Z`), clarão do drop mais
+  suave, véu de luz dourada atrás da frase final e câmara presa ao cenário (sem faixas pretas).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
