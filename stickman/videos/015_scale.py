@@ -22,7 +22,7 @@ import sys
 import cairo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from lib.core import FPS, H, W, Writer, clamp, draw_text, ensure_font, lerp, pchip, ramp, smooth  # noqa: E402
+from lib.core import FPS, H, THIN, W, Writer, clamp, draw_text, ensure_font, lerp, pchip, ramp, smooth, text_width  # noqa: E402
 from lib.fx import Particles, add_glow_hq, add_grain  # noqa: E402
 from lib import stick as S  # noqa: E402
 from lib import neon as N  # noqa: E402
@@ -32,7 +32,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.3)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "scale_v2"
+VER = "scale_v3"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -61,6 +61,7 @@ T_FEAR, T_MOT, T_DOUBT, T_MOTGO = snap(2.9), snap(4.9), snap(6.9), snap(8.9)
 T_LAZY, T_WWTT, T_QUIT = snap(10.9), snap(12.8), snap(14.2)
 T_OBS, T_PUSH, T_WIN, T_END = snap(21.0), snap(23.9), snap(27.0), snap(28.0)
 T_DARK = DROP - 0.45
+PHRASE = [("HAVE YOU EVER BEEN", T_END), ("HANGING BY A THREAD?", T_END + 0.6)]
 HOP = 0.45                           # duração do salto para o prato
 LAND = 0.15                          # aterra LAND s depois do título
 
@@ -314,7 +315,7 @@ def camera(t, you_mid, lpan):
         k = int(v)
         pw = 1 - smooth(ramp(t, T_WIN, T_WIN + 0.4))
         z *= 1 + 0.03 * min(N_PUSH, k + smooth(min(1, (v - k) / 0.15))) * pw
-    cam = smooth(ramp(t, T_WIN + 0.3, T_END + 0.6))       # entra na luz do prato do sonho
+    cam = 0.0 * smooth(ramp(t, T_WIN + 0.3, T_END + 0.6))    # v3: fica no plano geral (frase em cima)
     f = [lerp(f[0], lpan[0], cam), lerp(f[1], lpan[1] - 120, cam)]
     a = [lerp(a[0], W / 2, cam), lerp(a[1], H / 2, cam)]
     z = z * (1 + 0.16 * cam)
@@ -368,8 +369,6 @@ def main():
     else:
         sync = BeatSync.grid(MUSIC_BPM, DROP)
 
-    ink, accent = (0.07, 0.045, 0.02), (0.72, 0.36, 0.0)
-    phrase = [("YOUR ", ink), ("DREAM.", accent)]
 
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
     glow = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -407,7 +406,7 @@ def main():
             dream_light = 0.08
         hot = 0.0
         if t >= T_WIN + 0.18:
-            hot = 0.9 * math.exp(-(t - T_WIN - 0.18) * 1.2) + 0.25
+            hot = 0.9 * math.exp(-(t - T_WIN - 0.18) * 2.0) + 0.12
 
         th, sw, (lcx, lrim), (rcx, rrim) = pans(t)
 
@@ -489,14 +488,14 @@ def main():
             if t >= t0:
                 rays += 0.8 * s_ * math.exp(-(t - t0) * 2.4)
         if t >= T_WIN + 0.18:
-            rays += 0.35 + 1.4 * math.exp(-(t - T_WIN - 0.18) * 1.4)
+            rays += 0.12 + 1.0 * math.exp(-(t - T_WIN - 0.18) * 2.0)
         if rays > 0:
             N.god_rays(ctx, gctx, lcx, lrim, rays, t, col=(1.0, 0.82, 0.45), seed=3)
         if hot > 0:                                         # luz dourada do sonho (a frase escreve-se nela)
             R = 380 + 520 * smooth(ramp(t, T_WIN + 0.18, T_END + 0.4))
             rg = cairo.RadialGradient(lcx, lrim - 90, 0, lcx, lrim - 90, R)
-            rg.add_color_stop_rgba(0, 1, 0.9, 0.65, min(0.85, 0.5 + 0.4 * hot))
-            rg.add_color_stop_rgba(0.45, 1, 0.75, 0.35, 0.4 * min(1, hot + 0.3))
+            rg.add_color_stop_rgba(0, 1, 0.9, 0.65, min(0.5, 0.25 + 0.3 * hot))
+            rg.add_color_stop_rgba(0.45, 1, 0.75, 0.35, 0.18 * min(1, hot + 0.3))
             rg.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
             ctx.set_source(rg)
             ctx.paint()
@@ -612,23 +611,16 @@ def main():
         N.neon_title(fctx, None, title, ty, size, N.WHITE, ta, pulse, max_w=800)
         N.day_counter(fctx, f"DAY {shown_day}", TITLE_Y + 50, txt_a)
         draw_text(fctx, HANDLE, 60, 236, 22, (0.85, 0.85, 0.9, 0.5 * (1 - 0.6 * cam)), 1.5)
-        if t >= T_END - 0.35:                              # véu de luz dourada atrás da frase (tapa cordas/braço)
-            k = smooth(ramp(t, T_END - 0.35, T_END + 0.1))
-            rg = cairo.RadialGradient(W / 2, H / 2 + 5, 0, W / 2, H / 2 + 5, 560)
-            rg.add_color_stop_rgba(0, 1, 0.9, 0.66, 0.82 * k)
-            rg.add_color_stop_rgba(0.55, 1, 0.82, 0.5, 0.45 * k)
-            rg.add_color_stop_rgba(1, 1, 0.8, 0.45, 0)
-            fctx.save()
-            fctx.translate(W / 2, H / 2 + 5)
-            fctx.scale(1, 0.55)
-            fctx.translate(-W / 2, -(H / 2 + 5))
-            fctx.set_source(rg)
-            fctx.paint()
-            fctx.restore()
-        if t >= T_END:
-            age = t - T_END
-            N.phrase_line(fctx, phrase, W / 2, H / 2 + 40, 130 * N.pop(age, 0.3) * (1 + 0.015 * pulse),
-                          min(1, age / 0.15))
+        for j, (line, t_l) in enumerate(PHRASE):           # frase final simples: letra fina branca, linhas a somar
+            if t < t_l:
+                continue
+            age = t - t_l
+            sz, sp = 54, 7
+            w_ = text_width(fctx, line, sz, sp, THIN)
+            if w_ > 780:
+                sz, sp = sz * 780 / w_, sp * 780 / w_
+            y = 410 + 80 * j + 10 * (1 - smooth(clamp(age / 0.3)))
+            draw_text(fctx, line, W / 2 + sp / 2, y, sz, (1, 1, 1, min(1, age / 0.25)), sp, "center", font=THIN)
 
         add_grain(final, 2.6, f)
         if writer:
