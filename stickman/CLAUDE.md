@@ -213,6 +213,8 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   prato afunda um pouco (`hit_phase`). **Brilho contido** (o dono: "as iluminações estão a estourar a imagem"):
   ganho do glow ~0,75, clarões ≤0,1, raios e relâmpago mais fracos. **Cabeças com contorno nítido** e sem bola de
   néon (`neon.figure(..., head="ring")`: aro na cor + interior escuro + brilho fraco só no aro).
+  v5 (pedido do dono): **relâmpagos das entradas mais discretos** (alfa ~0,4, traço fino, raios/ondas/riscos
+  mais fracos, clarão 0,05).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
