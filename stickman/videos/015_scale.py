@@ -32,7 +32,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.3)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "scale_v4"
+VER = "scale_v5"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -485,7 +485,7 @@ def main():
         for t0, col, s in IMPACTS:
             if abs(t - t0) < dt / 2 and t0 in land_x:
                 lx, ly = land_x[t0]
-                burst.emit(lx, ly - 6, int(90 * s), vx=(-700, 700), vy=(-650, -40), life=(0.4, 1.2),
+                burst.emit(lx, ly - 6, int(50 * s), vx=(-600, 600), vy=(-650, -40), life=(0.4, 1.2),
                            size=(1.6, 3.6), color=col, g=650, kind="spark")
                 burst.emit(lx, ly - 2, int(60 * s), vx=(-500, 500), vy=(-120, -10), life=(0.5, 1.0),
                            size=(2, 4), color=(1, 1, 1), g=200, kind="ember")
@@ -512,7 +512,7 @@ def main():
         rays = 0.0
         for t0, _, s_ in IMPACTS:
             if t >= t0:
-                rays += 0.4 * s_ * math.exp(-(t - t0) * 2.6)
+                rays += 0.18 * s_ * math.exp(-(t - t0) * 3.0)
         if t >= T_WIN + 0.18:
             rays += 0.06 + 0.5 * math.exp(-(t - T_WIN - 0.18) * 2.2)
         if rays > 0:
@@ -535,10 +535,10 @@ def main():
             lx, ly = land_x[t0]
             if t0 - FALL <= t < t0 + 0.2:
                 a = 1.0 if t < t0 + 0.06 else (1 - (t - t0 - 0.06) / 0.14) * (0.6 + 0.4 * lrnd.random())
-                N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.7 * a, lrnd, width=4 * s + 2)
-            N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.75, col, s * 0.6)
-            N.shockwave(ctx, gctx, lx, ly, (t - t0 - 0.12) / 0.75, (1, 1, 1), s * 0.45)
-            N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.4, col, int(t0 * 100))
+                N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.38 * a, lrnd, width=2.5 * s + 1.5)   # v5: relâmpago discreto
+            N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.6, col, s * 0.4)
+            N.shockwave(ctx, gctx, lx, ly, (t - t0 - 0.12) / 0.6, (1, 1, 1), s * 0.25)
+            N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.3, col, int(t0 * 100), n=12)
         if t >= T_WIN + 0.18:
             N.shockwave(ctx, gctx, lcx, FLOOR, (t - T_WIN - 0.18) / 0.8, GOLD, 1.1)
             N.glass_cracks(ctx, gctx, lcx, FLOOR, t - T_WIN - 0.18, GOLD, seed=4, size=420)
@@ -602,7 +602,7 @@ def main():
         fl, punch = 0.0, 0.0
         for t0, col, s in IMPACTS:
             if t >= t0:
-                fl = max(fl, 0.09 * s * math.exp(-(t - t0) * 12))
+                fl = max(fl, 0.05 * s * math.exp(-(t - t0) * 14))
                 punch = max(punch, 0.08 * s * math.exp(-(t - t0) * 6))
         if t >= T_WIN + 0.18:
             fl = max(fl, 0.1 * math.exp(-(t - T_WIN - 0.18) * 10))
