@@ -32,7 +32,7 @@ from lib.beats import BeatSync  # noqa: E402
 S.set_scale(1.3)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "scale_v3"
+VER = "scale_v4"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -122,6 +122,10 @@ def tilt_at(t):
             th += a * math.exp(-dt * 3.2) * math.sin(2 * math.pi * 1.4 * dt)
     if T_PUSH <= t < T_WIN:                              # tremor do PUSH
         th += 0.5 * math.sin(t * 61)
+    for nm in ("DISCIPLINE", "OBSESSION"):               # cada pancada afunda um pouco o prato do sonho
+        if hit_active(t, nm):
+            u, _ = hit_phase(t, nm)
+            th -= (1.1 if nm == "DISCIPLINE" else 0.7) * math.exp(-u * P * 9)
     return clamp(th, -TMAX, TMAX)
 
 
@@ -292,14 +296,26 @@ def ally_pose(t, name, lcx, lrim, pulse):
         return N.front_stand(lrim, slot, "up", t + slot), 1
     age = t - t_hit
     kneel = S.kneel_pose(lrim, slot - 10, 0.0)
-    if T_PUSH <= t:                                       # PUSH: pisam o prato em cada batida
-        v = (t - T_PUSH) / P
-        sq = 0.9 * math.exp(-(v - int(v)) * 5)
-        return N.front_hold_pose(lrim, slot, (slot - 30 * K, lrim - 70 * K), (slot + 30 * K, lrim - 70 * K),
-                                 sq, 1.2, 24), 1
-    stand = N.front_hold_pose(lrim, slot, (slot - 30 * K, lrim - 64 * K), (slot + 30 * K, lrim - 64 * K),
-                              0.35 + 0.15 * pulse, 1.2, 24)
-    return S.blend(kneel, stand, ramp(age, 0.35, 0.7)), 1
+    u, k = hit_phase(t, name)
+    if name == "DISCIPLINE":                              # calca o prato em cada batida (no PUSH salta a pés juntos)
+        act = N.stomp_pose(lrim, slot, u, 1 if k % 2 else -1, jump=smooth(ramp(t, T_PUSH - 0.2, T_PUSH + 0.2)))
+    else:                                                 # de joelhos a martelar o prato com os punhos (contratempo)
+        act = N.pound_pose(lrim, slot, u)
+    return S.blend(kneel, act, ramp(age, 0.3, 0.7)), 1
+
+
+HIT_OFF = {"DISCIPLINE": 0.0, "OBSESSION": 0.5}        # Obsession bate entre as batidas da Discipline
+HIT_FROM = {"DISCIPLINE": DROP + 0.7, "OBSESSION": T_OBS + 0.7}
+
+
+def hit_phase(t, name):
+    """Fase 0..1 desde a última pancada (0 = impacto) e o número da pancada."""
+    v = (t - DROP) / P + HIT_OFF[name]
+    return v - math.floor(v), int(math.floor(v))
+
+
+def hit_active(t, name):
+    return HIT_FROM[name] <= t < T_WIN
 
 
 # ---------- câmara ----------
@@ -380,6 +396,7 @@ def main():
     parts, burst = Particles(11), Particles(12)
     land_x = {}
     last_beat = -99
+    hits = []
 
     for f in range(NF if not only else max(only) + 1):
         t = f / FPS
@@ -406,7 +423,7 @@ def main():
             dream_light = 0.08
         hot = 0.0
         if t >= T_WIN + 0.18:
-            hot = 0.9 * math.exp(-(t - T_WIN - 0.18) * 2.0) + 0.12
+            hot = 0.5 * math.exp(-(t - T_WIN - 0.18) * 2.2) + 0.08
 
         th, sw, (lcx, lrim), (rcx, rrim) = pans(t)
 
@@ -430,7 +447,7 @@ def main():
         for name in ("MOTIVATION", "DISCIPLINE", "OBSESSION"):
             p, a = ally_pose(t, name, lcx, lrim, pulse)
             if p is not None and a > 0:
-                g = 0.9 if name == "MOTIVATION" else 1.2 + 0.6 * pulse
+                g = 0.8 if name == "MOTIVATION" else 0.75 + 0.3 * pulse
                 figs.append((name, p, a, g))
                 if name != "MOTIVATION":
                     land_x.setdefault(DROP if name == "DISCIPLINE" else T_OBS, (p["hip"][0], lrim))
@@ -438,14 +455,14 @@ def main():
             p = enemy_pose(t, i, name, t_in, off, kind, rcx, rrim, pulse)
             if p is not None:
                 figs.append((name, p, 1.0, 0.85))
-        you_glow = 0.95 + 0.3 * ramp(t, DROP, DROP + 0.5) - 0.35 * quiet
+        you_glow = 0.8 + 0.15 * ramp(t, DROP, DROP + 0.5) - 0.3 * quiet
         figs = [("YOU", you, 1.0, you_glow)] + figs
 
         # --- partículas
         for name, p, a, g in figs:
             if a <= 0.2:
                 continue
-            rate = 2.2 if name in ("DISCIPLINE", "OBSESSION") else (0.9 if name == "YOU" and post else 0.25)
+            rate = 1.1 if name in ("DISCIPLINE", "OBSESSION") else (0.9 if name == "YOU" and post else 0.25)
             n = int(rate) + (1 if rnd.random() < rate % 1 else 0)
             for _ in range(n):
                 x, y = S.limb_point(p, rnd.random(), rnd.random())
@@ -468,14 +485,23 @@ def main():
         for t0, col, s in IMPACTS:
             if abs(t - t0) < dt / 2 and t0 in land_x:
                 lx, ly = land_x[t0]
-                burst.emit(lx, ly - 6, int(160 * s), vx=(-700, 700), vy=(-650, -40), life=(0.4, 1.2),
+                burst.emit(lx, ly - 6, int(90 * s), vx=(-700, 700), vy=(-650, -40), life=(0.4, 1.2),
                            size=(1.6, 3.6), color=col, g=650, kind="spark")
                 burst.emit(lx, ly - 2, int(60 * s), vx=(-500, 500), vy=(-120, -10), life=(0.5, 1.0),
                            size=(2, 4), color=(1, 1, 1), g=200, kind="ember")
         if abs(t - (T_WIN + 0.18)) < dt / 2:
             for _ in range(3):
-                burst.emit(lcx, FLOOR - 40, 130, vx=(-800, 800), vy=(-1000, -100), life=(0.6, 1.6),
+                burst.emit(lcx, FLOOR - 40, 60, vx=(-800, 800), vy=(-1000, -100), life=(0.6, 1.6),
                            size=(1.6, 3.8), color=GOLD, g=420, kind="spark")
+        for nm, col in (("DISCIPLINE", N.WD_GOLD), ("OBSESSION", N.WD_GOLD_HOT)):
+            if hit_active(t, nm) and hit_phase(t, nm)[1] != hit_phase(t - dt, nm)[1]:
+                fp = next((fg[1] for fg in figs if fg[0] == nm), None)
+                if fp is not None:
+                    hx = fp["footL"][0] if nm == "DISCIPLINE" else fp["hip"][0]
+                    hx = (fp["footL"][0] + fp["footR"][0]) / 2 if nm == "OBSESSION" else hx
+                    burst.emit(hx, lrim - 4, 26, vx=(-320, 320), vy=(-340, -60), life=(0.25, 0.6),
+                               size=(1.3, 2.8), color=col, g=700, kind="spark")
+                    hits.append((t, hx - lcx, col))
         parts.step(dt)
         burst.step(dt)
 
@@ -486,9 +512,9 @@ def main():
         rays = 0.0
         for t0, _, s_ in IMPACTS:
             if t >= t0:
-                rays += 0.8 * s_ * math.exp(-(t - t0) * 2.4)
+                rays += 0.4 * s_ * math.exp(-(t - t0) * 2.6)
         if t >= T_WIN + 0.18:
-            rays += 0.12 + 1.0 * math.exp(-(t - T_WIN - 0.18) * 2.0)
+            rays += 0.06 + 0.5 * math.exp(-(t - T_WIN - 0.18) * 2.2)
         if rays > 0:
             N.god_rays(ctx, gctx, lcx, lrim, rays, t, col=(1.0, 0.82, 0.45), seed=3)
         if hot > 0:                                         # luz dourada do sonho (a frase escreve-se nela)
@@ -509,7 +535,7 @@ def main():
             lx, ly = land_x[t0]
             if t0 - FALL <= t < t0 + 0.2:
                 a = 1.0 if t < t0 + 0.06 else (1 - (t - t0 - 0.06) / 0.14) * (0.6 + 0.4 * lrnd.random())
-                N.lightning(ctx, gctx, lx, -20, ly - 30, col, a, lrnd, width=7 * s + 3)
+                N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.7 * a, lrnd, width=4 * s + 2)
             N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.75, col, s * 0.6)
             N.shockwave(ctx, gctx, lx, ly, (t - t0 - 0.12) / 0.75, (1, 1, 1), s * 0.45)
             N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.4, col, int(t0 * 100))
@@ -518,12 +544,15 @@ def main():
             N.glass_cracks(ctx, gctx, lcx, FLOOR, t - T_WIN - 0.18, GOLD, seed=4, size=420)
         if T_DARK <= t < DROP:                             # na escuridão antes do drop
             pass
+        for th_, ox, col in hits:                           # anel de impacto no prato em cada pancada
+            if t - th_ < 0.35:
+                N.shockwave(ctx, gctx, lcx + ox, lrim, (t - th_) / 0.35, col, 0.13)
         R = rope_anchor(lcx, lrim)
         rh = None if you_hands is None else you_hands[1]
         draw_rope(ctx, gctx, R, rh, ROPE, FLOOR, GOLD, sway=12 * math.sin(t * 2.7), alpha=0.6 + 0.4 * dream_light)
         for name, p, a, g in reversed(figs):
             if a > 0:
-                N.figure(ctx, gctx, p, COL[name], g, a)
+                N.figure(ctx, gctx, p, COL[name], g, a, head="ring")
         if you_hands is not None and effort > 0.45:
             strain_marks(ctx, gctx, you["head"], S.HEAD_R, N.YOU_GREEN, t, min(1, (effort - 0.45) * 2.5), side=1)
         parts.draw(ctx, gctx)
@@ -535,7 +564,7 @@ def main():
         N.reflect(glow, FLOOR, alpha=0.2)
 
         # --- texto do mundo (sem reflexo)
-        rows = {"DOUBT": 2, "FEAR": 0, "WHAT WILL\nTHEY THINK": 0, "DISCIPLINE": 0, "OBSESSION": 1, "MOTIVATION": 0}
+        rows = {"DOUBT": 2, "FEAR": 0, "WHAT WILL\nTHEY THINK": 0, "DISCIPLINE": 0, "OBSESSION": 0, "MOTIVATION": 0}
         txt_a = 1 - ramp(t, T_END - 0.3, T_END + 0.1)
         name_a = 1 - ramp(t, T_WIN + 0.1, T_WIN + 0.4)
         for name, p, a, g in figs:
@@ -567,19 +596,19 @@ def main():
             N.thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), col, a, size, N.pop(age),
                       shake=1.6 if big or (who == "FEAR" and t > DROP) else 0, rnd=rnd)
 
-        add_glow_hq(surf, glow, gain=1.1 + (0.5 + 0.4 * post) * pulse, seed=f)
+        add_glow_hq(surf, glow, gain=0.75 + (0.25 + 0.2 * post) * pulse, seed=f)   # v4: brilho contido (estourava)
 
         # --- composição final
         fl, punch = 0.0, 0.0
         for t0, col, s in IMPACTS:
             if t >= t0:
-                fl = max(fl, 0.17 * s * math.exp(-(t - t0) * 11))
+                fl = max(fl, 0.09 * s * math.exp(-(t - t0) * 12))
                 punch = max(punch, 0.08 * s * math.exp(-(t - t0) * 6))
         if t >= T_WIN + 0.18:
-            fl = max(fl, 0.2 * math.exp(-(t - T_WIN - 0.18) * 9))
+            fl = max(fl, 0.1 * math.exp(-(t - T_WIN - 0.18) * 10))
             punch = max(punch, 0.07 * math.exp(-(t - T_WIN - 0.18) * 5))
         if down and t < T_WIN:
-            fl = max(fl, 0.05 * math.exp(-bt * 16))
+            fl = max(fl, 0.03 * math.exp(-bt * 16))
         fctx.set_source_rgb(0, 0, 0)
         fctx.paint()
         you_mid = (you["hip"][0], (you["neck"][1] + you["hip"][1]) / 2)
