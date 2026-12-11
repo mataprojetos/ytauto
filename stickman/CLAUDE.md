@@ -207,6 +207,12 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   "Também já estiveste por um fio do fim?"): **"HAVE YOU EVER BEEN / HANGING BY A THREAD?"** em Inter Light branca
   (54 px), centrada no espaço vazio por cima da balança (y ~410/490), linhas a somar; câmara fica no plano geral e a
   luz dourada da vitória é curta e contida.
+  v4 (pedido do dono): **os aliados têm de fazer força, não ficar parados**: Discipline **calca o prato** em cada
+  batida (`neon.stomp_pose`: um pé de cada vez, punhos a bombear; no PUSH salta a pés juntos) e Obsession **de joelhos
+  martela o prato com os dois punhos** em contratempo (`neon.pound_pose`); cada pancada = faíscas, anel no prato e o
+  prato afunda um pouco (`hit_phase`). **Brilho contido** (o dono: "as iluminações estão a estourar a imagem"):
+  ganho do glow ~0,75, clarões ≤0,1, raios e relâmpago mais fracos. **Cabeças com contorno nítido** e sem bola de
+  néon (`neon.figure(..., head="ring")`: aro na cor + interior escuro + brilho fraco só no aro).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

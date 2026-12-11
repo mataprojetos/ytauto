@@ -265,7 +265,7 @@ WD_GOLD = (1.0, 0.80, 0.30)         # Discipline dourado
 WD_GOLD_HOT = (1.0, 0.64, 0.10)     # Obsession dourado intenso
 
 
-def figure(ctx, gctx, p, col, glow=0.9, alpha=1.0, width=None):
+def figure(ctx, gctx, p, col, glow=0.9, alpha=1.0, width=None, head="fill"):
     """Boneco néon com silhueta escura em degradê à volta e sem bloom por cima (lê-se sobre luz e
     sobre outros bonecos). Igual ao do #005, agora partilhado."""
     w = width or 3.8 * S.K
@@ -289,7 +289,38 @@ def figure(ctx, gctx, p, col, glow=0.9, alpha=1.0, width=None):
         ctx.stroke()
         ctx.arc(p["head"][0], p["head"][1], S.HEAD_R + wd * 0.32, 0, 2 * math.pi)
         ctx.fill()
-    S.draw_figure(ctx, p, color=col, glow=(*col, glow), gctx=gctx, alpha=alpha, width=w)
+    if head != "ring":
+        S.draw_figure(ctx, p, color=col, glow=(*col, glow), gctx=gctx, alpha=alpha, width=w)
+        return
+    # head="ring" (#015 v4, pedido do dono): cabeça como contorno nítido (aro na cor + interior escuro),
+    # brilho fraco só no aro, em vez da bola cheia a estourar
+    lite = tuple(c + (1 - c) * 0.55 for c in col)
+    hx, hy = p["head"]
+    R = S.HEAD_R
+    gctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    gctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    gctx.set_source_rgba(*col, min(1.0, glow) * alpha)
+    gctx.set_line_width(w * 2.6)
+    S._path(gctx, p)
+    gctx.stroke()
+    gctx.set_source_rgba(*col, min(1.0, glow) * 0.55 * alpha)
+    gctx.set_line_width(w * 1.6)
+    gctx.arc(hx, hy, R, 0, 2 * math.pi)
+    gctx.stroke()
+    for wd, cc in ((w, col), (w * 0.42, lite)):
+        ctx.set_source_rgba(*cc, alpha)
+        ctx.set_line_width(wd)
+        S._path(ctx, p)
+        ctx.stroke()
+    ctx.arc(hx, hy, R, 0, 2 * math.pi)
+    ctx.set_source_rgba(0.02, 0.02, 0.03, alpha)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*col, alpha)
+    ctx.set_line_width(w * 1.05)
+    ctx.stroke_preserve()
+    ctx.set_source_rgba(*lite, alpha)
+    ctx.set_line_width(w * 0.4)
+    ctx.stroke()
 
 
 def _outer_joint(a, target, l1, l2, x0):
@@ -600,3 +631,54 @@ def dream_star(ctx, gctx, x, y, size=1.0, flap=0.0, alpha=1.0, glow=1.0, face=1,
         if gctx is not None:
             draw_text(gctx, "DREAM", x, y + r * 1.05 + s, s, (*col, 0.6 * glow * alpha), s * 0.22, "center")
         draw_text(ctx, "DREAM", x, y + r * 1.05 + s, s, (*lite, alpha), s * 0.22, "center")
+
+
+# ---------- #015 scale: aliados a fazer força em cima do prato ----------
+def stomp_pose(gy, x, u, side=1, jump=0.0):
+    """De FRENTE a calcar o chão (prato) com força, ao ritmo: u 0..1 = fase da batida (0 = impacto).
+    side ±1 = perna que levanta; jump 0..1 = salto com os dois pés (cai em agachamento). Punhos a bombear."""
+    K = S.K
+    h = 36 * K * math.sin(math.pi * u) ** 1.2                    # altura do pé (no ar a meio, bate no 0)
+    impact = math.exp(-u * 9)
+    squat = 0.18 + 0.5 * impact
+    fist = 1 - math.sin(math.pi * u) ** 0.8                      # punhos em baixo no impacto
+    hl = (x - 30 * K, gy - (58 + 42 * (1 - fist)) * K)
+    hr = (x + 30 * K, gy - (58 + 42 * (1 - fist)) * K)
+    p = front_hold_pose(gy, x, hl, hr, squat, 1.15, 24)
+    if jump > 0:                                                 # os dois pés sobem: corpo inteiro no ar
+        p = S.offset(p, 0, -h * jump)
+        for s in ("L", "R"):                                     # joelhos encolhidos no ar
+            fx, fy = p["foot" + s]
+            p["foot" + s] = (fx, fy - h * 0.5 * jump)
+            p["knee" + s], p["foot" + s] = _outer_joint(p["hip"], p["foot" + s], S.THIGH, S.SHIN, x)
+    else:
+        s = "L" if side < 0 else "R"
+        fx, fy = p["foot" + s]
+        foot = (fx + side * 4 * K, fy - h)
+        p["knee" + s], p["foot" + s] = _outer_joint(p["hip"], foot, S.THIGH, S.SHIN, x)
+    return p
+
+
+def pound_pose(gy, x, u):
+    """De FRENTE, de joelhos, a martelar o chão (prato) com os dois punhos: u 0..1 = fase (0 = impacto)."""
+    K = S.K
+    lift = smooth_step(clamp((u - 0.08) / 0.55)) * (1 - smooth_step(clamp((u - 0.82) / 0.18)))
+    impact = math.exp(-u * 10)
+    hip = (x, gy - (27 - 3 * impact) * K)
+    neck = (x, hip[1] - S.TORSO * (0.78 + 0.2 * lift))           # dobra-se para a frente no impacto
+    head = (x, neck[1] - S.HEAD_R - (3 + 2 * lift) * K)
+    p = {"hip": hip, "neck": neck, "head": head}
+    for s, sg in (("L", -1), ("R", 1)):
+        p["knee" + s] = (x + sg * 16 * K, gy - 2 * K)
+        p["foot" + s] = (x + sg * 25 * K, gy - 1 * K)
+        hand = (x + sg * (12 + 4 * lift) * K, lerp(gy - 4 * K, neck[1] - 46 * K, lift))
+        p["elb" + s], p["hand" + s] = _outer_joint(neck, hand, S.UPPER * 1.1, S.FORE * 1.1, x)
+    return p
+
+
+def smooth_step(u):
+    return u * u * (3 - 2 * u)
+
+
+def lerp(a, b, u):
+    return a + (b - a) * u
