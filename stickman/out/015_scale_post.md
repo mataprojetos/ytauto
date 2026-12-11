@@ -1,16 +1,26 @@
-# #015 scale — texto para publicar (rascunho v1)
+# Stickman #015 · You vs. The Scale: texto para publicar
 
-Música na app: Stakillaz a começar aos 3,97 s (drop aos 17,00 s do vídeo).
+Vídeo: `out/scale_v5.mp4` (sem música) · pré-visualização: `out/scale_v5_preview_musica.mp4`
 
-**Título** (sugerido pelo dono, 82 caracteres):
-YOU vs Fear vs Doubt vs Laziness: Who Tips the Scale? ⚖️ #motivation #discipline
+## Título (98 caracteres)
+Some days you're hanging by a thread. Those are the days you can't let go. ⚖️ #discipline #mindset
 
-**Descrição:**
-Fear jumped on. Then Doubt. Then Laziness lay down and got heavy.
-Motivation helped… and let go.
-What Will They Think almost finished it.
-One step from quitting, Discipline showed up. Then Obsession.
-Push by push, the scale turned.
-Your excuses lose.
+## Descrição
+Fear jumped on the scale first.
+Motivation helped… then let go.
+Doubt and Laziness piled on. What Will They Think almost finished it.
+You were hanging by a thread, one slip from quitting.
+Then Discipline showed up. Obsession followed. Beat by beat, the scale turned.
+Only one thing outweighs your excuses.
 Which one are you? 👇
-#motivation #discipline #mindset #selfimprovement #stickman #shorts
+
+#discipline #motivation #mindset #selfimprovement #noexcuses #psychology #stickman #animation
+
+## Etiquetas (33; 470/500 caracteres como o YouTube conta)
+hanging by a thread, dont let go, never give up, excuses, no excuses, fear, doubt, laziness, what will they think, motivation vs discipline, discipline, motivation, obsession, mindset, self improvement, psychology, consistency, dreams, chase your dreams, push through, keep going, hard work, overcome fear, self discipline, mental strength, growth mindset, stickman animation, stickman, neon animation, which one are you, motivational shorts, shorts, ThePsychArena
+
+## Comentário fixado
+The hardest part wasn't the push at the end. It was not letting go of the rope when everything was pulling the other way.
+
+## Música
+Na app: STAKILLAZ, começar no segundo 3,97 (≈ 0:04) para o drop cair aos 17,00 s.
