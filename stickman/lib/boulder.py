@@ -157,6 +157,8 @@ def summit_flag(ctx, gctx, x, y, t, col, pulse=0.0, alpha=1.0, label="THE TOP", 
     draw_text(gctx, label, x - w / 2, ty, size, (*col, (0.45 + 0.35 * pulse) * alpha), sp, font=FONT)
     lite = tuple(c + (1 - c) * 0.35 for c in col)
     draw_text(ctx, label, x - w / 2, ty, size, (*lite, alpha), sp, font=FONT)
+    ctx.new_path()
+    gctx.new_path()
 
 
 # ---------- poses numa encosta ----------

@@ -79,9 +79,9 @@ STAGES = [(0.0, "YOU VS. THE BOULDER.", 1), (T_DOUBT, "DOUBT JOINS.", 7), (T_MOT
 BX0 = 470
 BX = pchip([(0, BX0), (T_DOUBT + LAND, 528), (T_DOUBT + 0.9, 478), (T_MOT + LAND, 474), (T_MOT + 1.1, 522),
             (T_TIRED + LAND, 520), (T_TIRED + 0.9, 476), (T_MOTGO + 0.2, 474), (T_MOTGO + 1.0, 424),
-            (T_NT + LAND, 420), (T_NT + 0.8, 386), (T_FEAR + LAND, 382), (T_FEAR + 0.75, 318),
-            (T_QUIT, 312), (DROP - 0.2, 292), (DROP, 290), (DROP + 0.35, 296), (T_OBS, 304),
-            (T_OBS + 0.6, 340), (T_PUSH, 356)])
+            (T_NT + LAND, 420), (T_NT + 0.8, 398), (T_FEAR + LAND, 396), (T_FEAR + 0.75, 356),
+            (T_QUIT, 352), (DROP - 0.2, 336), (DROP, 334), (DROP + 0.35, 338), (T_OBS, 344),
+            (T_OBS + 0.6, 372), (T_PUSH, 384)])
 PUSH_TO = 694
 N_PUSH = max(1, round((T_WIN - T_PUSH) / P))
 SLIPS = [T_QUIT + 0.35, 15.45, 16.35]         # escorregões secos na crise
@@ -299,7 +299,7 @@ def camera(t, you_mid):
     f, a, z = [W / 2, 1000], [W / 2, 1000], 1.0
     c = smooth(ramp(t, T_FEAR + 0.3, DROP - 0.25)) * (1 - smooth(ramp(t, DROP - FALL - 0.07, DROP - FALL + 0.03)))
     if c > 0:
-        f = [lerp(f[0], you_mid[0] + 60, c), lerp(f[1], you_mid[1] - 40, c)]
+        f = [lerp(f[0], you_mid[0] + 140, c), lerp(f[1], you_mid[1] - 40, c)]
         a = [W / 2, lerp(a[1], H * 0.56, c)]
         z *= 1 + 0.45 * c
     if T_PUSH <= t < T_WIN + 0.4:
@@ -338,6 +338,9 @@ def draw_name(ctx, gctx, name, p, col, alpha, row=0):
     if hx > TEXT_MAX_X + 20 or hx < 30:
         alpha *= 0
     y = hy - S.HEAD_R - 16 - 28 * row
+    if row < 0:                                           # aliados: nome por baixo dos pés (não choca com o YOU)
+        hx = p["hip"][0]
+        y = max(p["footL"][1], p["footR"][1]) + 34
     half = len(name) * 19 * 0.42 + 6
     N.name_tag(ctx, gctx, name, clamp(hx, 60 + half, TEXT_MAX_X - half), y, col, alpha, 19)
 
@@ -415,7 +418,7 @@ def main():
             la, ra = 0.0, 0.012
         spotlight(ctx, c[0] - 220, c[0] - 170, G(c[0] - 170), 150, GOLD, la)
         spotlight(ctx, min(c[0] + 300, 900), min(c[0] + 260, 980), G(min(c[0] + 260, 980)), 160, N.WD_STRESS,
-                  ra * (1 - ramp(t, T_WIN, T_WIN + 0.5)))
+                  0.5 * ra * (1 - ramp(t, T_WIN, T_WIN + 0.5)))
 
         # --- poses
         you, you_tgt, effort = you_pose(t, c, bx, pulse)
@@ -509,7 +512,7 @@ def main():
             ctx.paint()
         HILL.draw(ctx, gctx, (0.78, 0.84, 1.0), pulse * (0.5 + 0.5 * post), 1 - 0.5 * quiet)
         BD.summit_flag(ctx, gctx, SUMMIT[0] + 6, SUMMIT[1], t, GOLD, pulse + 0.6 * hot,
-                       1.0 - 0.75 * dark - 0.35 * quiet)
+                       (1.0 - 0.75 * dark - 0.35 * quiet) * (1 - ramp(t, T_WIN + 0.2, T_WIN + 0.5)))
         for t0, col, s in IMPACTS:
             if t0 not in land_x:
                 continue
@@ -517,10 +520,20 @@ def main():
             if t0 - FALL <= t < t0 + 0.2:
                 a = 1.0 if t < t0 + 0.06 else (1 - (t - t0 - 0.06) / 0.14) * (0.6 + 0.4 * lrnd.random())
                 N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.38 * a, lrnd, width=2.5 * s + 1.5)
+            for cc in (ctx, gctx):
+                cc.new_path()
+                cc.save()
+                cc.translate(lx, ly)
+                cc.rotate(-HILL.angle)
+                cc.translate(-lx, -ly)
             N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.6, col, s * 0.4)
             N.shockwave(ctx, gctx, lx, ly, (t - t0 - 0.12) / 0.6, (1, 1, 1), s * 0.25)
+            for cc in (ctx, gctx):
+                cc.restore()
             N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.3, col, int(t0 * 100), n=12)
         if win >= 0:
+            ctx.new_path()
+            gctx.new_path()
             N.shockwave(ctx, gctx, SUMMIT[0], SUMMIT[1], win / 0.8, GOLD, 0.9)
             N.speed_lines(ctx, gctx, SUMMIT[0], SUMMIT[1] - 60, win / 0.35, GOLD, 77, n=14)
         # figuras atrás da pedra? não: a pedra fica por trás das mãos
@@ -539,11 +552,15 @@ def main():
         N.reflect(glow, FLOOR, alpha=0.2)
 
         # --- texto do mundo
-        rows = {"DOUBT": 0, "TIRED": 1, "NOT TODAY": 0, "FEAR": 1, "MOTIVATION": 1, "DISCIPLINE": 1, "OBSESSION": 0}
+        rows = {"DOUBT": 0, "TIRED": 0, "NOT TODAY": 1, "FEAR": 2, "MOTIVATION": -1, "DISCIPLINE": -1, "OBSESSION": -1}
         name_a = 1 - ramp(t, T_WIN + 0.05, T_WIN + 0.3)
         for name, p, a, g in figs:
             if a > 0.05:
                 na = a * (name_a if name != "YOU" else 1 - ramp(t, T_END - 0.2, T_END + 0.2))
+                if name in ENEMIES:
+                    na *= 1 - ramp(t, T_PUSH + 0.4, T_PUSH + 0.8)
+                elif name != "YOU":
+                    na *= 1 - ramp(t, T_WIN, T_WIN + 0.2)
                 draw_name(ctx, gctx, name, p, COL[name], na, rows.get(name, 0))
         for t0, who, txt in THOUGHTS:
             age = t - t0
