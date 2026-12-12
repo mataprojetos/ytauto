@@ -16,8 +16,8 @@ Which one are you? 👇
 
 #discipline #motivation #mindset #selfimprovement #nevergiveup #psychology #stickman #animation
 
-## Etiquetas (31; 434/500 caracteres como o YouTube conta)
-push the boulder, never give up, keep pushing, doubt, fear, not today, tired, motivation vs discipline, discipline, motivation, obsession, mindset, self improvement, psychology, consistency, uphill battle, dont quit, push through, keep going, hard work, overcome fear, self discipline, mental strength, growth mindset, stickman animation, stickman, neon animation, which one are you, motivational shorts, shorts, ThePsychArena
+## Etiquetas (34; 476/500 caracteres como o YouTube conta)
+push the boulder, never give up, keep pushing, doubt, fear, not today, tired, motivation vs discipline, discipline, motivation, obsession, mindset, self improvement, psychology, consistency, uphill battle, dont quit, push through, keep going, hard work, overcome fear, self discipline, mental strength, growth mindset, stickman animation, stickman, neon animation, which one are you, dont let go, rock bottom, get back up, motivational shorts, shorts, ThePsychArena
 
 ## Comentário fixado
 The boulder never got lighter. You just stopped pushing alone.
