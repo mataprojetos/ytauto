@@ -216,6 +216,17 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   v5 (pedido do dono): **relâmpagos das entradas mais discretos** (alfa ~0,4, traço fino, raios/ondas/riscos
   mais fracos, clarão 0,05).
 
+- **#016 boulder (série "YOU vs.", `videos/016_boulder.py`, 12/12/2026)**: estilo néon do #005/#015 com uma
+  **encosta** a subir para a direita até ao cume "THE TOP" (bandeira dourada) e uma **pedra enorme** (`lib/boulder.py`:
+  `Hill` com cantos arredondados e chão por baixo para o reflexo, `draw_boulder` contorno irregular que roda,
+  `summit_flag`, `push_right`/`push_left` = empurrar numa encosta com o terreno espelhado, `kneel_push_slope`,
+  `on_boulder` = mãos no ponto da pedra mais perto do pescoço, `back_point` = fila em que cada um empurra as costas
+  do da frente). A posição da pedra (`BX` pchip + `KICKS`) é o placar. Inimigos em fila do lado de cima (Doubt roxo,
+  Tired cinzento, Not Today laranja, Fear vermelho); aliados em fila atrás de ti com o **nome por baixo dos pés**
+  (não chocar com o YOU). Discipline cai no drop 17,00 s, Obsession ~21 s, PUSH por batida, aos ~27 s a pedra passa
+  o cume e os inimigos voam; YOU salta para o cume, "THE TOP." dourado e corte seco. Cuidado: `draw_text` deixa um
+  ponto corrente no cairo → `new_path()` antes de `neon.shockwave` (senão aparece uma linha perdida).
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
