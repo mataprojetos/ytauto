@@ -38,7 +38,7 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - **Texto da cabeça (feedback do dono, 10/12/2026): muito texto do que ele pensa, ao longo do vídeo todo** (sem isso fica básico). `lib/thoughts.py`: pensamentos dele (branco, manuscrito Caveat, a escrever-se), voz interior (laranja, itálico, minúsculas), sussurros pequenos a flutuar (vários ao mesmo tempo nos momentos de pressão). Na viragem, a voz interior é **riscada** por um traço branco. Ritmo: uma frase nova a cada ~1–2 s nos momentos de luta; textos curtos (2–6 palavras). Listas por cena em `ep001_stop/pensamentos.py`.
 - **Início nunca calmo (feedback do dono):** os primeiros segundos têm de ter muita coisa: zoom-murro no 1.º frame, chuva de pensamentos à volta da cabeça desde os 0,15 s.
 
-- **Foto de perfil do canal (13/12/2026, escolha do dono):** estilo Day One, personagem dividida ao meio — metade stickman simples (branco, traço fino), metade o rapaz do capuz detalhado — braços cruzados, olhar decidido, fundo preto com poucas estrelas, sem auréola. Feita com 1 nano_banana_pro (2 créditos; 697,18 → 695,18): `estudos/avatar/avatar_D_800.png`.
+- **Foto de perfil do canal (13/12/2026, escolha do dono):** estilo Day One, personagem dividida ao meio — metade stickman simples (branco, traço fino), metade o rapaz do capuz detalhado — braços cruzados, olhar decidido, fundo preto com poucas estrelas, sem auréola. Feita com nano_banana_pro: v1 `avatar_D_800.png` (stickman fino) e **v2 final `estudos/avatar/avatar_E_800.png`** com o stickman robusto e proporcional (2+2 créditos; 697,18 → 693,18).
 
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
