@@ -29,10 +29,10 @@ from lib import chains as CH  # noqa: E402
 from lib.scale import spotlight, strain_marks, tug_pose  # noqa: E402
 from lib.beats import BeatSync  # noqa: E402
 
-S.set_scale(1.2)
+S.set_scale(1.3)
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-VER = "chains_v1"
+VER = "chains_v2"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 MUSIC_DROP, MUSIC_BPM = 20.97, 129.2
@@ -81,7 +81,7 @@ STAGES = [(0.0, "YOU VS. THE CHAINS.", 1), (T_FEAR, "FEAR JOINS.", 7), (T_MOT, "
 # inimigos: entrada, distância ao YOU (pé da frente), inclinação
 ENEMIES = ["FEAR", "THE PAST", "COMFORT", "OPINIONS"]
 T_IN = {"FEAR": T_FEAR, "THE PAST": T_PAST, "COMFORT": T_COMF, "OPINIONS": T_OPI}
-GAP = {"FEAR": 95, "THE PAST": 182, "COMFORT": 268, "OPINIONS": 352}
+GAP = {"FEAR": 100, "THE PAST": 192, "COMFORT": 284, "OPINIONS": 372}
 LEAN = {"FEAR": 36, "THE PAST": 30, "COMFORT": 26, "OPINIONS": 32}
 
 # correntes: (id, dono, ponto do corpo, grossura, entrada, rebenta)
@@ -251,10 +251,10 @@ def ally_pose(t, name, you, pulse):
         base = _last[name]
         bx0 = base["hip"][0]
         t0 = T_WIN + (0.0 if name == "DISCIPLINE" else 0.06)
-        dest = bx0 - (30 if name == "DISCIPLINE" else 45)
+        dest = bx0 - (70 if name == "DISCIPLINE" else 110)
         if t < t0:
             return base, 1
-        x, y, u = hop(t, t0, (bx0, FLOOR), (dest, FLOOR), 0.35, 60)
+        x, y, u = hop(t, t0, (bx0, FLOOR), (dest, FLOOR), 0.4, 70)
         q = stand_at(x, y, "up", t * 1.3 + (0 if name == "DISCIPLINE" else 2))
         return S.blend(base, q, smooth(clamp((t - t0) / 0.15))), 1
     p, _ = tug_to(anchor, lean, heave, t, fx0)
@@ -279,10 +279,11 @@ def enemy_pose(t, name, you, pulse):
         return None, None, 0
     if t >= FELL[name]:                                  # corrente rebentou: cai de costas para a esquerda
         base, hands = _last[name]
-        u = clamp((t - FELL[name]) / 0.38)
-        xh = base["hip"][0] - 34 * smooth(u)
-        fb = S.mirror(N.fall_back_right(FLOOR, xh, smooth(u), flail=t * 8), xh)
-        q = S.blend(base, fb, smooth(clamp(u * 1.5)))
+        u = clamp((t - FELL[name]) / 0.5)
+        xh = base["hip"][0] - 120 * (1 - (1 - u) ** 2)
+        air = 70 * math.sin(math.pi * clamp(u / 0.7))
+        fb = S.mirror(N.fall_back_right(FLOOR, xh, smooth(u), flail=t * 11), xh)
+        q = S.offset(S.blend(base, fb, smooth(clamp(u * 1.5))), 0, -air)
         return q, (q["handL"], q["handR"]), 1
     yx = you["hip"][0] if t < T_WIN else _last["YOU"]["hip"][0]
     fx = yx - GAP[name]
@@ -314,6 +315,12 @@ def enemy_pose(t, name, you, pulse):
     return p, hands, 1
 
 
+def rear_enemy(t):
+    """O inimigo mais atrás ainda de pé (é ele que fica ligado ao bloco)."""
+    alive = [n for n in ENEMIES if T_IN[n] <= t and t < FELL[n]]
+    return alive[-1] if alive else None
+
+
 # ---------- câmara ----------
 def camera(t, you_mid):
     f, a, z = [505, 1290], [W / 2, 1250], BASE_Z
@@ -321,7 +328,7 @@ def camera(t, you_mid):
     if c > 0:
         f = [lerp(f[0], you_mid[0] + 60, c), lerp(f[1], you_mid[1] - 60, c)]
         a = [W / 2, lerp(a[1], H * 0.6, c)]
-        z *= 1 + 0.35 * c
+        z *= 1 + 0.5 * c
     if T_PULL <= t < T_WIN + 0.4:
         v = (min(t, T_WIN) - T_PULL) / P
         k = int(v)
@@ -419,7 +426,7 @@ def main():
         dx, dy = shake(t, srnd, beat_shake)
         dark = 1.0 if T_DARK <= t < DROP else 0.0
         win = t - T_LAND
-        hot = 0.6 * math.exp(-win * 2.0) + 0.15 if win >= 0 else 0.0
+        hot = 0.35 * math.exp(-win * 2.0) + 0.1 if win >= 0 else 0.0
 
         # --- poses
         you, effort = you_pose(t, pulse)
@@ -454,10 +461,12 @@ def main():
             else:
                 ep, hands = enemy[owner]
                 hand = hands[0]
-                if t >= t_in:                           # corrente arrastada até ao bloco
-                    tail = CH.along_floor(hands[1], (ring[0], ring[1] - (8 if owner == "OPINIONS" else 0)), FLOOR)
-                    if cid in ("FEAR", "PAST", "COMF", "OPI1"):
-                        chain_draw.append((tail, col, thick * 0.85, 0.75))
+                if t >= t_in and cid in ("FEAR", "PAST", "COMF", "OPI1"):
+                    if owner == rear_enemy(t):          # o de trás: corrente arrastada até ao bloco
+                        tail = CH.along_floor(hands[1], ring, FLOOR)
+                    else:                               # os outros: ponta curta caída atrás
+                        tail = CH.span(hands[1], (hands[1][0] - 34, FLOOR - 3), 6, 0, t, 5, floor=FLOOR)
+                    chain_draw.append((tail, col, thick * 0.8, 0.6))
             if t < t_in:
                 continue
             if t < t_br:
@@ -486,11 +495,9 @@ def main():
                 age = t - t_br
                 bp = break_pt.get(cid, att)
                 if abs(age) < dt / 2:                    # REBENTA: faíscas, elos a voar
-                    links.emit(bp[0], bp[1], 9 if thick > 2 else 5, col, thick)
-                    burst.emit(bp[0], bp[1], 40, vx=(-520, 520), vy=(-560, 80), life=(0.25, 0.7),
-                               size=(1.3, 3.0), color=col, g=600, kind="spark")
-                    burst.emit(bp[0], bp[1], 20, vx=(-380, 380), vy=(-420, 40), life=(0.2, 0.5),
-                               size=(1.2, 2.4), color=(1, 1, 1), g=500, kind="spark")
+                    links.emit(bp[0], bp[1], 11 if thick > 2 else 6, col, thick, vx=(-480, 380), vy=(-620, -120))
+                    burst.emit(bp[0], bp[1], 26, vx=(-460, 460), vy=(-500, 60), life=(0.25, 0.6),
+                               size=(1.1, 2.4), color=col, g=600, kind="spark")
                 k = math.exp(-age * 5)
                 if owner is not None:                    # ponta do inimigo chicoteia para trás e cai
                     e = (lerp(hand[0], bp[0], 0.5 * k), min(FLOOR - 3, lerp(hand[1], bp[1], 0.5 * k) + 500 * age * age))
@@ -535,12 +542,10 @@ def main():
         for t0, col, s in IMPACTS:
             if abs(t - t0) < dt / 2 and t0 in land_x:
                 lx, ly = land_x[t0]
-                burst.emit(lx, ly - 6, int(50 * s), vx=(-600, 600), vy=(-650, -40), life=(0.4, 1.2),
-                           size=(1.6, 3.6), color=col, g=650, kind="spark")
-                burst.emit(lx, ly - 2, int(60 * s), vx=(-500, 500), vy=(-120, -10), life=(0.5, 1.0),
-                           size=(2, 4), color=(1, 1, 1), g=200, kind="ember")
+                burst.emit(lx, ly - 6, int(34 * s), vx=(-500, 500), vy=(-550, -40), life=(0.4, 1.0),
+                           size=(1.3, 2.8), color=col, g=650, kind="spark")
         if abs(win) < dt / 2:
-            for _ in range(3):
+            for _ in range(1):
                 burst.emit(LEAP_TO, FLOOR - 120, 60, vx=(-800, 800), vy=(-1000, -100), life=(0.6, 1.6),
                            size=(1.6, 3.8), color=GOLD, g=420, kind="spark")
         if win >= 0 and rnd.random() < 0.8:
@@ -556,19 +561,19 @@ def main():
         for cc in (ctx, gctx):
             cc.save()
             cc.translate(dx, dy)
-        lk = 0.62 + 0.12 * pulse * (0.5 + 0.5 * post)
+        lk = 0.5 + 0.08 * pulse * (0.5 + 0.5 * post)
         lk *= 1 - 0.45 * quiet - 0.55 * dark
-        lk += 0.25 * smooth(ramp(t, DROP, DROP + 0.2)) * math.exp(-max(0, t - DROP) * 1.5)
-        lk += 0.12 * ramp(t, T_PULL, T_WIN) + 0.9 * hot
-        rays = 0.06 * lk + (0.5 * math.exp(-win * 1.8) if win >= 0 else 0)
+        lk += 0.12 * smooth(ramp(t, DROP, DROP + 0.2)) * math.exp(-max(0, t - DROP) * 1.5)
+        lk += 0.1 * ramp(t, T_PULL, T_WIN) + 0.5 * hot
+        rays = 0.04 * lk + (0.18 * math.exp(-win * 1.8) if win >= 0 else 0)
         N.god_rays(ctx, gctx, LX, FLOOR - 260, rays, t, seed=5)
-        CH.freedom_light(ctx, gctx, LX, FLOOR, min(1.6, lk), t, pulse, label_a=1 - ramp(t, T_WIN, T_WIN + 0.3))
+        CH.freedom_light(ctx, gctx, LX, FLOOR, min(1.0, lk), t, pulse, label_a=(1 - ramp(t, T_WIN, T_WIN + 0.3)) * (1 - ramp(t, T_OPI + 0.3, T_OPI + 0.7) * (1 - ramp(t, DROP - 0.1, DROP + 0.3))))
         # luzes de teatro (alternam à batida depois do drop)
         base = 0.03 * (1 - 0.8 * quiet)
         la = ra = base
         if post and t < T_WIN:
-            la = base + 0.05 * (pulse if bi % 2 == 0 else 0.2 * pulse)
-            ra = base + 0.04 * (pulse if bi % 2 == 1 else 0.2 * pulse)
+            la = base + 0.03 * (pulse if bi % 2 == 0 else 0.2 * pulse)
+            ra = base + 0.025 * (pulse if bi % 2 == 1 else 0.2 * pulse)
         if dark:
             la, ra = 0.0, 0.01
         yx = you["hip"][0]
@@ -577,8 +582,8 @@ def main():
         if win >= 0:
             Rr = 300 + 500 * smooth(ramp(t, T_LAND, T_END + 0.6))
             rg = cairo.RadialGradient(LX, FLOOR - 200, 0, LX, FLOOR - 200, Rr)
-            rg.add_color_stop_rgba(0, 1, 0.9, 0.65, min(0.42, 0.18 + 0.3 * hot))
-            rg.add_color_stop_rgba(0.45, 1, 0.75, 0.35, 0.12 * min(1, hot + 0.3))
+            rg.add_color_stop_rgba(0, 1, 0.9, 0.65, min(0.2, 0.1 + 0.2 * hot))
+            rg.add_color_stop_rgba(0.45, 1, 0.75, 0.35, 0.06 * min(1, hot + 0.3))
             rg.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
             ctx.set_source(rg)
             ctx.paint()
@@ -590,23 +595,25 @@ def main():
             lx, ly = land_x[t0]
             if t0 - FALL <= t < t0 + 0.2:
                 a = 1.0 if t < t0 + 0.06 else (1 - (t - t0 - 0.06) / 0.14) * (0.6 + 0.4 * lrnd.random())
-                N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.38 * a, lrnd, width=2.5 * s + 1.5)
+                N.lightning(ctx, gctx, lx, -20, ly - 30, col, 0.22 * a, lrnd, width=1.5 * s + 1.0)
             ctx.new_path()
             gctx.new_path()
-            N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.6, col, s * 0.4)
-            N.shockwave(ctx, gctx, lx, ly, (t - t0 - 0.12) / 0.6, (1, 1, 1), s * 0.25)
-            N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.3, col, int(t0 * 100), n=12)
+            N.shockwave(ctx, gctx, lx, ly, (t - t0) / 0.6, col, s * 0.3)
+            N.speed_lines(ctx, gctx, lx, ly - 100, (t - t0) / 0.3, col, int(t0 * 100), n=7)
         for cid, b in BREAK.items():                      # anel de luz onde a corrente rebenta
             bp = break_pt.get(cid + "_flash")
             if bp and b <= t < b + 0.5:
                 ctx.new_path()
                 gctx.new_path()
-                N.speed_lines(ctx, gctx, bp[0][0], bp[0][1], (t - b) / 0.28, bp[2], int(b * 100), n=10)
+                ctx.new_path()
+                gctx.new_path()
+                CH.snap_ring(ctx, gctx, bp[0][0], bp[0][1], (t - b) / 0.35, bp[2])
+                N.speed_lines(ctx, gctx, bp[0][0], bp[0][1], (t - b) / 0.28, bp[2], int(b * 100), n=8)
         if win >= 0:
             ctx.new_path()
             gctx.new_path()
-            N.shockwave(ctx, gctx, LEAP_TO, FLOOR, win / 0.8, GOLD, 0.9)
-            N.speed_lines(ctx, gctx, LEAP_TO, FLOOR - 140, win / 0.35, GOLD, 77, n=14)
+            N.shockwave(ctx, gctx, LEAP_TO, FLOOR, win / 0.8, GOLD, 0.45)
+            N.speed_lines(ctx, gctx, LEAP_TO, FLOOR - 140, win / 0.35, GOLD, 77, n=8)
         if T_WIN + 0.07 <= t < T_LAND:                    # riscos de velocidade atrás do salto
             hx, hy = you["hip"]
             for i in range(6):
@@ -669,22 +676,22 @@ def main():
             N.thought(ctx, gctx, txt, x, y - 10 * smooth(age / TH_DUR), col, a, size, N.pop(age),
                       shake=1.6 if big or (who == "FEAR" and t > DROP) else 0, rnd=rnd)
 
-        add_glow_hq(surf, glow, gain=0.75 + (0.25 + 0.2 * post) * pulse, seed=f)
+        add_glow_hq(surf, glow, gain=0.62 + (0.18 + 0.12 * post) * pulse, seed=f)
 
         # --- composição final
         fl, punch = 0.0, 0.0
         for t0, col, s in IMPACTS:
             if t >= t0:
-                fl = max(fl, 0.05 * s * math.exp(-(t - t0) * 14))
+                fl = max(fl, 0.03 * s * math.exp(-(t - t0) * 14))
                 punch = max(punch, 0.07 * s * math.exp(-(t - t0) * 6))
         for b in BREAK.values():
             if DROP < b <= t:
                 punch = max(punch, 0.03 * math.exp(-(t - b) * 8))
         if win >= 0:
-            fl = max(fl, 0.1 * math.exp(-win * 10))
+            fl = max(fl, 0.035 * math.exp(-win * 10))
             punch = max(punch, 0.06 * math.exp(-win * 5))
         if down and t < T_WIN:
-            fl = max(fl, 0.03 * math.exp(-bt * 16))
+            fl = max(fl, 0.018 * math.exp(-bt * 16))
         fctx.set_source_rgb(0, 0, 0)
         fctx.paint()
         you_mid = (you["hip"][0], (you["neck"][1] + you["hip"][1]) / 2)

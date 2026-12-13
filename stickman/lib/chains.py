@@ -148,7 +148,7 @@ def freedom_light(ctx, gctx, x, floor, k, t, pulse=0.0, height=560, label_a=1.0,
     top = floor - height
     cy = floor - height * 0.45
     rg = cairo.RadialGradient(x, cy, 0, x, cy, 520 + 160 * k)
-    rg.add_color_stop_rgba(0, 1, 0.86, 0.55, 0.20 * k)
+    rg.add_color_stop_rgba(0, 1, 0.86, 0.55, 0.13 * k)
     rg.add_color_stop_rgba(0.5, 1, 0.72, 0.30, 0.07 * k)
     rg.add_color_stop_rgba(1, 1, 0.7, 0.3, 0)
     ctx.set_source(rg)
@@ -157,7 +157,7 @@ def freedom_light(ctx, gctx, x, floor, k, t, pulse=0.0, height=560, label_a=1.0,
     lg = cairo.LinearGradient(x - hw * 2.2, 0, x + hw * 2.2, 0)
     lg.add_color_stop_rgba(0, *gold, 0)
     lg.add_color_stop_rgba(0.3, *gold, 0.20 * k)
-    lg.add_color_stop_rgba(0.5, 1, 0.95, 0.80, min(1, 0.75 * k))
+    lg.add_color_stop_rgba(0.5, 1, 0.92, 0.72, min(0.7, 0.6 * k))
     lg.add_color_stop_rgba(0.7, *gold, 0.20 * k)
     lg.add_color_stop_rgba(1, *gold, 0)
     vg = cairo.LinearGradient(0, top - 60, 0, floor)
@@ -170,7 +170,7 @@ def freedom_light(ctx, gctx, x, floor, k, t, pulse=0.0, height=560, label_a=1.0,
     # núcleo para a camada de brilho
     gctx.save()
     gctx.rectangle(x - hw * 0.5, top, hw, floor - top)
-    gctx.set_source_rgba(*gold, 0.35 * k)
+    gctx.set_source_rgba(*gold, 0.22 * k)
     gctx.fill()
     gctx.restore()
     # poça de luz no chão
@@ -208,6 +208,19 @@ def _vmask(vg):
     vg.add_color_stop_rgba(0.18, 0, 0, 0, 1)
     vg.add_color_stop_rgba(1, 0, 0, 0, 1)
     return vg
+
+
+def snap_ring(ctx, gctx, x, y, u, col):
+    """Estalo de uma corrente a rebentar: anel fino na cor da corrente, sem clarão branco."""
+    if not 0 <= u < 1:
+        return
+    r = 14 + 70 * (1 - (1 - u) ** 2)
+    a = (1 - u) ** 1.5
+    for c, wd, k in ((gctx, 6, 0.35), (ctx, 2.0, 0.7)):
+        c.arc(x, y, r, 0, 2 * math.pi)
+        c.set_source_rgba(*col, k * a)
+        c.set_line_width(wd * (1 - 0.5 * u))
+        c.stroke()
 
 
 class Links:
