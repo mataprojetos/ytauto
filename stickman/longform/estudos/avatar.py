@@ -117,3 +117,79 @@ if __name__ == "__main__":
     option_a(ps[0]); option_b(ps[1]); option_c(ps[2])
     preview(ps, os.path.join(out, "avatares_preview.png"))
     print("ok")
+
+
+def option_c2(path):
+    """C melhorada (escolha do dono): capuz com recorte laranja, pregas, olhos intensos, halo de arena e brasas."""
+    import random
+    s, c = gfx.surface(S, S)
+    c.set_source(gfx.rad(c, 400, 400, 620, [(0, (0.3, 0.1, 0.04)), (0.45, (0.12, 0.04, 0.03)), (1, (0.02, 0.015, 0.02))]))
+    c.paint()
+    # halo de arena atrás (anel laranja desfocado + anel fino nítido)
+    L = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); g = cairo.Context(L)
+    g.arc(400, 410, 300, 0, 2 * math.pi); g.set_line_width(40); g.set_source_rgba(*ORANGE, 0.7); g.stroke()
+    gfx.composite(c, gfx.blur_layer(L, 26), cairo.OPERATOR_ADD)
+    c.arc(400, 410, 300, 0, 2 * math.pi); c.set_line_width(5); c.set_source_rgba(1, 0.75, 0.45, 0.9); c.stroke()
+    hood = [(400, 95), (575, 170), (660, 380), (640, 560), (610, 650), (740, 830), (60, 830), (190, 650), (160, 560), (140, 380), (225, 170)]
+    # recorte de luz laranja à volta do capuz (desfocado, por trás)
+    L = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); g = cairo.Context(L)
+    gfx.smooth(g, hood); g.set_line_width(34); g.set_source_rgba(*ORANGE, 0.95); g.stroke()
+    gfx.composite(c, gfx.blur_layer(L, 18), cairo.OPERATOR_ADD)
+    # capuz com volume
+    gfx.smooth(c, hood)
+    c.set_source(gfx.lin(c, 140, 0, 660, 0, [(0, (0.33, 0.31, 0.33)), (0.45, (0.2, 0.19, 0.22)), (1, (0.08, 0.08, 0.1))]))
+    c.fill_preserve()
+    c.set_line_width(8); c.set_source_rgb(*INK); c.stroke()
+    c.save(); gfx.smooth(c, hood); c.clip()
+    for pts, a in (([(250, 230), (205, 420), (230, 610)], 0.35), ([(560, 240), (600, 420), (575, 610)], 0.45),
+                   ([(320, 150), (285, 260)], 0.25), ([(480, 150), (520, 260)], 0.3), ([(170, 690), (330, 740), (480, 735), (630, 690)], 0.3)):
+        gfx.line(c, pts, 14, (0, 0, 0, a))
+        gfx.line(c, [(x - 6, y - 4) for x, y in pts], 5, (1, 1, 1, 0.06))
+    c.set_source(gfx.lin(c, 0, 95, 0, 300, [(0, (1, 0.7, 0.4, 0.22)), (1, (1, 0.7, 0.4, 0.0))])); c.paint()  # luz no topo
+    c.restore()
+    # abertura da cara (vazio escuro) com borda interior
+    face = [(400, 215), (525, 280), (560, 450), (505, 585), (400, 620), (295, 585), (240, 450), (275, 280)]
+    gfx.smooth(c, face)
+    c.set_source(gfx.rad(c, 400, 430, 230, [(0, (0.0, 0.0, 0.0)), (0.8, (0.02, 0.02, 0.03)), (1, (0.08, 0.07, 0.08))])); c.fill_preserve()
+    c.set_line_width(10); c.set_source_rgb(0.05, 0.05, 0.06); c.stroke()
+    # olhos inclinados (determinados), núcleo quente e brilho forte
+    G = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); g = cairo.Context(G)
+    for sx in (-1, 1):
+        for gc in (g, c):
+            gc.save(); gc.translate(400 + sx * 78, 430); gc.rotate(sx * 0.38); gc.scale(1, 0.42)
+            gc.arc(0, 0, 44, 0, 2 * math.pi); gc.restore()
+            if gc is g:
+                gc.set_source_rgba(*ORANGE, 1); gc.fill()
+            else:
+                gc.set_source(gfx.rad(gc, 400 + sx * 78, 430, 44, [(0, (1, 0.95, 0.8)), (0.55, (1, 0.7, 0.3)), (1, ORANGE)])); gc.fill()
+        gfx.line(c, [(400 + sx * 30, 392 - 6), (400 + sx * 125, 402 - 26)], 10, (0.02, 0.02, 0.03))  # sobrancelha em sombra
+    gfx.composite(c, gfx.blur_layer(G, 22), cairo.OPERATOR_ADD)
+    gfx.composite(c, G and gfx.blur_layer(G, 8), cairo.OPERATOR_ADD)
+    # cordões com pontas metálicas
+    for sx in (-1, 1):
+        gfx.line(c, [(400 + sx * 62, 640), (400 + sx * 70, 720), (400 + sx * 64, 780)], 18, INK)
+        gfx.line(c, [(400 + sx * 62, 640), (400 + sx * 70, 720), (400 + sx * 64, 780)], 12, ORANGE)
+        gfx.rrect(c, 400 + sx * 64 - 9, 778, 18, 34, 6); gfx.fill_stroke(c, (0.85, 0.85, 0.88), 4)
+    # brasas a subir
+    rnd = random.Random(11)
+    E = cairo.ImageSurface(cairo.FORMAT_ARGB32, S, S); g = cairo.Context(E)
+    for _ in range(60):
+        x = rnd.uniform(40, 760); y = rnd.uniform(60, 760)
+        if 150 < x < 650 and 120 < y < 800 and rnd.random() < 0.85:
+            continue
+        r = rnd.uniform(2, 6)
+        g.arc(x, y, r, 0, 2 * math.pi); g.set_source_rgba(1, rnd.uniform(0.5, 0.8), 0.25, rnd.uniform(0.5, 1)); g.fill()
+    c.set_source_surface(E); c.paint()
+    gfx.composite(c, gfx.blur_layer(E, 6), cairo.OPERATOR_ADD)
+    gfx.bloom(s, 0.7, 18, 0.5)
+    gfx.grade(s, grain=3, vignette=0.45)
+    s.write_to_png(path)
+
+
+def preview_one(p, out):
+    q = p.replace(".png", "_c.png")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", p, "-vf",
+                    "format=rgba,geq=lum='p(X,Y)':a='if(lt(hypot(X-W/2,Y-H/2),W/2),255,0)'", q], check=True)
+    fc = ("[0]split[b][s];[b]scale=420:420[B];[s]split[s1][s2];[s1]scale=98:98[S];[s2]scale=40:40[T];"
+          "color=c=0x0f0f0f:s=760x480[bg];[bg][B]overlay=30:30[x];[x][S]overlay=520:170[y];[y][T]overlay=650:200")
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", q, "-filter_complex", fc, "-frames:v", "1", out], check=True)
