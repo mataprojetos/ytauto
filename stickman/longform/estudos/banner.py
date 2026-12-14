@@ -69,7 +69,6 @@ def main(out):
     c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_source_rgb(*INK); c.set_line_width(16); c.stroke_preserve()
     c.set_source_rgb(1, 1, 1); c.fill()
     w = c.text_extents(title).x_advance
-    gfx.line(c, [(tx + 4, ty + 34), (tx + w * 0.42, ty + 34)], 8, ORANGE)
     gfx.label(c, "you  vs  you.", tx + 4, ty + 105, 54, (1, 1, 1, 0.9), font="Caveat SemiBold")
     gfx.label(c, "SHORTS  ·  ANIMATED FILMS", tx + w, ty + 98, 26, (1, 1, 1, 0.5), align="right", spacing=5)
     gfx.grade(s, grain=2, vignette=0.25)
