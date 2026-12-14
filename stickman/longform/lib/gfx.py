@@ -185,6 +185,8 @@ def label(ctx, s, x, y, size, rgba, font=THIN, italic=False, align="left", spaci
     w = sum(ctx.text_extents(c).x_advance for c in s) + spacing * (len(s) - 1)
     if align == "center":
         x -= w / 2
+    elif align == "right":
+        x -= w
     ctx.set_source_rgba(*rgba)
     for ch in s:
         ctx.move_to(x, y)
