@@ -40,6 +40,8 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Foto de perfil do canal (13/12/2026, escolha do dono):** estilo Day One, personagem dividida ao meio — metade stickman simples (branco, traço fino), metade o rapaz do capuz detalhado — braços cruzados, olhar decidido, fundo preto com poucas estrelas, sem auréola. Feita com nano_banana_pro: v1 `avatar_D_800.png` (stickman fino) e **v2 final `estudos/avatar/avatar_E_800.png`** com o stickman robusto e proporcional (2+2 créditos; 697,18 → 693,18).
 
+- **Capas para "Testar e comparar" do YouTube (14/12/2026):** 3 capas muito diferentes entre si (uma hipótese por capa), imagem toda por IA (nano_banana_pro, 2 créditos cada; 693,18 → 687,18) e texto por código (`estudos/capas_teste/compor.py`). Regras de capa: 1 ponto focal com a cara a 40–60 % do quadro, emoção extrema, ≤3 palavras gigantes, contraste quente/frio com uma cor de destaque, canto inferior direito livre (duração), capa e título contam metades diferentes. LF001: A "51 TIMES." (choro + calendário de X), B "NOT TODAY." (reflexo maléfico no telemóvel), C "I'LL START MONDAY." (pânico + despertador).
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 
