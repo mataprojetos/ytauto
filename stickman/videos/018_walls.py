@@ -117,12 +117,13 @@ TH_DUR = 1.7
 TH_LEN = {"I can't...": 1.55, "give up.": 0.95}      # na crise não se atropelam e nada fica por cima do drop
 
 # ---------- o placar: fenda entre as paredes (px) e medidor (metros da história), mesmas chaves ----------
-KEYT = [0.0, 0.6, 1.25, 2.2, T_STRESS, T_STRESS + 0.5, T_MOT, T_MOT + 0.7, T_BILLS, T_BILLS + 0.5, T_MOTGO,
+T_CATCH = 0.45                              # o YOU segura as paredes que vinham depressa
+KEYT = [0.0, T_CATCH, 1.25, 2.2, T_STRESS, T_STRESS + 0.5, T_MOT, T_MOT + 0.7, T_BILLS, T_BILLS + 0.5, T_MOTGO,
         T_MOTGO + 0.75, T_DEAD, T_DEAD + 0.5, T_EXP, T_EXP + 0.5, T_QUIT, 15.5, 16.8, DROP, T_OBS, T_OBS + 1.2,
         T_PUSH]
-GAPS = [168, 160, 155, 151, 149, 133, 119, 124, 123, 112, 108, 100, 98, 94, 92.5, 90.5, 90, 89, 88.3, 88, 88, 92,
+GAPS = [172, 158, 153, 150, 148, 133, 119, 124, 123, 112, 108, 100, 98, 94, 92.5, 90.5, 90, 89, 88.3, 88, 88, 92,
         97]
-METS = [2.00, 1.84, 1.72, 1.62, 1.58, 1.24, 1.06, 1.17, 1.15, 0.90, 0.82, 0.64, 0.60, 0.50, 0.47, 0.40, 0.38,
+METS = [2.00, 1.79, 1.69, 1.62, 1.58, 1.24, 1.06, 1.17, 1.15, 0.90, 0.82, 0.64, 0.60, 0.50, 0.47, 0.40, 0.38,
         0.345, 0.315, 0.31, 0.31, 0.42, 0.55]
 G_KEYS = pchip(list(zip(KEYT, GAPS)))
 M_KEYS = pchip(list(zip(KEYT, METS)))
@@ -185,7 +186,7 @@ def gap_at(t):
             g += a * math.exp(-d * 9) * math.sin(2 * math.pi * 3.0 * d)
     if T_PUSH <= t:                                       # PUSH: um coice para fora em cada batida
         d = (t - T_PUSH) % P
-        g += 5.0 * math.exp(-d * 9)
+        g += 8.0 * math.exp(-d * 8)
     return g
 
 
@@ -285,6 +286,11 @@ IMPACTS = [(DROP, N.WD_GOLD, 1.0, SLOT1, "DISCIPLINE"), (T_OBS, GOLD_HOT, 0.75, 
 
 def shake(t, rnd, beat_k):
     k = 0.0
+    if t < DROP - 0.5:                                    # roncar das paredes a arrastar
+        v = abs(gap_at(t) - gap_at(max(0.0, t - 1 / FPS))) * FPS
+        k = 0.5 + min(3.0, 0.09 * v)
+    if T_CATCH <= t < T_CATCH + 0.3:
+        k = max(k, 5 * (1 - (t - T_CATCH) / 0.3))
     for t0, s in JOLTS:
         if t0 <= t < t0 + 0.3:
             k = max(k, 6 * (1 - (t - t0) / 0.3))
@@ -303,7 +309,7 @@ def shake(t, rnd, beat_k):
 
 
 # ---------- poses ----------
-SQ = pchip([(0.0, 0.17), (1.2, 0.24), (2.6, 0.14), (T_STRESS + 0.4, 0.26), (T_MOT + 0.6, 0.12), (T_BILLS, 0.14),
+SQ = pchip([(0.0, 0.12), (T_CATCH, 0.34), (1.2, 0.24), (2.6, 0.14), (T_STRESS + 0.4, 0.26), (T_MOT + 0.6, 0.12), (T_BILLS, 0.14),
             (T_BILLS + 0.4, 0.24), (T_MOTGO + 0.6, 0.32), (T_DEAD + 0.5, 0.38), (T_EXP + 0.5, 0.45),
             (T_QUIT + 0.6, 0.62), (16.8, 0.72), (DROP, 0.72), (DROP + 0.4, 0.74), (DROP + 1.4, 0.22),
             (T_PUSH, 0.2)])
@@ -486,12 +492,12 @@ class Film:
 
     def emit_ambient(self, l_in, r_in, vel, t=0.0):
         rnd, dust, burst = self.rnd, self.dust, self.burst
-        trickle = 1.0 + 3.0 * min(1.0, abs(vel) / 60.0)
+        trickle = 1.5 + 4.0 * min(1.0, abs(vel) / 40.0)
         n = int(trickle) + (1 if rnd.random() < trickle % 1 else 0)
         for _ in range(n):                                # pó a cair do topo pela fenda e junto às paredes
             x = rnd.uniform(l_in - 30, r_in + 30)
             dust.emit(x, rnd.uniform(WALL_TOP, WALL_TOP + 500), 1, vx=(-8, 8), vy=(40, 140), life=(1.4, 2.6),
-                      size=(0.8, 2.0), color=(0.78, 0.80, 0.88), g=60, kind="dust")
+                      size=(1.0, 2.6), color=(0.86, 0.88, 0.96), g=60, kind="dust")
         if t < T_WIN and abs(vel) > 2:                     # o raspar das paredes no chão (faíscas + pó)
             k = min(1.0, abs(vel) / 60)
             for side, xx in ((-1, l_in), (1, r_in)):
@@ -572,6 +578,16 @@ class Film:
                 parts.emit(x, y, 1, vx=(-50, 50), vy=(-160, -50), life=(0.5, 1.0), size=(1.4, 3.0),
                            color=COL["MOTIVATION"], g=-60, kind="ember")
         self.emit_ambient(l_in, r_in, vel if t < T_WIN else 0.0, t)
+        if abs(t - T_CATCH) < dt / 2:                     # o YOU segura: pó nos pés das paredes
+            for xx in (l_in, r_in):
+                dust.emit(xx, FLOOR - 8, 24, vx=(-170, 170), vy=(-130, -10), life=(0.5, 1.1), size=(1.5, 3.6),
+                          color=(0.75, 0.78, 0.86), g=120, kind="dust")
+        if T_PUSH <= t < T_WIN and new_beat:                # PUSH: lascas de tijolo soltam-se das faces
+            for xx, sg in ((l_in, -1), (r_in, 1)):
+                for _ in range(5):
+                    burst.emit(xx, rnd.uniform(FLOOR - 560, FLOOR - 80), 1, vx=(-sg * 40, sg * 160),
+                               vy=(-160, 20), life=(0.7, 1.2), size=(3.0, 6.5), color=(0.70, 0.66, 0.62), g=1300,
+                               kind="rock")
         for t0, s in JOLTS + [(T_MOTGO + 0.1, 0)]:          # solavanco: migalhas das arestas e pó
             if abs(t - t0) < dt / 2:
                 for xx in (l_in, r_in):
@@ -1107,6 +1123,7 @@ def build_sfx():
     for t0, s in JOLTS:
         mix.add(sfx.thud(0.9, 70, seed=int(t0 * 10)), t0, gain_db=-21, pan=0.35 * s)
     mix.add(sfx.thud(0.9, 60, seed=5), T_MOTGO + 0.1, gain_db=-24)
+    mix.add(sfx.thud(0.8, 65, seed=4), T_CATCH, gain_db=-21)
     for b, a in zip(HB, HB_AMP):
         mix.add(sfx.heartbeat(), b, gain_db=-17 + 6 * math.log10(max(0.2, a)))
     mix.add(sfx.boom(2.2, seed=7), DROP, gain_db=-10)

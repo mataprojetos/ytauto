@@ -144,14 +144,14 @@ class Wall:
             dx, dy = cx - ox, cy - oy
             d = math.hypot(dx, dy) + 1e-3
             sp = power * r.uniform(500, 1100) * (0.45 + 0.55 * math.exp(-d / 420))
-            vx = dx / d * sp * 0.65 + self.side * r.uniform(150, 520) * power
-            vy = dy / d * sp * 0.55 - r.uniform(120, 520) * power - up
+            vx = dx / d * sp * 0.65 + self.side * r.uniform(260, 720) * power
+            vy = dy / d * sp * 0.40 - r.uniform(40, 300) * power - 0.3 * up
             delay = d / 2600.0
             out.append((cx, cy, bx1 - bx0, y1 - y0, vx, vy, r.uniform(-9, 9), delay, sh, self.fade(cy)))
         return out
 
 
-def draw_shards(ctx, gctx, items, age, col, gold, g=1500.0, life=1.25):
+def draw_shards(ctx, gctx, items, age, col, gold, g=2300.0, life=1.0):
     """Tijolos de luz a voar: aquecem até dourado, rodam, caem e apagam-se. Os que ainda não partiram ficam
     no sítio com o aspeto de parede (néon fino + fundo escuro)."""
     lite = tuple(c + (1 - c) * 0.35 for c in col)

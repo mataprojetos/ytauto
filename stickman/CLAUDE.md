@@ -249,7 +249,9 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   ficam neutras e mais apagadas (douradas competiam com os aliados). Som: efeitos mínimos sintetizados
   (`lib/sfx.py`: raspar contínuo que segue a velocidade das paredes, batimento, boom no drop, estilhaçar), versão
   final com SFX + versão muda + pré-visualização com música. Render paralelo (4 processos; cada um simula desde
-  o frame 0 e só desenha o seu troço; aleatório de desenho por frame) ~10 min.
+  o frame 0 e só desenha o seu troço; aleatório de desenho por frame) ~4 min. Revisão v1: gancho com as paredes a
+  entrar depressa e o YOU a agarrá-las aos 0,45 s (joelhos, pó, tremor), coice de 8 px por batida no PUSH com lascas
+  de tijolo a cair, estilhaços para os lados e a cair depressa (céu limpo para a frase final).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
