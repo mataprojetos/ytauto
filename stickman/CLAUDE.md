@@ -226,6 +226,32 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   (não chocar com o YOU). Discipline cai no drop 17,00 s, Obsession ~21 s, PUSH por batida, aos ~27 s a pedra passa
   o cume e os inimigos voam; YOU salta para o cume, "THE TOP." dourado e corte seco. Cuidado: `draw_text` deixa um
   ponto corrente no cairo → `new_path()` antes de `neon.shockwave` (senão aparece uma linha perdida).
+- **#018 walls (série "YOU vs.", `videos/018_walls.py`, 14/12/2026; o dono deu liberdade criativa total)**: vista de
+  FRENTE, YOU branco no centro de braços abertos a travar DUAS PAREDES de tijolos néon que deslizam para dentro
+  (`lib/walls.py`: `Wall` com tijolos a desvanecer para o escuro em cima e arestas néon, `hand_print` = marcas de
+  mãos néon na cor de cada inimigo, `CrackTree` fissuras, `GoldCrack` = racha dourada com fio de luz desde o DAY 1
+  (loop aberto visual; a parede rebenta por ali), `draw_shards` = tijolos de luz a voar, `front_brace_pose`,
+  `xbrace_pose`, `open_arms_pose`; HUD `meter` com algarismos em células fixas (não dançam a correr) + `dimension`
+  = cota ◀▶ entre as faces interiores, projetada pela câmara; `draw_ecg`; `grade`/`vignette`; `golden_world`).
+  Inimigos por FORA das paredes (Stress e Deadlines à direita, Bills e Expectations à esquerda, o 2.º empurra as
+  costas do 1.º). Gancho: "SPACE LEFT 2.00 m" a descer desde o frame 0, pó já a cair (pré-simulação de 2 s).
+  **Aliados entram por cima e ficam EM X entre as paredes, por cima do YOU** (mãos e pés nas faces interiores): com
+  os braços curtos dos bonecos não há espaço ao lado do YOU; o X só se lê com a fenda entre ~88 e ~125 px (abaixo
+  parece um "I", acima pernas em espargata), por isso a fenda e o medidor são duas curvas com as mesmas chaves.
+  Drop 17,00 s: Discipline num raio pela fenda, paredes param em seco, medidor congela a 0.31 m dourado; Obsession
+  no regresso do baixo depois do mini-break da Stakillaz (20,72 s), medidor a subir; PUSH por batida; a parede
+  esquerda rebenta pela racha, o medidor gira até "∞" e a câmara recua para um espaço dourado imenso ("ROOM TO
+  GROW." com o espaçamento a crescer; aliados baixam os braços para o YOU de braços abertos ser o centro).
+  Guião de cor: frio → 8–17 s vermelho/dessaturado com vinheta e batimento (ECG discreto em baixo) → drop branco
+  (1 frame, 0,12) → ouro. Câmara: push-in lento, crise apertada (1,85x) com dutch tilt, recuo de golpe 0,14 s
+  antes do drop + murro de zoom, recuo final. Texto do mundo limitado à zona segura DO ECRÃ (converter pela câmara;
+  com zoom, um limite em coordenadas do mundo deixa nomes sair para a coluna dos botões). Depois do drop as paredes
+  ficam neutras e mais apagadas (douradas competiam com os aliados). Som: efeitos mínimos sintetizados
+  (`lib/sfx.py`: raspar contínuo que segue a velocidade das paredes, batimento, boom no drop, estilhaçar), versão
+  final com SFX + versão muda + pré-visualização com música. Render paralelo (4 processos; cada um simula desde
+  o frame 0 e só desenha o seu troço; aleatório de desenho por frame) ~4 min. Revisão v1: gancho com as paredes a
+  entrar depressa e o YOU a agarrá-las aos 0,45 s (joelhos, pó, tremor), coice de 8 px por batida no PUSH com lascas
+  de tijolo a cair, estilhaços para os lados e a cair depressa (céu limpo para a frase final).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
@@ -250,5 +276,8 @@ Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post
 
 ## Biblioteca de músicas
 - Variar a música entre vídeos (pedido do dono). Cada faixa em `stickman/music/` com: nome/artista (para o dono procurar na app), BPM e segundo do drop.
-- `stakillaz.mp3` · Stakillaz · ~129 BPM · drop aos 20,97 s.
+- `stakillaz.mp3` · Stakillaz · ~129 BPM · drop aos 20,97 s. Antes do drop o baixo desaparece aos poucos
+  (17,2–20,9 s da música = 13,3–16,9 s do vídeo a começar aos 3,97 s: bom para o "quase silêncio"); mini-break do
+  baixo aos 24,2–24,7 s da música (20,2–20,7 s do vídeo) e regresso forte logo a seguir (boa 2.ª entrada); outro
+  corte do baixo aos ~33,9 s da música (= 30,0 s do vídeo: o corte seco final cai lá).
 - `x_cool.mp3` · **X-COOL** (nome a procurar na app; nome definido pelo dono) · **82,6 BPM** (≈165 em tempo duplo; medido no #010) · drop aos **14,69 s** (o `beats.py` deteta-o sozinho), pausa 13,4–14,4 s · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
