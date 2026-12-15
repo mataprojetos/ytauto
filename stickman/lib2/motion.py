@@ -8,6 +8,7 @@ s=n-0.7 até n+0.5 e voa até n+2 com arco por cima do nariz do degrau seguinte.
 import math
 
 from . import rig
+from . import stage as _st
 from .stage import RISE, RUN
 
 HIP_H = 104.0
@@ -64,14 +65,14 @@ def _foot(s, q, f, hold=0.0):
     """Tornozelo (mundo, ref. dos bonecos) e ângulo do pé para a paridade q (0 perto / 1 longe)."""
     n = q + 2 * math.floor((s - q + 0.7) / 2)
     ax_off = 14.0 if f > 0 else RUN - 14.0
-    xa, ya = n * RUN + ax_off, -n * RISE - ANKLE_UP
+    xa, ya = n * RUN + ax_off, -_st.lv(n) * RISE - ANKLE_UP
     if s < n + 0.5:
         # apoio; no fim levanta o calcanhar (roda à volta da ponta)
         k = ease_in(max(0.0, (s - (n + 0.15)) / 0.35))
         tang = 0.55 * k
         return (xa - 3 * k * f, ya - 14 * k), tang, n, 0.0
     w = (s - (n + 0.5)) / 0.8
-    xb, yb = (n + 2) * RUN + ax_off, -(n + 2) * RISE - ANKLE_UP
+    xb, yb = (n + 2) * RUN + ax_off, -_st.lv(n + 2) * RISE - ANKLE_UP
     wx = ease_io(w)
     wy = 1 - (1 - w) ** 2.2
     x = xa + (xb - xa) * wx
@@ -80,12 +81,21 @@ def _foot(s, q, f, hold=0.0):
     return (x, y), tang, n, w
 
 
+def _level(v):
+    """Altura contínua da subida (mínimo suave com o patamar do topo)."""
+    if _st.TOP is None:
+        return v
+    k = 3.0
+    d = (v - _st.TOP) * k
+    return _st.TOP - (math.log1p(math.exp(-d)) if d > -30 else -d) / k
+
+
 def climb(s, f=1, lean=0.20, arm_amp=0.62, sway=1.0, backward=False):
     """Pose de subida para s degraus. f=-1 + backward=True = a subir de costas (virado para baixo)."""
     px = (s + 0.55) * RUN + (10.0 if f > 0 else -10.0 + 0.0)
     if backward:
         px = (s + 0.55) * RUN - 4.0
-    py = -(s + 0.1) * RISE - HIP_H - 4.0 * math.cos(2 * math.pi * (s + 0.1)) * sway
+    py = -_level(s + 0.1) * RISE - HIP_H - 4.0 * math.cos(2 * math.pi * (s + 0.1)) * sway
     if backward:
         py -= 12.0
     (xn, yn), tn, _, wn = _foot(s, 0, f)
