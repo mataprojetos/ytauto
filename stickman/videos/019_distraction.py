@@ -33,7 +33,7 @@ from lib2 import stage as ST  # noqa: E402
 from lib2.stage import RISE, RUN  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
-VER = "distraction_v1"
+VER = "distraction_v2"
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 HANDLE = "@ThePsychArena"
 BG = os.environ.get("BG", "palace")
@@ -59,25 +59,29 @@ A_ = rig.arm
 B = beat
 
 # ---------------------------------------------------------------- velocidade da subida (degraus/s)
-BASE_V = 2.35
-SPEED_KEYS = [(0.0, BASE_V), (6.6, BASE_V), (6.78, 0.35), (7.30, 0.5), (7.75, BASE_V),
-              (10.9, BASE_V), (11.15, 0.12), (11.72, 0.12), (12.0, BASE_V * 1.15), (12.6, BASE_V),
-              (13.25, BASE_V), (13.6, 0.15), (14.45, 0.05), (14.62, 0.8), (14.95, BASE_V * 1.25),
-              (16.0, BASE_V * 1.1), (29.9, BASE_V), (30.5, 0.6), (31.3, 0.25), (31.9, 0.6), (32.5, BASE_V),
-              (DUR, BASE_V)]
+BASE_V = 2.1
+SPEED_KEYS = [(0.0, BASE_V), (10.2, BASE_V), (10.4, 0.35), (10.95, 0.5), (11.15, 0.12), (11.72, 0.12),
+              (12.0, BASE_V * 1.1), (13.25, BASE_V), (13.6, 0.15), (14.45, 0.05), (14.62, 0.8),
+              (14.95, BASE_V * 1.2), (16.0, BASE_V), (27.6, BASE_V), (28.1, 0.5), (28.7, 0.25), (29.3, 0.6),
+              (29.8, BASE_V * 1.15), (31.6, BASE_V), (32.15, 0.9), (32.75, 0.0), (DUR, 0.0)]
 _vf = pchip(SPEED_KEYS)
 _tt = np.linspace(0, DUR, 4001)
 _vv = np.array([_vf(t) for t in _tt])
 _raw = np.concatenate([[0], np.cumsum((_vv[1:] + _vv[:-1]) / 2 * np.diff(_tt))])
 S0 = 40.0
-S_END = 2 * round(_raw[-1] / 2)
-_raw *= S_END / _raw[-1]
+S_END = _raw[-1]
 GAP = 5.0
 
 
 def S(t):
-    """Degraus subidos pela Discipline (S(DUR)-S(0) é par -> a passada fecha no loop)."""
-    return S0 + float(np.interp(t % DUR, _tt, _raw))
+    """Degraus subidos pela Discipline."""
+    return S0 + float(np.interp(clamp(t, 0, DUR), _tt, _raw))
+
+
+# topo da escadaria: o último degrau chega aos ~31,4 s; depois um patamar com o foco de luz dourado
+ST.TOP = int(math.floor(S(beat(23)) + 0.6))
+S_STOP = S(DUR)
+T_TOP = beat(24)                       # entra no foco de luz (32,13 s, batida forte)
 
 
 # ---------------------------------------------------------------- roteiro (eventos)
@@ -90,34 +94,31 @@ def ev(kind, tp, th, act, dact="throw", mode="throw", **kw):
 
 
 EVENTS = [
-    ev("phone", B(-20), B(-19), "swat", carry=0.55, out="knock"),
-    ev("tv", B(-18), B(-17), "punch", side="n", out="shatter"),
-    ev("burger", B(-16), B(-15), "kick", out="layers"),
-    ev("controller", B(-14), B(-13), "catch", out="crush"),
-    ev("bed", B(-12), B(-11), "trip", dact="push", mode="slide", t2=B(-10)),
-    ev("girls", B(-9), B(-7), "free", dact="snap", mode="summon"),
-    ev("door", B(-8), B(-6), "sidekick", dact="snap2", mode="summon"),
-    ev("ghosts", B(-5), B(-4), "burst", dact="snap", mode="summon"),
-    ev("slot", B(-3), B(-2), "upper", dact="toss", mode="land", side="f", out="launch"),
-    ev("wave", 13.30, B(0), "jumpupper", dact="gather", mode="wave"),
-    ev("drinks", B(0), B(3), "spinkick", dact="none", mode="fall", out="flip"),
-    ev("cart", B(4), B(7), "stopkick", dact="push", mode="roll", t1=B(5), out="return"),
-    ev("hearts", B(8), B(11), "jabs", dact="blow", mode="swarm", hits=[B(9), B(9.5), B(10), B(11)]),
-    ev("phone", B(11), B(12), "elbow", out="shatter"),
-    ev("tv", B(12), B(13), "headbutt", out="shatter"),
-    ev("controller", B(13), B(14), "sidekick", out="shatter"),
-    ev("burger", B(14), B(15), "knee", out="layers"),
-    ev("slot", B(15), B(16), "hammer", out="coins"),
-    ev("hearts1", B(16), B(17), "backfist", out="pop"),
-    ev("fear", B(17), B(18), "walk", dact="snap", mode="ghost"),
-    ev("doubt", B(18), B(19), "shoulder", dact="snap", mode="ghost"),
-    ev("jump", B(21), B(23), "judo", dact="jump", mode="jump", t_slam=B(24)),
+    ev("phone", B(-19), B(-18), "swat", carry=PER, out="knock", cap="SOCIAL MEDIA"),
+    ev("tv", B(-16), B(-15), "punch", side="n", carry=PER, out="shatter", cap="BINGE WATCHING"),
+    ev("burger", B(-13), B(-12), "kick", carry=PER, out="layers", cap="JUNK FOOD"),
+    ev("controller", B(-10), B(-9), "catch", carry=PER, out="crush", cap="VIDEO GAMES"),
+    ev("bed", B(-7), B(-6), "trip", dact="push", mode="slide", carry=PER, cap="SLEEPING IN"),
+    ev("ghosts", B(-5), B(-4), "burst", dact="snap", mode="summon", cap="FEAR & DOUBT", con=B(-5) - 0.3),
+    ev("wave", 13.30, B(0), "jumpupper", dact="gather", mode="wave", cap="EVERYTHING AT ONCE"),
+    ev("drinks", B(0), B(3), "spinkick", dact="none", mode="fall", out="flip", cap="ALCOHOL", con=B(1)),
+    ev("cart", B(5), B(7), "stopkick", dact="push", mode="roll", t1=B(6), carry=PER, out="return",
+       cap="SHOPPING"),
+    ev("girls", B(8), B(10), "free", dact="snap", mode="summon", cap="PARTIES", coff=B(11)),
+    ev("door", B(9), B(11), "sidekick", dact="snap2", mode="summon"),
+    ev("hearts", B(12), B(14.5), "jabs", dact="blow", mode="swarm", hits=[B(13), B(13.5), B(14), B(14.5)],
+       cap="VALIDATION", con=B(11.6)),
+    ev("slot", B(15), B(16), "hammer", dact="toss", mode="land", carry=0.5 * PER, out="coins", cap="GAMBLING",
+       con=B(15) - 0.1),
+    ev("jump", B(18), B(19), "judo", dact="jump", mode="jump", t_slam=B(20)),
 ]
 for i, e in enumerate(EVENTS):
     e["id"] = i
     e.setdefault("side", "n")
     e.setdefault("carry", 0.34)
     e.setdefault("out", "")
+    e.setdefault("con", e["tp"] - e["carry"] if e["mode"] in ("throw", "slide", "roll", "land") else e["tp"])
+    e.setdefault("coff", e["th"])
 
 THROWN = ("phone", "tv", "burger", "controller", "slot", "hearts1")
 
@@ -228,7 +229,7 @@ def act_pose(p, t, e):
         p = rig.blend(p, M.trip_fall(), k)
         p["py"] += 20 * k
         # salto por cima da cama (mãos na cama) na batida seguinte
-        t2 = e["t2"]
+        t2 = e.get("t2", -99.0)
         kv = ramp(t, t2 - 0.25, t2 - 0.05) * (1 - ramp(t, t2 + 0.25, t2 + 0.45))
         hands = A_(1.0, 0.1)
         p = rig.blend(p, dict(hnx=hands[0], hny=hands[1], hfx=hands[0] - 6, hfy=hands[1] + 4, lean=0.55, head=-0.3), kv)
@@ -313,10 +314,22 @@ def act_pose(p, t, e):
     return p
 
 
+def stand_pose(p):
+    """De pé no patamar, direito, a olhar para a luz."""
+    gy = ST.ground(p["px"])
+    return dict(p, py=gy - 9 - 112, lean=-0.04, head=-0.42, fnx=9, fny=112, ffx=-9, ffy=112, tn=0.0, tf=0.0,
+                hnx=A_(0.12, 0.25)[0], hny=A_(0.12, 0.25)[1], hfx=A_(-0.05, 0.3)[0], hfy=A_(-0.05, 0.3)[1],
+                fist_n=0.6, fist_f=0.6)
+
+
 def disc_pose(t):
     p = M.climb(S(t))
     for e in near_events(t, 0.8, 1.2):
         p = act_pose(p, t, e)
+    k = ramp(t, 32.35, 33.0)
+    if k > 0:
+        p = rig.blend(p, stand_pose(p), k)
+        p["py"] += 2.0 * math.sin((t - 33.0) * 2.2) * k
     return p
 
 
@@ -324,7 +337,7 @@ def disc_pose(t):
 AKIMBO = dict(hnx=18, hny=40, hfx=12, hfy=42)
 JUMP = [e for e in EVENTS if e["kind"] == "jump"][0]
 T_GONE = JUMP["t_slam"] + 1.25          # sai do ecrã a rebolar
-T_BACK = beat(26.5)                     # reaparece no topo (33,95 s)
+T_BACK = 1e9                            # v2: não reaparece (o vídeo acaba no topo)
 
 
 def dist_idle(t):
@@ -390,7 +403,7 @@ def dist_state(t):
         for key in ("fny", "ffy"):
             p[key] -= 38 * kd
     # sem munições: bate o pé
-    t_st = beat(20)
+    t_st = beat(17)
     ks = ramp(tl, t_st - 0.2, t_st - 0.05) * (1 - ramp(tl, t_st + 0.4, t_st + 0.6))
     if ks > 0:
         fists = A_(0.2, 2.2)
@@ -566,10 +579,10 @@ def draw_thrown(ctx, t, e, layer):
             return
         hx, hy = dist_hand(t)
         k = M.back_out((t - (tp - car)) / 0.16)
-        if t - (tp - car) < 0.3 and car < 0.5:
-            PR.smoke_puff(ctx, hx, hy, t - (tp - car), col=(0.9, 0.35, 0.3), size=0.45, dur=0.3, seed=e["id"])
+        if t - (tp - car) < 0.4:
+            PR.smoke_puff(ctx, hx, hy - 40, t - (tp - car), col=(0.9, 0.35, 0.3), size=0.8, dur=0.4, seed=e["id"])
         ctx.save()
-        PR.place(ctx, hx, hy - 12, 0.6 * k, -0.3)
+        PR.place(ctx, hx, hy - 40 + 5 * math.sin(t * 6), 0.78 * k, -0.15 + 0.08 * math.sin(t * 4))
         draw_prop(ctx, kind, t, count=5)
         ctx.restore()
         return
@@ -580,7 +593,7 @@ def draw_thrown(ctx, t, e, layer):
         u = (t - tp) / (th - tp)
         x = lerp(st[0], tgt[0], u)
         y = lerp(st[1], tgt[1], u) - 100 * 4 * u * (1 - u)
-        sc = lerp(0.6, 0.95, M.ease_out(u))
+        sc = lerp(0.78, 0.95, M.ease_out(u))
         spin = 2 * math.pi if kind in ("phone", "controller") else 0.5
         if e["act"] == "catch":
             spin = 2 * math.pi
@@ -708,20 +721,25 @@ def draw_swarm(ctx, t, e, layer):
 def draw_ground(ctx, t, e, layer):
     kind, th, tp = e["kind"], e["th"], e["tp"]
     if kind == "bed":
-        if layer != "back" or t < tp - 0.2 or t > e["t2"] + 1.4:
+        if layer != "back" or t < tp - e["carry"] or t > th + 1.6:
             return
         x_hit = M.climb(S(th))["px"] + 40
-        x = x_hit - 440 * (t - th)
+        x_d = dist_idle(tp)["px"] - 60
+        if t < tp:
+            x = x_d
+        elif t < th:
+            x = lerp(x_d, x_hit, M.ease_in((t - tp) / (th - tp)) * 0.5 + 0.5 * (t - tp) / (th - tp))
+        else:
+            x = x_hit - 440 * (t - th)
         gy = ST.ground(x + 90)
         bump = abs(math.sin((t - th) * 16)) * 9
-        a = clamp((t - (tp - 0.2)) / 0.15)
+        a = clamp((t - (tp - e["carry"])) / 0.15)
         ctx.save()
         PR.place(ctx, x, gy - 34 - bump, 0.68, -math.atan2(RISE, RUN) * 0.5)
         PR.bed(ctx, t, a)
         ctx.restore()
-        if t < tp + 0.3:
-            hx, hy = dist_hand(tp)
-            PR.smoke_puff(ctx, hx, hy, t - tp + 0.2, col=(0.9, 0.35, 0.3), size=0.6, dur=0.4, seed=3)
+        if t < tp - e["carry"] + 0.4:
+            PR.smoke_puff(ctx, x, gy - 40, t - (tp - e["carry"]), col=(0.9, 0.35, 0.3), size=0.9, dur=0.4, seed=3)
     elif kind == "slot":
         # cai no degrau à frente e cospe moedas até ao gancho
         t_land = tp + 0.35
@@ -754,12 +772,12 @@ def draw_ground(ctx, t, e, layer):
             coins(ctx, land[0], land[1] + 20, (t - t_land) % 0.55, int((t - t_land) / 0.55) + 40, n=4, up=0.6)
         else:
             dt = t - th
-            PR.impact(ctx, land[0] - 30, land[1] + 10, dt, 1.2, seed=e["id"])
-            ctx.save()
-            PR.place(ctx, land[0] + 80 * dt, land[1] - 1200 * dt + 1000 * dt * dt, 1.0, 4 * dt)
-            draw_prop(ctx, "slot", t, a=clamp(1.5 - dt), spin=1.0)
-            ctx.restore()
-            coins(ctx, land[0], land[1], dt, e["id"], n=24, spread=480)
+            PR.impact(ctx, land[0], land[1] - 30, dt, 1.4, seed=e["id"])
+            if dt < 0.1:
+                ctx.save(); PR.place(ctx, land[0], land[1] + 20 * dt / 0.1, 1.0, 0); ctx.scale(1.15, 0.7)
+                draw_prop(ctx, "slot", t); ctx.restore()
+            coins(ctx, land[0], land[1] - 20, dt, e["id"], n=30, spread=560)
+            shards_of(e, 34, size=(8, 20)).draw(ctx, land[0], land[1] - 20, dt)
     elif kind == "drinks":
         # cai dos destroços da onda (aterra na batida 1) e espera no degrau até ao pontapé giratório
         t_land = tp + PER
@@ -793,15 +811,18 @@ def draw_ground(ctx, t, e, layer):
                       spread=(-2.6, -0.2), life=1.2).draw(ctx, land[0], land[1] - 60, dt)
     elif kind == "cart":
         t1 = e["t1"]
-        if t < tp - 0.1 or t > th + 1.4:
+        if t < tp - e["carry"] or t > th + 1.4:
             return
         foot_x = lambda tt: rig.solve(disc_pose(tt), 1)["toen"][0]  # noqa: E731
         if t < t1:
             if layer != "back":
                 return
             x_stop = foot_x(t1) + 62
-            st_x = dist_hand(tp)[0] + 40
+            st_x = dist_idle(tp)["px"] - 70
             u = clamp((t - tp) / (t1 - tp))
+            if t < tp + 0.4 - e["carry"] + 0.0 and t < tp:
+                PR.smoke_puff(ctx, st_x, ST.ground(st_x) - 50, t - (tp - e["carry"]), col=(0.9, 0.35, 0.3),
+                              size=0.9, dur=0.4, seed=4)
             x = lerp(st_x, x_stop, M.ease_in(u) * 0.5 + u * 0.5)
             gy = ST.ground(x) - 36 - abs(math.sin(t * 16)) * 10 * (1 - u)
             ctx.save(); PR.place(ctx, x, gy, 1.0, -0.15); draw_prop(ctx, "cart", t, wheel=t * 25); ctx.restore()
@@ -1076,7 +1097,7 @@ def pulse(t):
     return math.exp(-ph * PER / 0.14)
 
 
-STRONG = [B(-17), B(-4), B(0), B(3), B(4), B(7), B(8), B(11), B(12), B(16), B(20), B(23), B(24), B(27)]
+STRONG = [B(-18), B(-15), B(-12), B(-9), B(-6), B(-4), B(0), B(3), B(7), B(11), B(14.5), B(16), B(20), B(24)]
 
 
 def cam_at(t):
@@ -1090,24 +1111,128 @@ def cam_at(t):
     z -= 0.32 * zj                                                                 # recua para o salto
     z += 0.022 * pulse(t) * (1 if DROP <= tl else 0.35)
     sx = sy = 0.0
-    for b in STRONG + [beat(-19), beat(-15), beat(-13), beat(-6), beat(-2)]:
+    for b in STRONG:
         for off in (0, DUR, -DUR):
             dt = t - (b + off)
             if 0 <= dt < 0.6:
                 amp = 11 if abs(b - DROP) < 0.01 or abs(b - JUMP["t_slam"]) < 0.01 else 5
+                if abs(b - T_TOP) < 0.01:
+                    amp = 3
                 sx += amp * M.wobble(dt, 9, 9)
                 sy += amp * 0.7 * M.wobble(dt + 0.05, 8, 9)
-    roll = 0.006 * math.sin(2 * math.pi * t / DUR * 3)
-    up = 120 * zj
+    ke = ramp(tl, 30.2, 32.6)
+    z -= 0.16 * ke
+    roll = 0.006 * math.sin(2 * math.pi * t / DUR * 3) * (1 - ke)
+    up = 120 * zj + 120 * ke
     return ST.Cam(lx + 112 + 60 * zj + sx / z, ly - 95 - up + sy / z, z, roll, 540, 1170)
 
 
 def light_at(t):
     tl = t % DUR
     base = 0.85
-    win = ramp(tl, JUMP["t_slam"] - 0.05, JUMP["t_slam"] + 0.35) * (1 - ramp(tl, T_BACK - 0.6, DUR - 0.05))
+    win = 0.4 * ramp(tl, JUMP["t_slam"] - 0.05, JUMP["t_slam"] + 0.6) + 0.6 * ramp(tl, T_TOP - 0.1, T_TOP + 0.3)
     dark = 0.35 * ramp(tl, B(-5) - 0.05, B(-5) + 0.1) * (1 - ramp(tl, B(-4) - 0.02, B(-4) + 0.1))
     return base + 1.0 * win - dark + (0.10 if tl < DROP else 0.22) * pulse(t)
+
+
+# ---------------------------------------------------------------- topo: foco de luz dourado
+def spotlight(ctx, t, front=False):
+    """Foco de luz dourado à espera no patamar do topo (acende de vez quando ele entra, 32,13 s)."""
+    px = M.climb(S_STOP)["px"]
+    gy = ST.ground(px)
+    k = 0.30 + 0.70 * ramp(t, T_TOP - 0.08, T_TOP + 0.25)
+    flash = math.exp(-max(0.0, t - T_TOP) / 0.25) if t >= T_TOP else 0.0
+    col = (1.0, 0.80, 0.42)
+    ctx.save()
+    ctx.set_operator(cairo.OPERATOR_SCREEN if front else cairo.OPERATOR_ADD)
+    a = (0.16 if front else 0.42) * k + (0.0 if front else 0.25 * flash)
+    top_y = gy - 1500
+    g = cairo.LinearGradient(0, top_y, 0, gy)
+    g.add_color_stop_rgba(0, *col, a * 0.15)
+    g.add_color_stop_rgba(0.7, *col, a * 0.6)
+    g.add_color_stop_rgba(1, *col, a)
+    ctx.set_source(g)
+    ctx.move_to(px - 70, top_y)
+    ctx.line_to(px + 70, top_y)
+    ctx.line_to(px + 150, gy)
+    ctx.line_to(px - 150, gy)
+    ctx.close_path()
+    ctx.fill()
+    if not front:
+        ctx.save()
+        ctx.translate(px, gy + 2)
+        ctx.scale(170, 34)
+        rg = cairo.RadialGradient(0, 0, 0, 0, 0, 1)
+        rg.add_color_stop_rgba(0, *col, 0.75 * k + 0.3 * flash)
+        rg.add_color_stop_rgba(1, *col, 0.0)
+        ctx.set_source(rg)
+        ctx.arc(0, 0, 1, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+    ctx.restore()
+
+
+# ---------------------------------------------------------------- legendas
+def captions(ctx, t):
+    """Legenda grande de cada tentação: entra com a tentação, é riscada no golpe e sai."""
+    for e in EVENTS:
+        cap = e.get("cap")
+        if not cap:
+            continue
+        on, off = e["con"], e["coff"]
+        if t < on or t > off + 0.45:
+            continue
+        k_in = M.back_out(clamp((t - on) / 0.22), 1.8)
+        strike = clamp((t - off) / 0.12)
+        fade = 1 - clamp((t - off - 0.12) / 0.3)
+        sc = max(0.05, k_in)
+        size = 66
+        y = 430 + 14 * (1 - fade)
+        ctx.save()
+        ctx.translate(540, y)
+        ctx.scale(sc, sc)
+        ctx.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(size)
+        sp = 4.0
+        w = sum(ctx.text_extents(ch).x_advance + sp for ch in cap) - sp
+        xx = -w / 2
+        ctx.new_path()
+        for ch in cap:
+            ctx.move_to(xx, 0)
+            ctx.text_path(ch)
+            xx += ctx.text_extents(ch).x_advance + sp
+        ctx.set_source_rgba(0.03, 0.02, 0.03, 0.9 * fade)
+        ctx.set_line_width(10)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        ctx.stroke_preserve()
+        ctx.set_source_rgba(1.0, 0.97, 0.92, fade)
+        ctx.fill()
+        # etiqueta pequena por cima: de onde vem
+        ctx.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        ctx.set_font_size(24)
+        lab = "DISTRACTION THROWS"
+        lw = sum(ctx.text_extents(ch).x_advance + 5 for ch in lab) - 5
+        xx = -lw / 2
+        for ch in lab:
+            ctx.move_to(xx, -size - 8)
+            ctx.text_path(ch)
+            xx += ctx.text_extents(ch).x_advance + 5
+        ctx.set_source_rgba(0.03, 0.02, 0.03, 0.8 * fade)
+        ctx.set_line_width(5)
+        ctx.stroke_preserve()
+        ctx.set_source_rgba(1.0, 0.55, 0.50, 0.95 * fade)
+        ctx.fill()
+        if strike > 0:
+            ctx.move_to(-w / 2 - 14, -size * 0.36)
+            ctx.line_to(-w / 2 - 14 + (w + 28) * strike, -size * 0.36 - 6 * strike)
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.set_line_width(13)
+            ctx.set_source_rgba(0.03, 0.02, 0.03, 0.9 * fade)
+            ctx.stroke_preserve()
+            ctx.set_line_width(8)
+            ctx.set_source_rgba(0.92, 0.22, 0.20, fade)
+            ctx.stroke()
+        ctx.restore()
 
 
 # ---------------------------------------------------------------- texto
@@ -1175,6 +1300,7 @@ def render(t, surf=None, fi=0):
             elif e["kind"] == "hearts":
                 draw_swarm(ctx, t, e, layer)
 
+    spotlight(ctx, t)
     layer_objs("back")
     draw_wave(ctx, t, "back")
     pd, sc, al, vis = dist_state(t)
@@ -1205,6 +1331,7 @@ def render(t, surf=None, fi=0):
             draw_ghost1(ctx, t, e)
     layer_objs("front")
     draw_wave(ctx, t, "front")
+    spotlight(ctx, t, front=True)
     ctx.restore()
     # luz por cima (só no canto de cima)
     ctx.save()
@@ -1232,6 +1359,7 @@ def render(t, surf=None, fi=0):
     for name, gx, gy, ga in TAGS:
         sx, sy = scr((gx, gy))
         tag(ctx, name, sx, sy, rgb=(0.80, 0.84, 0.96), a=ga, size=25)
+    captions(ctx, t)
     ctx.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(26)
     ctx.move_to(64, 262)
@@ -1280,9 +1408,14 @@ def sheet(path, times, cols=6):
     im.save(path, quality=88)
 
 
-SHEET_T = [0.0, 0.85, 2.30, 3.78, 5.30, 5.60, 6.75, 7.40, 8.60, 9.60, 10.34, 11.40, 11.85, 13.0, 13.24, 14.2,
+SHEET_T_OLD = [0.0, 0.85, 2.30, 3.78, 5.30, 5.60, 6.75, 7.40, 8.60, 9.60, 10.34, 11.40, 11.85, 13.0, 13.24, 14.2,
            14.75, 15.0, 16.85, 18.6, 19.8, 20.2, 21.25, 22.69, 23.42, 24.14, 24.87, 25.60, 26.33, 27.05, 27.80,
            28.50, 29.25, 30.6, 31.45, 32.0, 32.4, 33.0, 33.98, 34.25]
+
+
+SHEET_T = [0.3, 1.2, 1.62, 2.9, 3.80, 4.9, 5.98, 7.4, 8.16, 9.0, 9.7, 10.34, 11.2, 11.79, 13.6, 14.4, 14.75,
+           15.6, 16.88, 17.9, 18.6, 19.78, 20.7, 21.4, 21.96, 22.69, 23.6, 24.14, 24.87, 25.4, 25.9, 26.32,
+           27.1, 28.2, 28.5, 29.23, 30.4, 31.4, 32.13, 32.8, 33.6, 34.25]
 
 
 def main():

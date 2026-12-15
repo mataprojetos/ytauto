@@ -283,6 +283,14 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   judo). O objeto encosta ao membro que bate (`hit_point` usa a pose do golpe). Antes de animar, escrever o roteiro
   (`out/019_distraction_roteiro.md`) e mostrar ao dono. Loop: o último frame é o frame 0 (S(DUR)-S(0) par, eventos
   com cópias a ±DUR). X-COOL a começar no 0, 34,31 s. Render 4 processos ~2 min; `--sheet` faz só a folha.
+- **v2 (pedido do dono)**: a v1 estava "muito rápida" e repetia tentações. Agora **uma tentação a cada 3 batidas**
+  (aparece por cima da mão da Distraction com fumo -> atira -> golpe), **nenhuma repetida**, e cada uma com
+  **legenda grande** ao centro (y 430): "DISTRACTION THROWS" pequeno a vermelho + nome da tentação (SOCIAL MEDIA,
+  BINGE WATCHING, JUNK FOOD, VIDEO GAMES, SLEEPING IN, FEAR & DOUBT, EVERYTHING AT ONCE, ALCOHOL, SHOPPING, PARTIES,
+  VALIDATION, GAMBLING), **riscada a vermelho no golpe**. **Final obrigatório**: depois de atirar a Distraction escada
+  abaixo, a Discipline **chega ao topo** (patamar: `stage.TOP` deixa a escadaria plana a partir de um degrau) e
+  entra num **foco de luz dourado** que já se vê à espera e acende de vez na batida forte (32,13 s); fica de pé a
+  olhar para a luz até ao fim (sem loop). O dono tem um vídeo de referência que esta sessão não recebeu.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

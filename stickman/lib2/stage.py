@@ -26,13 +26,21 @@ STONE = dict(tread=(0.20, 0.19, 0.21), riser=(0.105, 0.10, 0.115), side=(0.075, 
              vein=(0.62, 0.56, 0.48), nose=(1.0, 0.82, 0.55))
 
 
+TOP = None                  # último degrau (a seguir é um patamar plano); None = escadaria infinita
+
+
+def lv(n):
+    """Nível (em degraus) do cobertor n: igual a n até ao TOP, depois fica plano (patamar)."""
+    return n if TOP is None else min(n, TOP)
+
+
 def ground(x):
     """y do cobertor por baixo do x (referencial dos bonecos)."""
-    return -math.floor(x / RUN) * RISE
+    return -lv(math.floor(x / RUN)) * RISE
 
 
 def tread_center(n):
-    return ((n + 0.5) * RUN, -n * RISE)
+    return ((n + 0.5) * RUN, -lv(n) * RISE)
 
 
 # ---------------------------------------------------------------- texturas (pré-calculadas)
@@ -244,7 +252,7 @@ class Stairs:
         # 1) espelhos e cobertores
         for n in range(nmin, nmax):
             xa, xb = n * RUN, (n + 1) * RUN
-            yt, yb = -n * RISE, -(n - 1) * RISE
+            yt, yb = -lv(n) * RISE, -lv(n - 1) * RISE
             # espelho (face do degrau virada à esquerda)
             ctx.move_to(xa, yb)
             ctx.line_to(xa, yt)
@@ -290,36 +298,36 @@ class Stairs:
         if rail:
             self._rail(ctx, nmin, nmax, light)
         # 3) face lateral (laje) por cima de tudo o que é escada
-        ctx.move_to(nmin * RUN, -nmin * RISE + RISE)
+        ctx.move_to(nmin * RUN, -lv(nmin) * RISE + RISE)
         for n in range(nmin, nmax):
-            ctx.line_to(n * RUN, -(n - 1) * RISE)
-            ctx.line_to(n * RUN, -n * RISE)
+            ctx.line_to(n * RUN, -lv(n - 1) * RISE)
+            ctx.line_to(n * RUN, -lv(n) * RISE)
         xe = nmax * RUN
-        ye = -(nmax - 1) * RISE
+        ye = -lv(nmax - 1) * RISE
         ctx.line_to(xe, ye)
         ctx.line_to(xe, ye + SLAB + RISE)
-        ctx.line_to(nmin * RUN, -nmin * RISE + RISE + SLAB + RISE)
+        ctx.line_to(nmin * RUN, -lv(nmin) * RISE + RISE + SLAB + RISE)
         ctx.close_path()
         ctx.set_source(side_pat)
         ctx.fill_preserve()
         ctx.set_source_rgba(0.0, 0.0, 0.0, 0.42)
         ctx.fill()
         # friso dourado ao longo da laje
-        ctx.move_to(nmin * RUN, -nmin * RISE + SLAB * 0.86 + RISE)
+        ctx.move_to(nmin * RUN, -lv(nmin) * RISE + SLAB * 0.86 + RISE)
         ctx.line_to(xe, ye + SLAB * 0.86)
         ctx.set_line_width(3)
         ctx.set_source_rgba(0.80, 0.60, 0.32, 0.30 * light)
         ctx.stroke()
-        ctx.move_to(nmin * RUN, -nmin * RISE + SLAB + RISE + RISE)
+        ctx.move_to(nmin * RUN, -lv(nmin) * RISE + SLAB + RISE + RISE)
         ctx.line_to(xe, ye + SLAB + RISE)
         ctx.set_line_width(2)
         ctx.set_source_rgba(0.80, 0.60, 0.32, 0.18 * light)
         ctx.stroke()
         # arestas da frente dos degraus (contorno subtil do perfil)
-        ctx.move_to(nmin * RUN, -(nmin - 1) * RISE)
+        ctx.move_to(nmin * RUN, -lv(nmin - 1) * RISE)
         for n in range(nmin, nmax):
-            ctx.line_to(n * RUN, -(n - 1) * RISE)
-            ctx.line_to(n * RUN, -n * RISE)
+            ctx.line_to(n * RUN, -lv(n - 1) * RISE)
+            ctx.line_to(n * RUN, -lv(n) * RISE)
         ctx.set_line_width(1.5)
         ctx.set_source_rgba(1.0, 0.85, 0.6, 0.16 * light)
         ctx.stroke()
@@ -330,7 +338,7 @@ class Stairs:
         for n in range(nmin, nmax):
             for k in (0.25, 0.75):
                 bx = (n + k) * RUN + DX * 0.97
-                by = -n * RISE + DY * 0.97
+                by = -lv(n) * RISE + DY * 0.97
                 g = cairo.LinearGradient(bx - 6, 0, bx + 6, 0)
                 g.add_color_stop_rgb(0, 0.06, 0.055, 0.06)
                 g.add_color_stop_rgb(0.4, 0.26, 0.23, 0.22)
@@ -344,7 +352,7 @@ class Stairs:
                 ctx.close_path()
                 ctx.fill()
         # corrimão
-        xa, ya = nmin * RUN + DX * 0.97, -nmin * RISE + DY * 0.97 - hgt
+        xa, ya = nmin * RUN + DX * 0.97, -lv(nmin) * RISE + DY * 0.97 - hgt
         xb, yb = nmax * RUN + DX * 0.97, -nmax * RISE + DY * 0.97 - hgt
         ctx.move_to(xa, ya)
         ctx.line_to(xb, yb)
@@ -604,7 +612,7 @@ class StairsV(Stairs):
             z0, z1 = WD * 0.16, WD * 0.84
             for n in range(nmin, nmax):
                 xa, xb = n * RUN, (n + 1) * RUN
-                yt, yb = -n * RISE, -(n - 1) * RISE
+                yt, yb = -lv(n) * RISE, -lv(n - 1) * RISE
                 # espelho
                 ctx.move_to(xa + z0 * DX, yb + z0 * DY)
                 ctx.line_to(xa + z0 * DX, yt + z0 * DY)
@@ -642,7 +650,7 @@ class StairsV(Stairs):
         elif self.kind == "cream":
             for n in range(nmin, nmax):
                 xa = n * RUN
-                yt = -n * RISE
+                yt = -lv(n) * RISE
                 ctx.move_to(xa, yt + 3)
                 ctx.line_to(xa + WD * DX, yt + 3 + WD * DY)
                 ctx.set_line_width(3)
@@ -653,7 +661,7 @@ class StairsV(Stairs):
             ctx.set_operator(cairo.OPERATOR_ADD)
             for n in range(nmin, nmax):
                 xa = n * RUN
-                yt, yb = -n * RISE, -(n - 1) * RISE
+                yt, yb = -lv(n) * RISE, -lv(n - 1) * RISE
                 # tira de luz quente por baixo do nariz (no topo do espelho)
                 ctx.move_to(xa, yt + 4)
                 ctx.line_to(xa + WD * DX, yt + 4 + WD * DY)
@@ -684,7 +692,7 @@ class StairsV(Stairs):
         side_pat = self._pat(self.marble_dark, 0, 0, (1, 0), (0, 1), 1.3)
         for n in range(nmax, nmin - 1, -1):
             xa, xb = n * RUN - gap * 0.5, (n + 1) * RUN - gap
-            yt = -n * RISE
+            yt = -lv(n) * RISE
             # brilho quente por baixo do bloco (a flutuar)
             ctx.save()
             ctx.translate(xa + RUN * 0.5 + DX * 0.5, yt + BH + 40 + DY * 0.5)
