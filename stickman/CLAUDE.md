@@ -297,7 +297,10 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (`hover_pt`), ele abranda (`TEMPT_V`), olha e quase cede (`tempt_pose`: mão a ir ao telemóvel, a olhar para o
   ecrã com a contagem a descer a cada batida, bocejo ao lado da cama, mão na alavanca da slot, corações e likes a
   rodar à volta dele), **abana a cabeça** (recusa) e só então reage com um golpe. Regra: preferir menos tentações
-  bem lidas a muitas rápidas. **Final obrigatório**: depois de atirar a Distraction escada
+  bem lidas a muitas rápidas.
+- **v4 (pedido do dono)**: **final curto** para não perder retenção: logo depois de atirar a Distraction (29,23 s)
+  sobe a correr para o topo, entra na luz na batida (30,68 s) e o vídeo corta ~0,7 s depois (31,41 s). Nada de
+  segundos parados no fim. **Final obrigatório**: depois de atirar a Distraction escada
   abaixo, a Discipline **chega ao topo** (patamar: `stage.TOP` deixa a escadaria plana a partir de um degrau) e
   entra num **foco de luz dourado** que já se vê à espera e acende de vez na batida forte (32,13 s); fica de pé a
   olhar para a luz até ao fim (sem loop). Referência do dono em `ref/distraction/` (frames + vídeo).

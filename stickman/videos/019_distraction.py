@@ -33,7 +33,7 @@ from lib2 import stage as ST  # noqa: E402
 from lib2.stage import RISE, RUN  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
-VER = "distraction_v3"
+VER = "distraction_v4"
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 HANDLE = "@ThePsychArena"
 BG = os.environ.get("BG", "palace")
@@ -47,7 +47,7 @@ def beat(k):
     return DROP + k * PER
 
 
-NFR = int(round(beat(27) * FPS))      # 34,31 s (acaba na batida forte)
+NFR = int(round(beat(23) * FPS))      # 31,41 s (v4: final curto, acaba na batida forte)
 DUR = NFR / FPS
 
 GIRL1 = dict(rig.WHITE, light=(1.0, 0.86, 0.88), dark=(0.70, 0.50, 0.58), ponytail=True,
@@ -66,8 +66,7 @@ SPEED_KEYS = [(0.0, 1.6), (0.7, TEMPT_V), (2.7, TEMPT_V), (3.15, 1.3), (3.5, BAS
               (10.5, 1.5), (10.9, 0.15), (11.75, 0.15), (12.05, 2.4), (13.25, 2.2), (13.6, 0.15), (14.45, 0.05),
               (14.62, 0.8), (14.95, 2.6), (15.9, 1.2), (16.25, 0.3), (18.2, 0.3), (18.55, 2.2), (19.5, 1.4),
               (20.0, 2.4), (20.9, TEMPT_V), (22.45, TEMPT_V), (22.85, BASE_V), (23.7, TEMPT_V), (26.05, TEMPT_V),
-              (26.5, 2.4), (27.6, 2.1), (28.1, 0.5), (28.7, 0.25), (29.3, 0.6), (29.8, 2.4), (31.6, 2.1),
-              (32.15, 0.9), (32.75, 0.0), (DUR, 0.0)]
+              (26.5, 2.4), (27.6, 2.1), (28.1, 0.5), (28.7, 0.25), (29.3, 0.8), (29.55, 3.0), (30.15, 2.8), (30.5, 1.0), (30.85, 0.0), (DUR, 0.0)]
 _vf = pchip(SPEED_KEYS)
 _tt = np.linspace(0, DUR, 4001)
 _vv = np.array([_vf(t) for t in _tt])
@@ -83,9 +82,9 @@ def S(t):
 
 
 # topo da escadaria: o último degrau chega aos ~31,4 s; depois um patamar com o foco de luz dourado
-ST.TOP = int(math.floor(S(beat(23)) + 0.6))
+ST.TOP = int(math.floor(S(30.1) + 0.3))
 S_STOP = S(DUR)
-T_TOP = beat(24)                       # entra no foco de luz (32,13 s, batida forte)
+T_TOP = beat(22)                       # entra no foco de luz (30,68 s, batida)
 
 
 # ---------------------------------------------------------------- roteiro (eventos)
@@ -369,10 +368,10 @@ def disc_pose(t):
         p = tempt_pose(p, t, e)
     for e in near_events(t, 0.8, 1.2):
         p = act_pose(p, t, e)
-    k = ramp(t, 32.35, 33.0)
+    k = ramp(t, T_TOP - 0.05, T_TOP + 0.4)
     if k > 0:
         p = rig.blend(p, stand_pose(p), k)
-        p["py"] += 2.0 * math.sin((t - 33.0) * 2.2) * k
+        p["py"] += 2.0 * math.sin((t - T_TOP) * 2.2) * k
     return p
 
 
@@ -1229,7 +1228,7 @@ def pulse(t):
     return math.exp(-ph * PER / 0.14)
 
 
-STRONG = [B(-16), B(-11), B(-7), B(-4), B(0), B(5), B(7), B(11), B(16), B(20), B(24)]
+STRONG = [B(-16), B(-11), B(-7), B(-4), B(0), B(5), B(7), B(11), B(16), B(20), B(22)]
 
 
 def cam_at(t):
@@ -1252,7 +1251,7 @@ def cam_at(t):
                     amp = 3
                 sx += amp * M.wobble(dt, 9, 9)
                 sy += amp * 0.7 * M.wobble(dt + 0.05, 8, 9)
-    ke = ramp(tl, 30.2, 32.6)
+    ke = ramp(tl, 28.9, 30.6)
     z -= 0.16 * ke
     roll = 0.006 * math.sin(2 * math.pi * t / DUR * 3) * (1 - ke)
     up = 120 * zj + 120 * ke
@@ -1550,9 +1549,7 @@ SHEET_T_OLD = [0.0, 0.85, 2.30, 3.78, 5.30, 5.60, 6.75, 7.40, 8.60, 9.60, 10.34,
            28.50, 29.25, 30.6, 31.45, 32.0, 32.4, 33.0, 33.98, 34.25]
 
 
-SHEET_T = [0.3, 0.6, 1.5, 2.6, 3.08, 3.6, 4.3, 5.3, 6.3, 6.71, 7.9, 8.6, 9.4, 9.62, 10.6, 11.3, 11.79, 13.8,
-           14.75, 15.9, 16.6, 17.6, 18.33, 19.5, 19.78, 20.9, 21.6, 22.69, 23.9, 24.8, 25.9, 26.32, 27.1, 28.2,
-           28.5, 29.23, 30.4, 31.4, 32.13, 32.8, 33.6, 34.25]
+SHEET_T = [0.3, 1.5, 3.08, 5.3, 6.71, 8.6, 9.62, 11.3, 11.79, 13.8, 14.75, 16.6, 18.33, 19.78, 21.6, 22.69, 24.8, 26.32, 27.1, 28.2, 28.5, 29.0, 29.23, 29.6, 29.9, 30.2, 30.5, 30.68, 30.9, 31.1, 31.25, 31.38]
 
 
 def main():

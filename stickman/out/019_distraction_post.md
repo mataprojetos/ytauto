@@ -1,7 +1,7 @@
 # Stickman #019 · Discipline vs Distraction: texto para publicar
 
-Vídeo: `out/distraction_v3.mp4` (sem áudio) · pré-visualização: `out/distraction_v3_preview_musica.mp4` ·
-folha: `out/distraction_v3_folha.jpg`
+Vídeo: `out/distraction_v4.mp4` (sem áudio) · pré-visualização: `out/distraction_v4_preview_musica.mp4` ·
+folha: `out/distraction_v4_folha.jpg`
 
 ## Título (97 caracteres)
 Distraction never stops throwing. Neither should you stop climbing. 🔥 #discipline #mindset #focus
@@ -21,4 +21,4 @@ discipline vs distraction, discipline, distraction, focus, stay focused, self di
 Distraction never runs out of things to throw. Discipline isn't winning every fight. It's refusing to stop climbing while you fight.
 
 ## Música
-Na app: **X-COOL**, a começar no **0** (segundo 0:00). O drop da música cai aos 14,70 s, quando a Discipline atravessa a onda. O vídeo acaba no topo, no foco de luz dourado (34,3 s).
+Na app: **X-COOL**, a começar no **0** (segundo 0:00). O drop da música cai aos 14,70 s, quando a Discipline atravessa a onda. O vídeo acaba no topo, no foco de luz dourado (31,4 s).
