@@ -1,7 +1,7 @@
 # Stickman #019 · Discipline vs Distraction: texto para publicar
 
 Vídeo: `out/distraction_v4.mp4` (sem áudio) · pré-visualização: `out/distraction_v4_preview_musica.mp4` ·
-folha: `out/distraction_v4_folha.jpg`
+folha: `out/distraction_v4_folha.jpg` · capa: `out/019_thumb.jpg`
 
 ## Título (97 caracteres)
 Distraction never stops throwing. Neither should you stop climbing. 🔥 #discipline #mindset #focus
