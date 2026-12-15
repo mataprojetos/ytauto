@@ -1,16 +1,15 @@
 """Stickman #019 · "DISCIPLINE vs DISTRACTION" — primeiro vídeo do ESTILO 2 (natural), `lib2/`.
 
-A DISCIPLINE (boneco branco) sobe uma escadaria infinita num palácio escuro. Uns degraus acima, a DISTRACTION
-(roxo) sobe de costas e atira-lhe uma tentação nova a cada 2 batidas da X-COOL; a Discipline rebenta/afasta cada
-uma sem parar de subir (tropeça na cama e continua). 13,25-14,6 s a Distraction junta tudo numa onda gigante
-(pausa da música, quase parado); DROP 14,70 s: a Discipline atravessa a onda e rebenta uma tentação por batida;
-~30 s a Distraction salta-lhe em cima e é atirada escadas abaixo; luz dourada; a Distraction reaparece no topo e o
-último frame é o frame 0 (loop).
-
-X-COOL a começar no 0 (drop da música 14,69 s). Sem áudio no ficheiro final.
+Roteiro aprovado pelo dono (out/019_distraction_roteiro.md), 34,31 s, X-COOL a começar no 0 (82,6 BPM, drop 14,70 s).
+A DISCIPLINE (branco) sobe uma escadaria infinita num palácio; a DISTRACTION (vermelha) uns degraus acima apresenta-lhe
+uma tentação numa batida e a Discipline desfaz-se dela na batida seguinte, sempre com um golpe diferente, sem parar de
+subir. Pausa 13,4-14,6: a Distraction junta tudo numa onda; DROP: salto com gancho através da onda; depois uma por
+batida; 29,95 a Distraction salta-lhe em cima, 31,41 projeção por cima do ombro, 32,13 rebola escada abaixo, luz
+dourada; 33,95 reaparece no topo de telemóvel no ar = frame 0 (loop).
 
     python3 stickman/videos/019_distraction.py                    # -> out/distraction_v1.mp4 + preview + folha
     python3 stickman/videos/019_distraction.py --frames 1.0,2.3 --dump DIR
+    python3 stickman/videos/019_distraction.py --sheet            # só a folha de controlo
 """
 import argparse
 import math
@@ -35,7 +34,6 @@ from lib2.stage import RISE, RUN  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
 VER = "distraction_v1"
-OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 HANDLE = "@ThePsychArena"
 BG = os.environ.get("BG", "palace")
@@ -43,27 +41,29 @@ BG = os.environ.get("BG", "palace")
 BPM = 82.6
 PER = 60.0 / BPM
 DROP = 14.70
-DUR = DROP + 33 * PER          # 38,67 s (fecha numa batida)
-NFR = int(round(DUR * FPS))
-DUR = NFR / FPS
 
 
 def beat(k):
     return DROP + k * PER
 
 
+NFR = int(round(beat(27) * FPS))      # 34,31 s (acaba na batida forte)
+DUR = NFR / FPS
+
 GIRL1 = dict(rig.WHITE, light=(1.0, 0.86, 0.88), dark=(0.70, 0.50, 0.58), ponytail=True,
              dress=(0.90, 0.28, 0.52), hair=(0.30, 0.18, 0.14))
 GIRL2 = dict(rig.WHITE, light=(0.98, 0.88, 0.78), dark=(0.66, 0.52, 0.44), ponytail=True,
              dress=(0.30, 0.65, 0.95), hair=(0.85, 0.65, 0.30))
 DIST = dict(rig.RED, eyes=True, eye=(1.0, 0.92, 0.55))
+A_ = rig.arm
+B = beat
 
 # ---------------------------------------------------------------- velocidade da subida (degraus/s)
-BASE_V = 2.45
-SPEED_KEYS = [(0.0, BASE_V), (6.55, BASE_V), (6.75, 0.5), (7.25, 0.9), (7.6, BASE_V),
-              (10.25, BASE_V), (10.6, 0.55), (11.75, 0.45), (11.95, BASE_V * 1.15), (12.6, BASE_V),
-              (13.2, BASE_V), (13.6, 0.35), (14.45, 0.15), (14.62, 1.0), (14.9, BASE_V * 1.25),
-              (16.0, BASE_V * 1.1), (29.6, BASE_V * 1.1), (30.4, 0.6), (31.0, 0.5), (31.6, BASE_V),
+BASE_V = 2.35
+SPEED_KEYS = [(0.0, BASE_V), (6.6, BASE_V), (6.78, 0.35), (7.30, 0.5), (7.75, BASE_V),
+              (10.9, BASE_V), (11.15, 0.12), (11.72, 0.12), (12.0, BASE_V * 1.15), (12.6, BASE_V),
+              (13.25, BASE_V), (13.6, 0.15), (14.45, 0.05), (14.62, 0.8), (14.95, BASE_V * 1.25),
+              (16.0, BASE_V * 1.1), (29.9, BASE_V), (30.5, 0.6), (31.3, 0.25), (31.9, 0.6), (32.5, BASE_V),
               (DUR, BASE_V)]
 _vf = pchip(SPEED_KEYS)
 _tt = np.linspace(0, DUR, 4001)
@@ -72,269 +72,392 @@ _raw = np.concatenate([[0], np.cumsum((_vv[1:] + _vv[:-1]) / 2 * np.diff(_tt))])
 S0 = 40.0
 S_END = 2 * round(_raw[-1] / 2)
 _raw *= S_END / _raw[-1]
-
-
-def S(t):
-    """Degraus subidos pela Discipline (s(DUR) - s(0) é par -> o ciclo da passada fecha no loop)."""
-    return S0 + float(np.interp(t % DUR, _tt, _raw))
-
-
 GAP = 5.0
 
 
-# ---------------------------------------------------------------- eventos (tentações)
-def _ev(kind, k, act, side="n", **kw):
-    d = dict(kind=kind, th=beat(k), act=act, side=side)
+def S(t):
+    """Degraus subidos pela Discipline (S(DUR)-S(0) é par -> a passada fecha no loop)."""
+    return S0 + float(np.interp(t % DUR, _tt, _raw))
+
+
+# ---------------------------------------------------------------- roteiro (eventos)
+# kind = objeto/tentação; tp = batida em que a Distraction o apresenta; th = batida do golpe; act = habilidade;
+# dact = gesto da Distraction; mode = como chega (throw/slide/land/roll/summon/swarm/ghost).
+def ev(kind, tp, th, act, dact="throw", mode="throw", **kw):
+    d = dict(kind=kind, tp=tp, th=th, act=act, dact=dact, mode=mode)
     d.update(kw)
     return d
 
 
 EVENTS = [
-    _ev("phone", -19, "swat", tr=0.35),
-    _ev("tv", -17, "punch", side="n"),
-    _ev("burger", -15, "kick"),
-    _ev("controller", -13, "upper", side="f"),
-    _ev("bed", -11, "trip"),
-    _ev("girls", -9, "free"),
-    _ev("door", -7, "kick"),
-    _ev("ghosts", -5, "burst"),
-    _ev("slot", -3, "punch", side="f"),
-    _ev("wave", 0, "upper", side="n"),
-    # depois do drop: uma por batida
-    _ev("drinks", 1, "kick"),
-    _ev("cart", 2, "kick"),
-    _ev("hearts", 3, "punch", side="n"),
-    _ev("likes", 4, "swat"),
-    _ev("phone", 5, "punch", side="f"),
-    _ev("tv", 6, "kick"),
-    _ev("controller", 7, "punch", side="n"),
-    _ev("burger", 8, "upper", side="f"),
-    _ev("slot", 9, "kick"),
-    _ev("hearts", 10, "swat"),
-    _ev("ghosts2", 11, "burst"),
-    _ev("drinks", 12, "punch", side="n"),
-    _ev("cart", 13, "kick"),
-    _ev("phone", 14, "swat"),
-    _ev("likes", 15, "punch", side="f"),
-    _ev("controller", 16, "kick"),
-    _ev("tv", 17, "punch", side="n"),
-    _ev("burger", 18, "punch", side="f"),
-    _ev("jump", 21, "throw"),
+    ev("phone", B(-20), B(-19), "swat", carry=0.55, out="knock"),
+    ev("tv", B(-18), B(-17), "punch", side="n", out="shatter"),
+    ev("burger", B(-16), B(-15), "kick", out="layers"),
+    ev("controller", B(-14), B(-13), "catch", out="crush"),
+    ev("bed", B(-12), B(-11), "trip", dact="push", mode="slide", t2=B(-10)),
+    ev("girls", B(-9), B(-7), "free", dact="snap", mode="summon"),
+    ev("door", B(-8), B(-6), "sidekick", dact="snap2", mode="summon"),
+    ev("ghosts", B(-5), B(-4), "burst", dact="snap", mode="summon"),
+    ev("slot", B(-3), B(-2), "upper", dact="toss", mode="land", side="f", out="launch"),
+    ev("wave", 13.30, B(0), "jumpupper", dact="gather", mode="wave"),
+    ev("drinks", B(0), B(3), "spinkick", dact="none", mode="fall", out="flip"),
+    ev("cart", B(4), B(7), "stopkick", dact="push", mode="roll", t1=B(5), out="return"),
+    ev("hearts", B(8), B(11), "jabs", dact="blow", mode="swarm", hits=[B(9), B(9.5), B(10), B(11)]),
+    ev("phone", B(11), B(12), "elbow", out="shatter"),
+    ev("tv", B(12), B(13), "headbutt", out="shatter"),
+    ev("controller", B(13), B(14), "sidekick", out="shatter"),
+    ev("burger", B(14), B(15), "knee", out="layers"),
+    ev("slot", B(15), B(16), "hammer", out="coins"),
+    ev("hearts1", B(16), B(17), "backfist", out="pop"),
+    ev("fear", B(17), B(18), "walk", dact="snap", mode="ghost"),
+    ev("doubt", B(18), B(19), "shoulder", dact="snap", mode="ghost"),
+    ev("jump", B(21), B(23), "judo", dact="jump", mode="jump", t_slam=B(24)),
 ]
 for i, e in enumerate(EVENTS):
     e["id"] = i
-    if "tr" not in e:
-        lead = 0.62 if e["th"] < DROP else 0.48
-        e["tr"] = e["th"] - lead
-    e["throw"] = e["kind"] in ("phone", "tv", "burger", "controller", "slot", "drinks", "hearts", "likes")
+    e.setdefault("side", "n")
+    e.setdefault("carry", 0.34)
+    e.setdefault("out", "")
+
+THROWN = ("phone", "tv", "burger", "controller", "slot", "hearts1")
 
 
-def near_events(t, a=1.6, b=2.2):
+def near_events(t, a=2.3, b=2.4):
+    """Eventos à volta de t (com cópias a ±DUR para o loop)."""
     out = []
     for e in EVENTS:
         for off in (0.0, DUR, -DUR):
-            th = e["th"] + off
-            if th - a - 1.0 <= t <= th + b:
+            t0 = min(e["tp"], e["th"]) + off - e.get("carry", 0.34) - 0.4
+            t1 = max(e["th"], e.get("t_slam", 0.0)) + off
+            if t0 - a <= t <= t1 + b:
                 ee = dict(e)
-                ee["th"], ee["tr"] = th, e["tr"] + off
+                for k in ("tp", "th", "t1", "t2", "t_slam"):
+                    if k in e:
+                        ee[k] = e[k] + off
+                if "hits" in e:
+                    ee["hits"] = [h + off for h in e["hits"]]
                 out.append(ee)
     return out
 
 
-# ---------------------------------------------------------------- poses
-def disc_base(t):
-    return M.climb(S(t))
-
-
-def _strike(p, t, e):
-    th, act, side = e["th"], e["act"], e["side"]
-    if act in ("punch", "upper"):
-        k_pre = ramp(t, th - 0.26, th - 0.11) * (1 - ramp(t, th - 0.11, th - 0.02))
-        k_hit = M.back_out((t - (th - 0.11)) / 0.11) if t >= th - 0.11 else 0.0
-        k_hit *= 1 - ramp(t, th + 0.14, th + 0.42)
-        p = rig.blend(p, M.windup(side), k_pre)
-        p = rig.blend(p, M.punch(side) if act == "punch" else M.uppercut(side), k_hit)
-        p["head"] += 0.08 * M.wobble(t - th, 4.0, 6.0)
-    elif act == "swat":
-        k_pre = ramp(t, th - 0.28, th - 0.10) * (1 - ramp(t, th - 0.10, th))
-        k_hit = (M.back_out((t - (th - 0.10)) / 0.12) if t >= th - 0.10 else 0.0) * (1 - ramp(t, th + 0.18, th + 0.5))
-        p = rig.blend(p, M.swat_start(), k_pre)
-        p = rig.blend(p, M.swat_end(), k_hit)
-    elif act == "kick":
-        if th - 0.24 <= t <= th + 0.45:
-            if t < th:
-                k = (t - (th - 0.24)) / 0.24
-            elif t < th + 0.1:
-                k = 1.0
-            else:
-                k = 1 - (t - th - 0.1) / 0.35
-                k = 0.5 + 0.5 * k if k > 0 else 0.0
-                k = max(0.0, k) if t < th + 0.45 else 0.0
-            p = M.kick_leg(p, k)
-            g = rig.arm(0.5, 1.7)
-            p = rig.blend(p, dict(hnx=g[0], hny=g[1], hfx=g[0] - 6, hfy=g[1], fist_n=1, fist_f=1),
-                          ramp(t, th - 0.24, th - 0.1) * (1 - ramp(t, th + 0.15, th + 0.45)))
-    elif act == "trip":
-        k = ramp(t, th - 0.02, th + 0.14) * (1 - ramp(t, th + 0.42, th + 0.85))
-        p = rig.blend(p, M.trip_fall(), k)
-        p["py"] += 22 * k
-    elif act == "free":
-        # puxado pelo braço (raparigas) e depois solta-se com um esticão
-        tg = th - 0.9
-        k = ramp(t, tg, tg + 0.15) * (1 - ramp(t, th - 0.05, th + 0.02))
-        a = rig.arm(1.35, 0.1)
-        p = rig.blend(p, dict(hnx=a[0] + 6 * math.sin(t * 9), hny=a[1], lean=0.02, head=-0.1), k)
-        k2 = ramp(t, th - 0.05, th + 0.05) * (1 - ramp(t, th + 0.3, th + 0.6))
-        p = rig.blend(p, M.flex_burst(), k2)
-    elif act == "burst":
-        tg = th - 1.15
-        k = ramp(t, tg, tg + 0.2) * (1 - ramp(t, th - 0.06, th))
-        p = rig.blend(p, M.strain(), k)
-        p["py"] += 6 * k * abs(math.sin(t * 7))
-        k2 = ramp(t, th - 0.06, th + 0.04) * (1 - ramp(t, th + 0.3, th + 0.6))
-        p = rig.blend(p, M.flex_burst(), k2)
-    elif act == "throw":
-        # agarra a Distraction no ar e atira-a por cima do ombro (escadas abaixo)
-        k = ramp(t, th - 0.35, th - 0.05) * (1 - ramp(t, th + 0.35, th + 0.75))
-        up = rig.arm(2.6, 0.4)
-        p = rig.blend(p, dict(hnx=up[0], hny=up[1], hfx=up[0] - 10, hfy=up[1] + 6, lean=0.25, head=-0.4,
-                              fist_n=1, fist_f=1), k)
-        k2 = ramp(t, th + 0.05, th + 0.3) * (1 - ramp(t, th + 0.45, th + 0.9))
-        back = rig.arm(-2.4, 0.3)
-        p = rig.blend(p, dict(hnx=back[0], hny=back[1], hfx=back[0], hfy=back[1] + 8, lean=-0.25, head=-0.2), k2)
+# ---------------------------------------------------------------- poses da Discipline
+def strike(p, t, th, pre, hit, a_pre=0.24, a_hit=0.10, hold=0.10, rel=0.30):
+    """Antecipação -> golpe (com overshoot) -> segura -> volta ao ciclo."""
+    if t < th - a_pre or t > th + hold + rel:
+        return p
+    k_pre = ramp(t, th - a_pre, th - a_hit) * (1 - ramp(t, th - a_hit, th - a_hit * 0.3))
+    k_hit = M.back_out((t - (th - a_hit)) / a_hit, 1.4) if t >= th - a_hit else 0.0
+    k_hit = min(k_hit, 1.15) * (1 - ramp(t, th + hold, th + hold + rel))
+    if pre:
+        p = rig.blend(p, pre, k_pre)
+    p = rig.blend(p, hit, clamp(k_hit, 0, 1.15))
     return p
 
 
-def wave_pose(p, t):
-    """Antes do drop: quase parado, olha para cima e prepara-se (agacha) para saltar contra a onda."""
-    k = ramp(t, 13.2, 13.7) * (1 - ramp(t, DROP + 0.1, DROP + 0.5))
-    p = rig.blend(p, M.look_up(), k)
-    kc = ramp(t, 14.05, 14.55) * (1 - ramp(t, DROP - 0.06, DROP + 0.02))
-    p["py"] += 18 * kc
-    p["lean"] += 0.25 * kc
+GUARD = A_(0.35, 1.9)
+P_ELBOW = dict(lean=0.45, head=-0.25, hnx=A_(1.75, 2.75)[0], hny=A_(1.75, 2.75)[1], hfx=GUARD[0], hfy=GUARD[1],
+               fist_n=1, fist_f=1)
+P_ELBOW_PRE = dict(lean=0.05, hnx=A_(-0.6, 2.4)[0], hny=A_(-0.6, 2.4)[1], fist_n=1)
+P_HEAD = dict(lean=0.78, head=0.30, hnx=A_(-0.7, 0.4)[0], hny=A_(-0.7, 0.4)[1], hfx=A_(-0.6, 0.5)[0],
+              hfy=A_(-0.6, 0.5)[1])
+P_HEAD_PRE = dict(lean=-0.12, head=-0.35)
+P_HAMMER_PRE = dict(lean=-0.05, head=-0.3, hnx=A_(2.95, 0.5)[0], hny=A_(2.95, 0.5)[1], hfx=A_(2.85, 0.6)[0],
+                    hfy=A_(2.85, 0.6)[1], fist_n=1, fist_f=1)
+P_HAMMER = dict(lean=0.62, head=-0.1, hnx=A_(1.05, 0.15)[0], hny=A_(1.05, 0.15)[1], hfx=A_(1.0, 0.2)[0],
+                hfy=A_(1.0, 0.2)[1], fist_n=1, fist_f=1)
+P_BACKFIST_PRE = dict(lean=0.1, head=-0.1, hnx=A_(0.7, 2.6)[0] - 12, hny=A_(0.7, 2.6)[1], fist_n=1)
+P_BACKFIST = dict(lean=0.18, head=-0.15, hnx=A_(1.75, -0.15)[0], hny=A_(1.75, -0.15)[1], fist_n=1)
+P_SHOULDER = dict(lean=0.85, head=-0.30, hnx=A_(0.2, 2.2)[0], hny=A_(0.2, 2.2)[1], hfx=A_(0.1, 2.3)[0],
+                  hfy=A_(0.1, 2.3)[1], fist_n=1, fist_f=1)
+P_CLAP_PRE = dict(lean=0.1, hnx=A_(2.5, 0.1)[0], hny=A_(2.5, 0.1)[1], hfx=A_(0.5, 0.1)[0], hfy=A_(0.5, 0.1)[1])
+P_CLAP = dict(lean=0.32, head=-0.2, hnx=A_(1.55, 0.05)[0], hny=A_(1.55, 0.05)[1] - 4, hfx=A_(1.5, 0.05)[0],
+              hfy=A_(1.5, 0.05)[1] + 6)
+P_CATCH = dict(lean=0.15, head=-0.45, hnx=A_(2.15, 0.12)[0], hny=A_(2.15, 0.12)[1])
+P_CRUSH = dict(lean=0.25, head=-0.15, hnx=A_(1.35, 1.55)[0], hny=A_(1.35, 1.55)[1], fist_n=1)
+P_LOOKUP = dict(head=-0.6, lean=-0.05)
+P_READY = dict(lean=0.0, head=-0.75, hnx=A_(2.8, 0.25)[0], hny=A_(2.8, 0.25)[1], hfx=A_(2.7, 0.35)[0],
+               hfy=A_(2.7, 0.35)[1])
+P_JUDO = dict(lean=0.55, head=0.1, hnx=A_(-2.5, 0.3)[0], hny=A_(-2.5, 0.3)[1], hfx=A_(-2.4, 0.4)[0],
+              hfy=A_(-2.4, 0.4)[1], fist_n=1, fist_f=1)
+
+
+def knee_leg(p, k):
+    out = dict(p)
+    tgt = rig.leg(1.95, 2.45)
+    out["fnx"] = lerp(p["fnx"], tgt[0], k)
+    out["fny"] = lerp(p["fny"], tgt[1], k)
+    out["tn"] = lerp(p["tn"], 0.7, k)
+    return out
+
+
+def act_pose(p, t, e):
+    th, act, side = e["th"], e["act"], e["side"]
+    if act == "punch":
+        p = strike(p, t, th, M.windup(side), M.punch(side))
+    elif act == "upper":
+        p = strike(p, t, th, M.windup(side), M.uppercut(side))
+    elif act == "swat":
+        p = strike(p, t, th, M.swat_start(), M.swat_end(), a_pre=0.28, a_hit=0.11, rel=0.35)
+    elif act in ("kick", "sidekick", "spinkick"):
+        high = dict(kick=0.0, sidekick=0.25, spinkick=0.55)[act]
+        if th - 0.26 <= t <= th + 0.5:
+            if t < th:
+                k = (t - (th - 0.26)) / 0.26
+            elif t < th + 0.1:
+                k = 1.0
+            else:
+                k = max(0.0, 1 - (t - th - 0.1) / 0.38)
+            p = M.kick_leg(p, k, high)
+            p = rig.blend(p, dict(hnx=GUARD[0], hny=GUARD[1], hfx=GUARD[0] - 6, hfy=GUARD[1], fist_n=1, fist_f=1),
+                          ramp(t, th - 0.26, th - 0.1) * (1 - ramp(t, th + 0.15, th + 0.45)))
+            if act == "sidekick":
+                p["lean"] -= 0.25 * ramp(t, th - 0.15, th) * (1 - ramp(t, th + 0.1, th + 0.4))
+            if act == "spinkick":
+                # giro: o tronco enrola para trás antes de soltar
+                p["lean"] -= 0.4 * ramp(t, th - 0.26, th - 0.12) * (1 - ramp(t, th - 0.12, th))
+                p["head"] -= 0.3 * ramp(t, th - 0.2, th) * (1 - ramp(t, th + 0.1, th + 0.4))
+    elif act == "catch":
+        p = strike(p, t, th, None, P_CATCH, a_pre=0.2, a_hit=0.14, hold=0.06, rel=0.12)
+        k = ramp(t, th + 0.06, th + 0.18) * (1 - ramp(t, th + 0.45, th + 0.7))
+        p = rig.blend(p, P_CRUSH, k)
+        if k > 0:
+            p["hny"] += 3 * math.sin(t * 70) * k
+            p["fist_n"] = k
+    elif act == "trip":
+        k = ramp(t, th - 0.02, th + 0.14) * (1 - ramp(t, th + 0.40, th + 0.62))
+        p = rig.blend(p, M.trip_fall(), k)
+        p["py"] += 20 * k
+        # salto por cima da cama (mãos na cama) na batida seguinte
+        t2 = e["t2"]
+        kv = ramp(t, t2 - 0.25, t2 - 0.05) * (1 - ramp(t, t2 + 0.25, t2 + 0.45))
+        hands = A_(1.0, 0.1)
+        p = rig.blend(p, dict(hnx=hands[0], hny=hands[1], hfx=hands[0] - 6, hfy=hands[1] + 4, lean=0.55, head=-0.3), kv)
+        hop = math.sin(math.pi * clamp((t - (t2 - 0.12)) / 0.42)) if t2 - 0.12 < t < t2 + 0.30 else 0.0
+        p["py"] -= 46 * hop
+        if hop > 0:
+            for key in ("fny", "ffy"):
+                p[key] -= 34 * hop
+    elif act == "free":
+        tg = e["tp"] + 0.15
+        k = ramp(t, tg, tg + 0.2) * (1 - ramp(t, th - 0.08, th))
+        a = A_(1.45, 0.05)
+        p = rig.blend(p, dict(hnx=a[0] + 5 * math.sin(t * 11), hny=a[1], lean=0.0, head=0.05), k)
+        p["lean"] -= 0.12 * k
+        # gira e solta o braço: puxa-o para cima e para trás
+        p = strike(p, t, th, None, dict(hnx=A_(-2.6, 0.6)[0], hny=A_(-2.6, 0.6)[1], lean=0.3, head=-0.1, fist_n=1),
+                   a_hit=0.1, hold=0.08, rel=0.3)
+    elif act == "burst":
+        tg = e["tp"]
+        k = ramp(t, tg, tg + 0.15) * (1 - ramp(t, th - 0.06, th))
+        p = rig.blend(p, M.strain(), k)
+        p["py"] += 6 * k * abs(math.sin(t * 9))
+        p = strike(p, t, th, None, M.flex_burst(), a_hit=0.07, hold=0.15, rel=0.35)
+    elif act == "jumpupper":
+        k = ramp(t, 13.45, 13.9) * (1 - ramp(t, th - 0.2, th))
+        p = rig.blend(p, P_LOOKUP, k)
+        kc = ramp(t, 14.0, th - 0.12) * (1 - ramp(t, th - 0.12, th - 0.02))
+        p["py"] += 22 * kc
+        p["lean"] += 0.3 * kc
+        p = strike(p, t, th, None, M.uppercut("n"), a_hit=0.1, hold=0.2, rel=0.35)
+        hop = math.sin(math.pi * clamp((t - (th - 0.08)) / 0.62))
+        p["py"] -= 95 * hop
+        p["fny"] -= 40 * hop
+        p["ffy"] -= 20 * hop
+    elif act == "stopkick":
+        t1 = e["t1"]
+        k = ramp(t, t1 - 0.2, t1) * (1 - ramp(t, th - 0.3, th - 0.18))
+        foot = rig.leg(0.55, 0.15)
+        if k > 0:
+            p = dict(p)
+            p["fnx"], p["fny"] = lerp(p["fnx"], foot[0], k), lerp(p["fny"], foot[1], k)
+            p["tn"] = lerp(p["tn"], -0.25, k)
+            p["lean"] = lerp(p["lean"], -0.05, k)
+            p = rig.blend(p, dict(hnx=GUARD[0], hny=GUARD[1], hfx=GUARD[0], hfy=GUARD[1], fist_n=1, fist_f=1), k * 0.8)
+        e2 = dict(e, act="kick")
+        p = act_pose(p, t, e2)
+    elif act == "jabs":
+        sides = ["n", "f", "n"]
+        for i, h in enumerate(e["hits"][:3]):
+            if h - 0.16 <= t <= h + 0.22:
+                kk = ramp(t, h - 0.10, h - 0.01) * (1 - ramp(t, h + 0.05, h + 0.2))
+                p = rig.blend(p, M.punch(sides[i]), kk)
+        p = strike(p, t, e["hits"][3], P_CLAP_PRE, P_CLAP, a_pre=0.3, a_hit=0.08, hold=0.12, rel=0.3)
+    elif act == "elbow":
+        p = strike(p, t, th, P_ELBOW_PRE, P_ELBOW, a_pre=0.24, a_hit=0.09)
+    elif act == "headbutt":
+        p = strike(p, t, th, P_HEAD_PRE, P_HEAD, a_pre=0.26, a_hit=0.1)
+    elif act == "knee":
+        if th - 0.25 <= t <= th + 0.4:
+            k = ramp(t, th - 0.2, th - 0.01) * (1 - ramp(t, th + 0.12, th + 0.38))
+            p = knee_leg(p, k)
+            hands = A_(1.1, 0.35)
+            p = rig.blend(p, dict(hnx=hands[0], hny=hands[1], hfx=hands[0] - 5, hfy=hands[1] + 4, lean=0.35,
+                                  fist_n=1, fist_f=1), k)
+    elif act == "hammer":
+        p = strike(p, t, th, P_HAMMER_PRE, P_HAMMER, a_pre=0.3, a_hit=0.09, hold=0.12)
+        p["py"] += 14 * ramp(t, th - 0.05, th) * (1 - ramp(t, th + 0.1, th + 0.4))
+    elif act == "backfist":
+        p = strike(p, t, th, P_BACKFIST_PRE, P_BACKFIST, a_pre=0.26, a_hit=0.09)
+    elif act == "walk":
+        p["head"] += 0.0
+    elif act == "shoulder":
+        p = strike(p, t, th, None, P_SHOULDER, a_hit=0.16, hold=0.1, rel=0.3)
+        p["px"] += 18 * ramp(t, th - 0.15, th) * (1 - ramp(t, th + 0.1, th + 0.4))
+    elif act == "judo":
+        t0 = e["tp"]
+        k = ramp(t, t0 + 0.3, t0 + 0.7) * (1 - ramp(t, th - 0.08, th + 0.05))
+        p = rig.blend(p, P_READY, k)
+        k2 = ramp(t, th - 0.05, th + 0.25) * (1 - ramp(t, th + 0.55, th + 0.95))
+        p = rig.blend(p, P_JUDO, k2)
+        p["py"] += 16 * k2
     return p
 
 
 def disc_pose(t):
-    p = disc_base(t)
-    p = wave_pose(p, t)
-    for e in near_events(t):
-        p = _strike(p, t, e)
+    p = M.climb(S(t))
+    for e in near_events(t, 0.8, 1.2):
+        p = act_pose(p, t, e)
     return p
 
 
-def dist_s(t):
-    return S(t) + GAP
-
-
+# ---------------------------------------------------------------- Distraction
+AKIMBO = dict(hnx=18, hny=40, hfx=12, hfy=42)
 JUMP = [e for e in EVENTS if e["kind"] == "jump"][0]
-T_BACK = DUR - 3.05
+T_GONE = JUMP["t_slam"] + 1.25          # sai do ecrã a rebolar
+T_BACK = beat(26.5)                     # reaparece no topo (33,95 s)
 
 
-def jump_ev(t):
-    if JUMP["th"] - 1.3 <= t <= T_BACK + 0.25:
-        return JUMP
-    return None
+def dist_idle(t):
+    p = M.climb(S(t) + GAP, f=-1, backward=True, lean=-0.06, arm_amp=0.25, sway=0.6)
+    p = rig.blend(p, AKIMBO, 0.65)
+    p["head"] += 0.10 * math.sin(2 * math.pi * (t - DROP) / PER)
+    return p
+
+
+def dist_gesture(p, t, e):
+    tp, d = e["tp"], e["dact"]
+    if d == "throw":
+        car = e["carry"]
+        k_w = ramp(t, tp - car, tp - car + 0.18) * (1 - ramp(t, tp - 0.05, tp))
+        k_r = ramp(t, tp - 0.05, tp + 0.05) * (1 - ramp(t, tp + 0.22, tp + 0.5))
+        wu = A_(-2.5, 1.0)
+        rl = A_(1.25, 0.15)
+        p = rig.blend(p, dict(hnx=wu[0], hny=wu[1], lean=-0.22, head=-0.1), k_w)
+        p = rig.blend(p, dict(hnx=rl[0], hny=rl[1], lean=0.32, head=0.15), k_r)
+    elif d == "push":
+        k = ramp(t, tp - 0.2, tp) * (1 - ramp(t, tp + 0.2, tp + 0.5))
+        a = A_(1.2, 0.1)
+        p = rig.blend(p, dict(hnx=a[0], hny=a[1], hfx=a[0] - 6, hfy=a[1] + 4, lean=0.45, head=0.1), k)
+    elif d in ("snap", "snap2"):
+        k = ramp(t, tp - 0.18, tp - 0.02) * (1 - ramp(t, tp + 0.25, tp + 0.55))
+        a = A_(2.6, 0.9) if d == "snap" else A_(1.7, 0.3)
+        p = rig.blend(p, dict(hnx=a[0], hny=a[1], lean=-0.1, head=-0.1, fist_n=0.6), k)
+    elif d == "toss":
+        k_w = ramp(t, tp - 0.35, tp - 0.1) * (1 - ramp(t, tp - 0.08, tp))
+        k_r = ramp(t, tp - 0.08, tp + 0.04) * (1 - ramp(t, tp + 0.25, tp + 0.5))
+        up = A_(2.9, 0.6)
+        fw = A_(1.4, 0.1)
+        p = rig.blend(p, dict(hnx=up[0], hny=up[1], hfx=up[0] - 8, hfy=up[1], lean=-0.2), k_w)
+        p = rig.blend(p, dict(hnx=fw[0], hny=fw[1], hfx=fw[0] - 8, hfy=fw[1] + 4, lean=0.35), k_r)
+    elif d == "blow":
+        k_w = ramp(t, tp - 0.3, tp - 0.1) * (1 - ramp(t, tp - 0.06, tp))
+        k_r = ramp(t, tp - 0.06, tp + 0.06) * (1 - ramp(t, tp + 0.3, tp + 0.6))
+        m = A_(0.5, 2.8)
+        fw = A_(1.6, -0.1)
+        p = rig.blend(p, dict(hnx=m[0] + 6, hny=m[1] - 8, head=-0.05), k_w)
+        p = rig.blend(p, dict(hnx=fw[0], hny=fw[1], hfx=A_(1.3, 0.0)[0], hfy=A_(1.3, 0.0)[1], lean=0.2), k_r)
+    elif d == "gather":
+        kw = ramp(t, tp - 0.1, tp + 0.35) * (1 - ramp(t, e["th"], e["th"] + 0.4))
+        up = A_(2.9, 0.2)
+        up2 = A_(-2.8, -0.2)
+        p = rig.blend(p, dict(hnx=up[0], hny=up[1], hfx=up2[0], hfy=up2[1], lean=-0.15, head=-0.25), kw)
+    return p
 
 
 def dist_state(t):
-    """Pose da Distraction + escala/alpha + se está visível."""
-    s = dist_s(t)
-    p = M.climb(s, f=-1, backward=True, lean=-0.06, arm_amp=0.25, sway=0.6)
-    # mãos na cintura por omissão (troça), a abanar ao ritmo
-    akimbo = dict(hnx=18, hny=40, hfx=12, hfy=42)
-    p = rig.blend(p, akimbo, 0.65)
-    p["head"] += 0.10 * math.sin(2 * math.pi * t / PER)
-    sc, alpha, vis = 1.0, 1.0, True
-    for e in near_events(t, 1.2, 0.6):
-        if not e["throw"] and e["kind"] not in ("girls", "door", "bed", "ghosts", "ghosts2", "cart", "wave"):
-            continue
-        tr = e["tr"]
-        k_w = ramp(t, tr - 0.30, tr - 0.06) * (1 - ramp(t, tr - 0.06, tr))
-        k_r = ramp(t, tr - 0.06, tr + 0.04) * (1 - ramp(t, tr + 0.22, tr + 0.5))
-        wu = rig.arm(-2.5, 1.0)
-        rl = rig.arm(1.25, 0.15)
-        p = rig.blend(p, dict(hnx=wu[0], hny=wu[1], lean=-0.22, head=-0.1), k_w)
-        p = rig.blend(p, dict(hnx=rl[0], hny=rl[1], lean=0.32, head=0.15), k_r)
-    # onda: braços no ar a juntar tudo
-    kw = ramp(t, 13.1, 13.5) * (1 - ramp(t, DROP, DROP + 0.4))
-    up = rig.arm(2.9, 0.2)
-    up2 = rig.arm(-2.8, -0.2)
-    p = rig.blend(p, dict(hnx=up[0], hny=up[1], hfx=up2[0], hfy=up2[1], lean=-0.15, head=-0.25), kw)
-    je = jump_ev(t)
-    if je is not None:
-        th = je["th"]
-        t0 = th - 0.75
-        if t >= t0 - 0.5:
-            # zangada (bate o pé) e depois salta
-            kz = ramp(t, t0 - 0.5, t0 - 0.35) * (1 - ramp(t, t0 - 0.1, t0))
-            fists = rig.arm(0.2, 2.2)
-            p = rig.blend(p, dict(hnx=fists[0], hny=fists[1], hfx=fists[0], hfy=fists[1], fist_n=1, fist_f=1,
-                                  lean=0.3), kz)
-            p["py"] += 8 * kz * abs(math.sin(t * 20))
-        if t >= t0:
-            p = dist_jump(t, je, p)
-            if p is None:
-                vis = False
-                p = M.climb(s, f=-1, backward=True)
-    # reaparecer no topo (loop)
-    t_back = T_BACK
-    if je is not None and t > je["th"]:
-        if t >= t_back:
-            vis = True
-            p = M.climb(s, f=-1, backward=True, lean=-0.06, arm_amp=0.25, sway=0.6)
-            p = rig.blend(p, akimbo, 0.65)
-            sc = M.back_out((t - t_back) / 0.25, 2.2)
-            alpha = clamp((t - t_back) / 0.12)
-    return p, sc, alpha, vis
+    """(pose, escala, alpha, visível)."""
+    tl = t % DUR
+    p = dist_idle(t)
+    for e in near_events(t, 0.8, 0.8):
+        p = dist_gesture(p, t, e)
+    # baixa-se quando o carrinho lhe passa por cima
+    cart = [e for e in EVENTS if e["kind"] == "cart"][0]
+    kd = ramp(tl, cart["th"] + 0.05, cart["th"] + 0.2) * (1 - ramp(tl, cart["th"] + 0.5, cart["th"] + 0.75))
+    if kd > 0:
+        cov = A_(2.7, 1.6)
+        p = rig.blend(p, dict(hnx=cov[0], hny=cov[1], hfx=cov[0] - 6, hfy=cov[1], lean=0.65, head=0.4), kd)
+        p["py"] += 38 * kd
+        for key in ("fny", "ffy"):
+            p[key] -= 38 * kd
+    # sem munições: bate o pé
+    t_st = beat(20)
+    ks = ramp(tl, t_st - 0.2, t_st - 0.05) * (1 - ramp(tl, t_st + 0.4, t_st + 0.6))
+    if ks > 0:
+        fists = A_(0.2, 2.2)
+        p = rig.blend(p, dict(hnx=fists[0], hny=fists[1], hfx=fists[0], hfy=fists[1], fist_n=1, fist_f=1,
+                              lean=0.3, head=0.2), ks)
+        p["py"] += 10 * ks * abs(math.sin((tl - t_st) * math.pi / PER * 2))
+    sc, al, vis = 1.0, 1.0, True
+    if JUMP["tp"] - 0.3 <= tl < T_BACK:
+        p = dist_jump(tl, p)
+        if p is None:
+            vis = False
+            p = dist_idle(t)
+    if T_BACK <= tl:
+        sc = max(0.05, M.back_out((tl - T_BACK) / 0.25, 2.2))
+        al = clamp((tl - T_BACK) / 0.10)
+    return p, sc, al, vis
 
 
-def dist_jump(t, e, p_idle):
-    """Salto sobre a Discipline (t0 -> th), agarrada e atirada por cima do ombro, rebola escadas abaixo."""
-    th = e["th"]
-    t0 = th - 0.75
-    dp = disc_pose(th)
-    Jd = rig.solve(dp, 1)
+def dist_jump(t, p_idle):
+    e = JUMP
+    t0, th, ts = e["tp"], e["th"], e["t_slam"]
+    if t < t0:
+        k = ramp(t, t0 - 0.3, t0)
+        p = dict(p_idle)
+        p["py"] += 22 * k
+        p["lean"] += 0.3 * k
+        a = A_(-1.2, 0.4)
+        return rig.blend(p, dict(hnx=a[0], hny=a[1], hfx=a[0], hfy=a[1]), k)
+    Jd = rig.solve(disc_pose(th), 1)
     grab = ((Jd["hn"][0] + Jd["hf"][0]) / 2, (Jd["hn"][1] + Jd["hf"][1]) / 2)
     if t < th:
         u = (t - t0) / (th - t0)
-        a = (p_idle["px"], p_idle["py"])
-        b = (grab[0] + 20, grab[1] + 55)
-        uu = M.ease_io(u)
-        x = lerp(a[0], b[0], uu)
-        y = lerp(a[1], b[1], uu) - 170 * math.sin(math.pi * min(1.0, u * 1.1))
-        ext = rig.arm(2.2, 0.1)
-        p = rig.P(px=x, py=y, lean=0.6 * u, head=0.1, hnx=ext[0], hny=ext[1], hfx=ext[0] - 8, hfy=ext[1] + 6,
-                  fnx=-20, fny=95, ffx=-38, ffy=80, tn=0.6, tf=0.6, fist_n=1, fist_f=1)
-        p["rot"] = 0.5 * u
+        a = (p_idle["px"], p_idle["py"] + 22)
+        b = (grab[0] + 12, grab[1] - 30)
+        x = lerp(a[0], b[0], M.ease_io(u))
+        y = lerp(a[1], b[1], u) - 330 * math.sin(math.pi * u)
+        ext = A_(2.3, 0.1)
+        dive = ramp(u, 0.45, 0.9)
+        p = rig.P(px=x, py=y, lean=lerp(-0.2, 0.9, dive), head=0.15, hnx=ext[0], hny=ext[1], hfx=ext[0] - 8,
+                  hfy=ext[1] + 6, fnx=lerp(10, -40, dive), fny=lerp(80, 90, dive), ffx=lerp(-20, -60, dive),
+                  ffy=lerp(70, 75, dive), tn=0.6, tf=0.6, fist_n=0, fist_f=0)
+        p["rot"] = lerp(0.0, 0.9, dive)
         return p
-    # por cima do ombro: roda à volta das mãos da Discipline
-    t1 = th + 0.42
-    if t < t1:
-        u = M.ease_io((t - th) / (t1 - th))
+    if t < ts:
+        # por cima do ombro, a rodar à volta das mãos da Discipline, até bater no degrau atrás dele
+        u = M.ease_in((t - th) / (ts - th)) * 0.6 + 0.4 * ((t - th) / (ts - th))
         Jn = rig.solve(disc_pose(t), 1)
-        c = ((Jn["hn"][0] + Jn["hf"][0]) / 2, (Jn["hn"][1] + Jn["hf"][1]) / 2)
-        ang = lerp(0.5, -2.9, u)
-        r = 70
-        x = c[0] + r * math.sin(ang) * 0.6 - 40 * u
-        y = c[1] - r * math.cos(ang) * 0.4 + 60
-        p = rig.P(px=x, py=y, lean=0.0, head=0.2, hnx=20, hny=-40, hfx=-20, hfy=-30,
-                  fnx=30, fny=90, ffx=-25, ffy=100)
-        p["rot"] = lerp(0.5, -3.6, u)
+        c = Jn["nb"]
+        ang = lerp(-0.3, -3.3, u)
+        r = 95
+        x = c[0] + r * math.sin(ang) + 30
+        y = c[1] - r * math.cos(ang) - 20 + 90 * u * u
+        p = rig.P(px=x, py=y, lean=0.0, head=0.3, hnx=30, hny=-30, hfx=-25, hfy=-10, fnx=25, fny=95, ffx=-20,
+                  ffy=105)
+        p["rot"] = lerp(0.9, -2.6, u)
         return p
-    # a rebolar escadas abaixo
-    dt = t - t1
-    if dt > 2.6:
+    dt = t - ts
+    if dt > 1.4:
         return None
-    Jn = rig.solve(disc_pose(t1), 1)
-    x0, y0 = Jn["pel"][0] - 90, Jn["pel"][1] + 40
-    x = x0 - 330 * dt - 60 * dt * dt
-    gy = ST.ground(x) - 70
-    bounce = abs(math.sin(dt * 9.0)) * 60 * math.exp(-0.4 * dt)
-    y = min(y0 + 500 * dt * dt, gy) - bounce if dt < 0.35 else gy - bounce
-    p = rig.P(px=x, py=y, lean=0.0, head=0.3, hnx=30, hny=-30, hfx=-30, hfy=20,
+    Jn = rig.solve(disc_pose(ts), 1)
+    x0 = Jn["pel"][0] - 150
+    x = x0 - 300 * dt - 160 * dt * dt
+    gy = ST.ground(x) - 48
+    bounce = abs(math.sin(dt * math.pi / (PER / 1.0))) * 70 * math.exp(-0.5 * dt)
+    p = rig.P(px=x, py=gy - bounce, lean=0.0, head=0.3, hnx=30, hny=-30, hfx=-30, hfy=20,
               fnx=40, fny=60, ffx=-40, ffy=80, tn=0.5, tf=-0.4)
-    p["rot"] = -3.6 - 9.5 * dt
+    p["rot"] = -2.6 - 8.6 * dt
     return p
 
 
@@ -347,27 +470,49 @@ SHARD_COLS = dict(
     slot=[(0.85, 0.15, 0.22), (1.0, 0.85, 0.4), (1.0, 0.80, 0.25), (0.98, 0.96, 0.9)],
     drinks=[(0.20, 0.55, 0.25), (0.70, 0.40, 0.10), (0.85, 0.88, 0.92), (0.55, 0.36, 0.22)],
     hearts=[(0.96, 0.25, 0.40), (1.0, 0.6, 0.7), (1, 1, 1)],
-    likes=[(0.96, 0.25, 0.40), (1, 1, 1)],
     door=[(0.55, 0.36, 0.22), (0.42, 0.28, 0.18), (0.30, 0.18, 0.10)],
     cart=[(0.82, 0.84, 0.9), (0.95, 0.15, 0.2), (0.35, 0.65, 0.95)],
 )
-TARGET = dict(punch=(78, -78), upper=(62, -118), swat=(58, -92), kick=(96, -18))
+HALF = dict(phone=24, tv=78, burger=50, controller=58, slot=46, hearts1=22, drinks=55)
+
+
+def contact(act, side, J):
+    """Ponto do corpo que acerta no objeto (no instante do golpe)."""
+    if act in ("punch", "upper", "jumpupper"):
+        return J["hn"] if side == "n" else J["hf"]
+    if act in ("swat", "catch", "backfist"):
+        return J["hn"]
+    if act in ("kick", "sidekick", "spinkick", "stopkick"):
+        return J["toen"]
+    if act == "knee":
+        return J["kn"]
+    if act == "elbow":
+        return J["en"]
+    if act == "headbutt":
+        hc = J["hc"]
+        return (hc[0] + 14, hc[1])
+    if act in ("hammer", "clap"):
+        return ((J["hn"][0] + J["hf"][0]) / 2, (J["hn"][1] + J["hf"][1]) / 2)
+    return J["chest"]
+
+
+def hit_point(e):
+    """Centro do objeto no instante do golpe: encostado ao membro que bate."""
+    J = rig.solve(disc_pose(e["th"]), 1)
+    cx, cy = contact(e["act"], e["side"], J)
+    hw = HALF.get(e["kind"], 30)
+    if e["act"] in ("upper", "jumpupper"):
+        return cx + hw * 0.3, cy - 30
+    if e["act"] == "hammer":
+        return cx + 10, cy + 34
+    if e["act"] == "catch":
+        return cx, cy
+    return cx + hw * 0.85, cy
 
 
 def dist_hand(t):
     p, sc, al, vis = dist_state(t)
-    J = rig.solve(p, -1)
-    return J["hn"]
-
-
-BIG = dict(tv=92, slot=60, drinks=48, burger=50, controller=58, phone=14)
-
-
-def target_pt(e):
-    b = disc_base(e["th"])
-    dx, dy = TARGET.get(e["act"], (80, -70))
-    dx += BIG.get(e["kind"], 0)
-    return b["px"] + dx, b["py"] + dy
+    return rig.solve(p, -1, sc)["hn"]
 
 
 def draw_prop(ctx, kind, t, a=1.0, **kw):
@@ -384,7 +529,7 @@ def draw_prop(ctx, kind, t, a=1.0, **kw):
         ctx.save(); ctx.scale(0.72, 0.72); PR.slot(ctx, t, a, kw.get("spin", 0.0)); ctx.restore()
     elif kind == "drinks":
         ctx.save(); ctx.scale(0.75, 0.75); PR.drinks(ctx, t, a, kw.get("tip", 0.0)); ctx.restore()
-    elif kind == "hearts":
+    elif kind in ("hearts", "hearts1"):
         PR.heart(ctx, 1.0, a)
     elif kind == "likes":
         PR.like_bubble(ctx, kw.get("label", "+1.2K"), a)
@@ -392,216 +537,340 @@ def draw_prop(ctx, kind, t, a=1.0, **kw):
         ctx.save(); ctx.scale(0.8, 0.8); PR.cart(ctx, t, a, kw.get("wheel", 0.0)); ctx.restore()
 
 
-def _shards(e, n=22, **kw):
-    return PR.Shards(1000 + e["id"] * 7, n, SHARD_COLS.get(e["kind"], [(1, 1, 1)]), **kw)
+def shards_of(e, n=24, **kw):
+    cols = SHARD_COLS.get(e["kind"].rstrip("1"), SHARD_COLS.get(e["kind"], [(1, 1, 1)]))
+    return PR.Shards(1000 + e["id"] * 7, n, cols, **kw)
 
 
-def draw_thrown(ctx, t, e, front):
-    """Objeto atirado da mão da Distraction até à Discipline; rebenta/voa no impacto."""
-    tr, th = e["tr"], e["th"]
-    kind = e["kind"]
-    if t < tr - 0.32 or t > th + 1.6:
-        return
-    tgt = target_pt(e)
-    if kind in ("hearts", "likes"):
-        _draw_swarm(ctx, t, e, tgt, front)
-        return
-    if t < tr:
-        if front:
-            return
-        # na mão (aparece com um "pop" roxo)
-        hx, hy = dist_hand(t)
-        k = M.back_out((t - (tr - 0.32)) / 0.18)
-        if t - (tr - 0.32) < 0.3:
-            PR.smoke_puff(ctx, hx, hy, t - (tr - 0.32), size=0.5, dur=0.3, seed=e["id"])
-        ctx.save()
-        PR.place(ctx, hx, hy - 10, 0.55 * k, -0.3)
-        draw_prop(ctx, kind, t)
-        ctx.restore()
-        return
-    if t < th:
-        if not front:
-            return
-        st = dist_hand(tr)
-        u = (t - tr) / (th - tr)
-        x = lerp(st[0], tgt[0], u)
-        y = lerp(st[1], tgt[1], u) - 110 * 4 * u * (1 - u)
-        sc = lerp(0.55, 0.95, M.ease_out(u))
-        rot = -0.3 + (2 * math.pi if kind in ("phone", "controller") else 0.6) * u
-        ctx.save()
-        PR.place(ctx, x, y, sc, rot)
-        draw_prop(ctx, kind, t, vib=1.0, count=5 - int(u * 2))
-        ctx.restore()
-        return
-    if not front:
-        return
-    dt = t - th
-    PR.impact(ctx, tgt[0], tgt[1], dt, 1.0, seed=e["id"])
-    if kind == "phone" and e["act"] == "swat":
-        # afastado com as costas da mão: voa a rodar para trás
-        x = tgt[0] - 600 * dt
-        y = tgt[1] - 520 * dt + 900 * dt * dt
-        ctx.save()
-        PR.place(ctx, x, y, 0.95, 8 * dt)
-        draw_prop(ctx, kind, t, vib=0.0)
-        ctx.restore()
-        return
-    if kind == "burger":
-        _shards(e, 26, size=(6, 14)).draw(ctx, tgt[0], tgt[1], dt)
-        if dt < 0.5:
-            ctx.save()
-            PR.place(ctx, tgt[0] + 80 * dt, tgt[1] - 200 * dt + 600 * dt * dt, 0.95, 1.5 * dt)
-            draw_prop(ctx, kind, t, a=1 - dt / 0.5, sep=1 + 4 * dt)
-            ctx.restore()
-        return
-    if kind == "tv" and dt < 0.08:
-        ctx.save()
-        PR.place(ctx, tgt[0] + 10, tgt[1], 0.95, 0.1)
-        draw_prop(ctx, kind, t, count=3, crack=1.0)
-        ctx.restore()
-    if kind == "slot":
-        _coins(ctx, tgt[0], tgt[1], dt, e["id"], n=16)
-    _shards(e, 30 if kind in ("tv", "slot", "drinks") else 22).draw(ctx, tgt[0], tgt[1], dt)
-
-
-def _coins(ctx, x, y, dt, seed, n=14, up=1.0):
+def coins(ctx, x, y, dt, seed, n=14, up=1.0, spread=380):
     rnd = random.Random(seed * 3 + 1)
     for i in range(n):
-        vx = rnd.uniform(-380, 380)
-        vy = rnd.uniform(-720, -300) * up
+        vx = rnd.uniform(-spread, spread)
+        vy = rnd.uniform(-760, -300) * up
         life = rnd.uniform(0.9, 1.4)
-        if dt > life:
+        if dt < 0 or dt > life:
             continue
-        px = x + vx * dt
-        py = y + vy * dt + 0.5 * 1600 * dt * dt
-        PR.coin(ctx, px, py, 9, dt * 14 + i, a=1 - max(0, (dt - life * 0.7) / (life * 0.3)))
+        PR.coin(ctx, x + vx * dt, y + vy * dt + 800 * dt * dt, 9, dt * 14 + i,
+                a=1 - max(0, (dt - life * 0.7) / (life * 0.3)))
 
 
-def _draw_swarm(ctx, t, e, tgt, front):
-    """Corações / balões de 'like' em enxame, rebentam um a um quando chegam."""
-    tr, th = e["tr"], e["th"]
-    rnd = random.Random(e["id"])
-    n = 6 if e["kind"] == "hearts" else 3
-    for i in range(n):
-        off = (i - 1) * 0.07
-        t_hit = th + off
-        st = dist_hand(tr)
-        ox, oy = rnd.uniform(-40, 40), rnd.uniform(-50, 50)
-        if t < tr:
-            continue
-        if not front:
-            continue
-        if t < t_hit:
-            u = clamp((t - tr) / (t_hit - tr))
-            x = lerp(st[0] + ox * 0.3, tgt[0] + ox, u)
-            y = lerp(st[1], tgt[1] + oy, u) - 90 * 4 * u * (1 - u) + 12 * math.sin(t * 9 + i)
-            ctx.save()
-            PR.place(ctx, x, y, lerp(0.5, 1.0, u), 0.25 * math.sin(t * 6 + i))
-            if e["kind"] == "hearts":
-                draw_prop(ctx, "hearts", t)
-            else:
-                draw_prop(ctx, "likes", t, label=["+1.2K", "+99", "+5K"][i % 3])
-            ctx.restore()
-        else:
-            dt = t - t_hit
-            x, y = tgt[0] + ox, tgt[1] + oy
-            if dt < 0.12:
-                ctx.save()
-                PR.place(ctx, x, y, 1.0 + 2.5 * dt, 0)
-                draw_prop(ctx, e["kind"], t, a=1 - dt / 0.12)
-                ctx.restore()
-            PR.Shards(e["id"] * 31 + i, 8, SHARD_COLS["hearts"], size=(4, 9), speed=(200, 420),
-                      spread=(-math.pi, math.pi), grav=900, life=0.6).draw(ctx, x, y, dt)
-
-
-def draw_ground_obj(ctx, t, e, front):
-    """Objetos que chegam pelo chão: cama (escorrega), porta (nasce do degrau), carrinho (rola)."""
-    kind, th = e["kind"], e["th"]
-    b = disc_base(th)
-    if kind == "bed":
-        # escorrega escadas abaixo desde a Distraction, passa-lhe por baixo dos pés (tropeça) e continua
-        if t < th - 1.3 or t > th + 1.3 or front:
+def draw_thrown(ctx, t, e, layer):
+    """Atirado da mão da Distraction (tp) até ao golpe (th); depois o resultado do golpe."""
+    tp, th, kind = e["tp"], e["th"], e["kind"]
+    car = e["carry"]
+    if t < tp - car or t > th + 1.6:
+        return
+    tgt = hit_point(e)
+    if t < tp:
+        if layer != "back":
             return
-        x_hit = b["px"] + 70
-        x = x_hit - 520 * (t - th)
-        gy = ST.ground(x + 100)
-        hop = abs(math.sin((t - th) * 16)) * 10
+        hx, hy = dist_hand(t)
+        k = M.back_out((t - (tp - car)) / 0.16)
+        if t - (tp - car) < 0.3 and car < 0.5:
+            PR.smoke_puff(ctx, hx, hy, t - (tp - car), col=(0.9, 0.35, 0.3), size=0.45, dur=0.3, seed=e["id"])
         ctx.save()
-        PR.place(ctx, x, gy - 38 - hop, 0.72, -math.atan2(RISE, RUN) * 0.55)
-        PR.bed(ctx, t, 1.0)
+        PR.place(ctx, hx, hy - 12, 0.6 * k, -0.3)
+        draw_prop(ctx, kind, t, count=5)
         ctx.restore()
         return
-    if kind == "cart":
-        if t < th - 1.0 or t > th + 1.4 or not front:
-            return
-        x_hit = b["px"] + 105
-        if t < th:
-            x = x_hit + 600 * (th - t)
-            gy = ST.ground(x) - 40 - abs(math.sin(t * 15)) * 12
-            rot = -0.6
+    if layer != "front":
+        return
+    if t < th:
+        st = dist_hand(tp)
+        u = (t - tp) / (th - tp)
+        x = lerp(st[0], tgt[0], u)
+        y = lerp(st[1], tgt[1], u) - 100 * 4 * u * (1 - u)
+        sc = lerp(0.6, 0.95, M.ease_out(u))
+        spin = 2 * math.pi if kind in ("phone", "controller") else 0.5
+        if e["act"] == "catch":
+            spin = 2 * math.pi
+        ctx.save()
+        PR.place(ctx, x, y, sc, -0.3 + spin * u)
+        draw_prop(ctx, kind, t, vib=1.0, count=max(3, 5 - int((t - tp) / PER * 2)))
+        ctx.restore()
+        return
+    dt = t - th
+    out = e["out"]
+    if out != "crush":
+        PR.impact(ctx, tgt[0] - HALF.get(kind, 30) * 0.6, tgt[1], dt, 1.0, seed=e["id"])
+    if out == "knock":
+        x = tgt[0] - 380 * dt
+        y = tgt[1] - 700 * dt + 1100 * dt * dt
+        ctx.save()
+        PR.place(ctx, x, y, 0.95, -0.3 - 9 * dt)
+        draw_prop(ctx, kind, t, vib=0.0)
+        ctx.restore()
+    elif out == "layers":
+        shards_of(e, 26, size=(6, 14)).draw(ctx, tgt[0], tgt[1], dt)
+        if dt < 0.55:
             ctx.save()
-            PR.place(ctx, x, gy, 1.0, rot)
-            draw_prop(ctx, "cart", t, wheel=t * 20)
+            PR.place(ctx, tgt[0] + 120 * dt, tgt[1] - 260 * dt + 700 * dt * dt, 0.95, 1.6 * dt)
+            draw_prop(ctx, kind, t, a=1 - dt / 0.55, sep=1 + 5 * dt)
+            ctx.restore()
+    elif out == "crush":
+        # fica na mão, é esmagado e cai em pedaços
+        J = rig.solve(disc_pose(t), 1)
+        hx, hy = J["hn"]
+        if dt < 0.42:
+            sq = 1 - 0.55 * ramp(dt, 0.08, 0.35)
+            ctx.save()
+            PR.place(ctx, hx + 14, hy - 8, 0.9, 0.2)
+            ctx.scale(sq, 1.0 / max(0.6, sq) * 0.8)
+            draw_prop(ctx, kind, t)
+            ctx.restore()
+        if dt > 0.12:
+            PR.impact(ctx, hx + 10, hy - 6, dt - 0.12, 0.7, seed=e["id"] + 50)
+        shards_of(e, 18, speed=(120, 360), spread=(-2.8, 0.0), life=1.0).draw(ctx, hx + 10, hy, dt - 0.35)
+    elif out == "launch":
+        x = tgt[0] + 60 * dt
+        y = tgt[1] - 1100 * dt + 900 * dt * dt
+        ctx.save()
+        PR.place(ctx, x, y, 1.0, 5 * dt)
+        draw_prop(ctx, kind, t, a=clamp(1.4 - dt), spin=1.0)
+        ctx.restore()
+        coins(ctx, tgt[0], tgt[1], dt, e["id"], n=22)
+    elif out == "coins":
+        coins(ctx, tgt[0], tgt[1], dt, e["id"], n=26, spread=520)
+        shards_of(e, 30).draw(ctx, tgt[0], tgt[1], dt)
+    elif out == "pop":
+        if dt < 0.12:
+            ctx.save()
+            PR.place(ctx, tgt[0], tgt[1], 1.0 + 3 * dt, 0)
+            draw_prop(ctx, kind, t, a=1 - dt / 0.12)
+            ctx.restore()
+        PR.Shards(e["id"] * 31, 14, SHARD_COLS["hearts"], size=(4, 10), speed=(220, 520),
+                  spread=(-math.pi, math.pi), grav=900, life=0.7).draw(ctx, tgt[0], tgt[1], dt)
+    else:  # shatter
+        if kind == "tv" and dt < 0.08:
+            ctx.save()
+            PR.place(ctx, tgt[0], tgt[1], 0.95, 0.1)
+            draw_prop(ctx, kind, t, count=4, crack=1.0)
+            ctx.restore()
+        shards_of(e, 30 if kind in ("tv", "slot") else 22).draw(ctx, tgt[0], tgt[1], dt)
+
+
+def draw_swarm(ctx, t, e, layer):
+    """Corações e 'likes' soprados de uma vez; rebentam a cada jab (meio-tempo) e o +5K nas palmas."""
+    if layer != "front":
+        return
+    tp = e["tp"]
+    if t < tp or t > e["hits"][-1] + 1.0:
+        return
+    items = [("hearts", e["hits"][0], "n", "punch"), ("hearts", e["hits"][1], "f", "punch"),
+             ("likes", e["hits"][2], "n", "punch"), ("likes", e["hits"][3], "n", "clap")]
+    rnd = random.Random(e["id"])
+    st = dist_hand(tp)
+    extra = [(rnd.uniform(-60, 60), rnd.uniform(-80, 40), rnd.uniform(0, 6)) for _ in range(5)]
+    for i, (kd, th, side, act) in enumerate(items):
+        J = rig.solve(disc_pose(th), 1)
+        if act == "clap":
+            cx, cy = contact("clap", side, J)
+            tgt = (cx + 8, cy)
+        else:
+            cx, cy = contact("punch", side, J)
+            tgt = (cx + (22 if kd == "hearts" else 48), cy)
+        if t < th:
+            u = clamp((t - tp) / (th - tp))
+            x = lerp(st[0], tgt[0], M.ease_io(u))
+            y = lerp(st[1], tgt[1], u) - 120 * 4 * u * (1 - u) + 10 * math.sin(t * 9 + i)
+            ctx.save()
+            PR.place(ctx, x, y, lerp(0.5, 1.15 if i == 3 else 1.0, u), 0.25 * math.sin(t * 6 + i))
+            draw_prop(ctx, kd, t, label=["", "", "+1.2K", "+5K"][i])
             ctx.restore()
         else:
             dt = t - th
-            x = x_hit + 250 * dt
-            y = ST.ground(x_hit) - 40 - 700 * dt + 1300 * dt * dt
-            PR.impact(ctx, x_hit - 10, ST.ground(x_hit) - 40, dt, 1.0, seed=e["id"])
+            if dt < 0.12:
+                ctx.save()
+                PR.place(ctx, tgt[0], tgt[1], (1.15 if i == 3 else 1.0) * (1 - 0.6 * dt / 0.12) if act == "clap"
+                         else 1.0 + 3 * dt, 0)
+                draw_prop(ctx, kd, t, a=1 - dt / 0.12, label=["", "", "+1.2K", "+5K"][i])
+                ctx.restore()
+            PR.Shards(e["id"] * 31 + i, 12, SHARD_COLS["hearts"], size=(4, 10), speed=(200, 480),
+                      spread=(-math.pi, math.pi), grav=900, life=0.65).draw(ctx, tgt[0], tgt[1], dt)
+            if i == 3:
+                PR.impact(ctx, tgt[0], tgt[1], dt, 1.1, seed=7)
+    # coraçõezinhos extra a flutuar (decoração do enxame) que rebentam no 1.º jab
+    for j, (ox, oy, ph) in enumerate(extra):
+        tt = e["hits"][0] + 0.03 * j
+        if t < tt:
+            u = clamp((t - tp) / (tt - tp))
+            x = lerp(st[0], cx + ox, u)
+            y = lerp(st[1], cy + oy, u) - 90 * 4 * u * (1 - u)
             ctx.save()
-            PR.place(ctx, x, y, 1.0, -0.6 + 7 * dt)
-            draw_prop(ctx, "cart", t, wheel=t * 20, a=clamp(1.3 - dt))
+            PR.place(ctx, x, y, 0.5, 0.3 * math.sin(t * 5 + ph))
+            draw_prop(ctx, "hearts", t)
             ctx.restore()
-            _shards(e, 14).draw(ctx, x_hit, ST.ground(x_hit) - 50, dt)
-        return
-    if kind == "door":
-        if t < th - 1.0 or t > th + 1.5:
+        else:
+            PR.Shards(e["id"] * 97 + j, 6, SHARD_COLS["hearts"], size=(3, 7), speed=(150, 360),
+                      spread=(-math.pi, math.pi), grav=800, life=0.5).draw(ctx, cx + ox, cy + oy, t - tt)
+
+
+def draw_ground(ctx, t, e, layer):
+    kind, th, tp = e["kind"], e["th"], e["tp"]
+    if kind == "bed":
+        if layer != "back" or t < tp - 0.2 or t > e["t2"] + 1.4:
             return
-        n = math.floor(b["px"] / RUN) + 1
-        x = (n + 0.6) * RUN
-        gy = -n * RISE
-        if t < th + 0.05:
-            if front:
+        x_hit = M.climb(S(th))["px"] + 40
+        x = x_hit - 440 * (t - th)
+        gy = ST.ground(x + 90)
+        bump = abs(math.sin((t - th) * 16)) * 9
+        a = clamp((t - (tp - 0.2)) / 0.15)
+        ctx.save()
+        PR.place(ctx, x, gy - 34 - bump, 0.68, -math.atan2(RISE, RUN) * 0.5)
+        PR.bed(ctx, t, a)
+        ctx.restore()
+        if t < tp + 0.3:
+            hx, hy = dist_hand(tp)
+            PR.smoke_puff(ctx, hx, hy, t - tp + 0.2, col=(0.9, 0.35, 0.3), size=0.6, dur=0.4, seed=3)
+    elif kind == "slot":
+        # cai no degrau à frente e cospe moedas até ao gancho
+        t_land = tp + 0.35
+        if t < tp - e["carry"] or t > th + 1.6:
+            return
+        tgt = hit_point(e)
+        n = math.floor((tgt[0]) / RUN)
+        land = ((n + 0.5) * RUN + 10, -n * RISE - 62)
+        if t < tp:
+            if layer == "back":
+                hx, hy = dist_hand(t)
+                ctx.save()
+                PR.place(ctx, hx - 10, hy - 50, 0.75, 0)
+                draw_prop(ctx, "slot", t)
+                ctx.restore()
+            return
+        if layer != "front":
+            return
+        if t < t_land:
+            st = dist_hand(tp)
+            u = (t - tp) / (t_land - tp)
+            x, y = lerp(st[0], land[0], u), lerp(st[1] - 50, land[1], u) - 140 * 4 * u * (1 - u)
+            ctx.save(); PR.place(ctx, x, y, lerp(0.75, 1.0, u), 0.3 * (1 - u)); draw_prop(ctx, "slot", t); ctx.restore()
+        elif t < th:
+            sq = 1 + 0.12 * M.wobble(t - t_land, 5, 7)
+            ctx.save(); PR.place(ctx, land[0], land[1] + 66 * (1 - sq) * 0, 1.0, 0)
+            ctx.scale(1 / sq, sq)
+            draw_prop(ctx, "slot", t, spin=1.0)
+            ctx.restore()
+            coins(ctx, land[0], land[1] + 20, (t - t_land) % 0.55, int((t - t_land) / 0.55) + 40, n=4, up=0.6)
+        else:
+            dt = t - th
+            PR.impact(ctx, land[0] - 30, land[1] + 10, dt, 1.2, seed=e["id"])
+            ctx.save()
+            PR.place(ctx, land[0] + 80 * dt, land[1] - 1200 * dt + 1000 * dt * dt, 1.0, 4 * dt)
+            draw_prop(ctx, "slot", t, a=clamp(1.5 - dt), spin=1.0)
+            ctx.restore()
+            coins(ctx, land[0], land[1], dt, e["id"], n=24, spread=480)
+    elif kind == "drinks":
+        # cai dos destroços da onda (aterra na batida 1) e espera no degrau até ao pontapé giratório
+        t_land = tp + PER
+        if t < tp or t > th + 1.6:
+            return
+        x_hit = M.climb(S(th))["px"] + 120
+        n = math.floor(x_hit / RUN)
+        land = ((n + 0.5) * RUN, -n * RISE - 60)
+        if t < th:
+            if layer != "back":
                 return
-            grow = M.back_out((t - (th - 1.0)) / 0.25)
-            open_k = ramp(t, th - 0.72, th - 0.45) * (1 - ramp(t, th - 0.06, th))
+            u = clamp((t - tp) / (t_land - tp))
+            y = land[1] - 700 * (1 - u) ** 2
+            sq = 1 + 0.15 * M.wobble(t - t_land, 4, 6)
+            ctx.save()
+            PR.place(ctx, land[0], y, 1.0, 0.4 * (1 - u))
+            ctx.scale(1 / sq, sq)
+            draw_prop(ctx, "drinks", t, tip=0.25 * M.wobble(t - t_land, 3, 3))
+            ctx.restore()
+        else:
+            if layer != "front":
+                return
+            dt = t - th
+            PR.impact(ctx, land[0] - 50, land[1] - 10, dt, 1.3, seed=e["id"])
+            if dt < 0.9:
+                ctx.save()
+                PR.place(ctx, land[0] + 300 * dt, land[1] - 600 * dt + 900 * dt * dt, 1.0, 7 * dt)
+                draw_prop(ctx, "drinks", t, a=clamp(1.2 - dt * 1.3), tip=1.0)
+                ctx.restore()
+            PR.Shards(e["id"] * 11, 36, SHARD_COLS["drinks"], size=(5, 14), speed=(300, 800),
+                      spread=(-2.6, -0.2), life=1.2).draw(ctx, land[0], land[1] - 60, dt)
+    elif kind == "cart":
+        t1 = e["t1"]
+        if t < tp - 0.1 or t > th + 1.4:
+            return
+        foot_x = lambda tt: rig.solve(disc_pose(tt), 1)["toen"][0]  # noqa: E731
+        if t < t1:
+            if layer != "back":
+                return
+            x_stop = foot_x(t1) + 62
+            st_x = dist_hand(tp)[0] + 40
+            u = clamp((t - tp) / (t1 - tp))
+            x = lerp(st_x, x_stop, M.ease_in(u) * 0.5 + u * 0.5)
+            gy = ST.ground(x) - 36 - abs(math.sin(t * 16)) * 10 * (1 - u)
+            ctx.save(); PR.place(ctx, x, gy, 1.0, -0.15); draw_prop(ctx, "cart", t, wheel=t * 25); ctx.restore()
+        elif t < th:
+            if layer != "back":
+                return
+            x = foot_x(min(t, th - 0.3)) + 62
+            gy = ST.ground(x) - 36
+            j = 3 * math.sin(t * 40) * (1 - ramp(t, t1 + 0.2, t1 + 0.4))
+            ctx.save(); PR.place(ctx, x + j, gy, 1.0, -0.15); draw_prop(ctx, "cart", t, wheel=0); ctx.restore()
+        else:
+            if layer != "front":
+                return
+            dt = t - th
+            x0 = foot_x(th - 0.3) + 62
+            y0 = ST.ground(x0) - 36
+            PR.impact(ctx, x0 - 50, y0, dt, 1.0, seed=e["id"])
+            pd = dist_idle(th + 0.35)
+            # voa escada acima por cima da cabeça da Distraction
+            x = x0 + 720 * dt
+            y = y0 - 1000 * dt + 520 * dt * dt
+            ctx.save(); PR.place(ctx, x, y, 1.0, -0.15 - 5 * dt); draw_prop(ctx, "cart", t, wheel=t * 40)
+            ctx.restore()
+            shards_of(e, 10).draw(ctx, x0, y0 - 20, dt)
+    elif kind == "door":
+        # porta da festa: nasce num degrau à frente, abre com luzes; pontapé lateral fecha-a e rebenta-a
+        if t < tp - 0.1 or t > th + 1.5:
+            return
+        toe = rig.solve(disc_pose(th), 1)["toen"]
+        n = math.floor((toe[0] + 40) / RUN)
+        x = (n + 0.5) * RUN + 30
+        gy = -n * RISE
+        if t < th:
+            if layer != "back":
+                return
+            grow = M.back_out(clamp((t - tp) / 0.25))
+            open_k = ramp(t, tp + 0.1, tp + 0.35) * (1 - ramp(t, th - 0.08, th))
             ctx.save()
             ctx.translate(x, gy)
             ctx.scale(1.0, max(0.01, grow))
             PR.door(ctx, t, open_k, 1.0)
             ctx.restore()
         else:
-            if not front:
+            if layer != "front":
                 return
             dt = t - th
-            PR.impact(ctx, x - 40, gy - 90, dt, 1.2, seed=e["id"])
-            PR.Shards(e["id"] * 5, 34, SHARD_COLS["door"], size=(10, 26), speed=(250, 700),
+            if dt < 0.07:
+                ctx.save(); ctx.translate(x + 30 * dt / 0.07, gy); PR.door(ctx, t, 0.0, 1.0); ctx.restore()
+            PR.impact(ctx, x - 50, gy - 100, dt, 1.3, seed=e["id"])
+            PR.Shards(e["id"] * 5, 34, SHARD_COLS["door"], size=(10, 26), speed=(250, 750),
                       spread=(-2.2, 0.2), life=1.4).draw(ctx, x, gy - 100, dt)
-        return
-
-
-def draw_slot_land(ctx, t, e, front):
-    """A slot machine aterra no degrau à frente a cuspir moedas antes do soco (antes do drop)."""
-    pass
 
 
 def draw_girls(ctx, t, e):
-    th = e["th"]
-    tg = th - 1.25
-    if t < tg or t > th + 0.5:
+    tp, th = e["tp"], e["th"]
+    if t < tp or t > th + 0.55:
         return
-    b = disc_base(t)
     J = rig.solve(disc_pose(t), 1)
     hand = J["hn"]
-    for i, (style, dn) in enumerate(((GIRL1, 1.6), (GIRL2, 2.9))):
-        s = S(t) + dn + 0.0
+    first_hand = hand
+    for i, (style, dn) in enumerate(((GIRL1, 1.5), (GIRL2, 2.6))):
+        s = S(t) + dn
         p = M.climb(s, f=-1, backward=True, lean=-0.05, arm_amp=0.2)
-        a_in = clamp((t - tg) / 0.15)
-        if t < tg + 0.3:
-            PR.smoke_puff(ctx, p["px"], p["py"] - 40, t - tg, size=0.8, dur=0.45, seed=i + 7)
-        kpull = ramp(t, th - 0.95, th - 0.8) * (1 - ramp(t, th - 0.02, th + 0.05))
+        a_in = clamp((t - tp) / 0.12)
+        if t < tp + 0.35:
+            PR.smoke_puff(ctx, p["px"], p["py"] - 40, t - tp, col=(0.9, 0.45, 0.55), size=0.8, dur=0.4, seed=i + 7)
+        kpull = ramp(t, tp + 0.1, tp + 0.3) * (1 - ramp(t, th - 0.02, th + 0.05))
         p["lean"] = lerp(p["lean"], -0.45, kpull)
-        # mão perto agarra a mão dele (a 2.ª agarra o braço da 1.ª: cadeia)
+        p["head"] += 0.15 * math.sin(t * 8 + i) * kpull
         Jg = rig.solve(p, -1)
         tgt = hand if i == 0 else first_hand
         if kpull > 0:
@@ -610,104 +879,142 @@ def draw_girls(ctx, t, e):
             dx, dy = (tgt[0] - sh[0]) * -1, tgt[1] - sh[1]
             c, sn = math.cos(-lam), math.sin(-lam)
             lx, ly = c * dx - sn * dy, sn * dx + c * dy
-            # referencial do tronco: x = frente, y = baixo
             p = rig.blend(p, dict(hnx=lx, hny=ly), kpull)
             p = rig.blend(p, dict(hfx=10, hfy=60), kpull)
         Jg = rig.solve(p, -1)
         if i == 0:
             first_hand = Jg["hf"]
-        alpha = a_in
-        if t > th:
-            alpha = 0.0
-        if alpha > 0:
-            rig.contact_shadow(ctx, Jg, ST.ground, alpha)
-            rig.draw(ctx, p, style, f=-1, J=Jg, alpha=alpha)
-        if t >= th:
-            PR.smoke_puff(ctx, p["px"], p["py"] - 50, t - th, col=(0.6, 0.4, 0.85), size=1.0, dur=0.5, seed=i + 3)
+        if t < th:
+            rig.contact_shadow(ctx, Jg, ST.ground, a_in)
+            rig.draw(ctx, p, style, f=-1, J=Jg, alpha=a_in)
+        else:
+            dt = t - th
+            if dt < 0.12:
+                pp = dict(p)
+                pp["rot"] = -6 * dt
+                rig.draw(ctx, pp, style, f=-1, alpha=1 - dt / 0.12)
+            PR.smoke_puff(ctx, p["px"], p["py"] - 50, dt, col=(0.9, 0.45, 0.55), size=1.0, dur=0.5, seed=i + 3)
+
+
+TAGS = []
 
 
 def draw_ghosts(ctx, t, e):
-    th = e["th"]
-    quick = e["kind"] == "ghosts2"
-    tg = th - (0.45 if quick else 1.15)
-    t_in = tg - 0.55
+    """FEAR + DOUBT agarram-lhe os braços (antes do drop) e são desfeitos pela onda de choque."""
+    tp, th = e["tp"], e["th"]
+    t_in = tp - 0.35
     if t < t_in or t > th + 0.8:
         return
     J = rig.solve(disc_pose(t), 1)
     sh, nb = J["sh"], J["nb"]
     for name, col, side in (("FEAR", (0.30, 0.36, 0.55), -1), ("DOUBT", (0.42, 0.34, 0.50), 1)):
-        if t < tg:
-            u = M.ease_out((t - t_in) / (tg - t_in))
-            start = (sh[0] - 330, sh[1] - 120) if side < 0 else (sh[0] + 300, sh[1] - 260)
-            end = (sh[0] - 120, sh[1] - 30) if side < 0 else (sh[0] + 115, sh[1] - 95)
-            x, y = lerp(start[0], end[0], u), lerp(start[1], end[1], u)
-            reach = u * 0.6
-            a = clamp((t - t_in) / 0.2)
+        hold = (sh[0] - 105, sh[1] - 20) if side < 0 else (sh[0] + 110, sh[1] - 80)
+        if t < tp:
+            u = M.ease_out((t - t_in) / (tp - t_in))
+            start = (hold[0] - 60, hold[1] + 160) if side < 0 else (hold[0] + 40, hold[1] + 170)
+            x, y = lerp(start[0], hold[0], u), lerp(start[1], hold[1], u)
+            reach, a = u * 0.5, clamp((t - t_in) / 0.15)
         elif t < th:
-            x, y = (sh[0] - 120, sh[1] - 30) if side < 0 else (sh[0] + 115, sh[1] - 95)
-            x += 4 * math.sin(t * 13)
-            reach = 0.6
-            a = 1.0
+            x, y = hold[0] + 4 * math.sin(t * 13), hold[1]
+            reach, a = 0.5, 1.0
         else:
             dt = t - th
-            base = (sh[0] - 120, sh[1] - 30) if side < 0 else (sh[0] + 115, sh[1] - 95)
-            x = base[0] + side * 520 * dt
-            y = base[1] - 260 * dt
-            reach = 0.0
-            a = max(0.0, 1 - dt / 0.35)
-            PR.smoke_puff(ctx, base[0] + side * 60, base[1], dt, col=(0.45, 0.48, 0.62), size=1.1, dur=0.7, seed=side + 5)
+            x, y = hold[0] + side * 600 * dt, hold[1] - 250 * dt
+            reach, a = 0.0, max(0.0, 1 - dt / 0.3)
+            PR.smoke_puff(ctx, hold[0] + side * 50, hold[1], dt, col=(0.45, 0.48, 0.62), size=1.1, dur=0.7,
+                          seed=side + 5)
         if a <= 0:
             continue
         ctx.save()
         ctx.translate(x, y)
         PR.ghost(ctx, name, t, a, f=-side, reach=reach, col=col)
         ctx.restore()
-        GHOST_TAGS.append((name, x, y - 115, a))
+        TAGS.append((name, x, y - 112, a))
     if t >= th:
-        PR.impact(ctx, nb[0], nb[1] + 30, t - th, 1.4, seed=e["id"])
+        PR.impact(ctx, nb[0], nb[1] + 30, t - th, 1.5, seed=e["id"])
 
 
-GHOST_TAGS = []
+def draw_ghost1(ctx, t, e):
+    """FEAR (atravessado a andar) ou DOUBT (ombro), lançados pela Distraction."""
+    tp, th = e["tp"], e["th"]
+    if t < tp - 0.1 or t > th + 0.8:
+        return
+    name = e["kind"].upper()
+    col = (0.30, 0.36, 0.55) if name == "FEAR" else (0.42, 0.34, 0.50)
+    J = rig.solve(disc_pose(th), 1)
+    tgt = (J["chest"][0] + (5 if name == "FEAR" else 70), J["chest"][1] - 25)
+    st = dist_hand(tp)
+    if t < th:
+        u = clamp((t - tp) / (th - tp))
+        x = lerp(st[0], tgt[0], M.ease_in(u) * 0.6 + 0.4 * u)
+        y = lerp(st[1] - 40, tgt[1], u) - 60 * math.sin(math.pi * u)
+        a = clamp((t - tp) / 0.12)
+        reach = 0.8 * u
+        if t < tp + 0.3:
+            PR.smoke_puff(ctx, st[0], st[1], t - tp, col=(0.45, 0.48, 0.62), size=0.6, dur=0.3, seed=e["id"])
+    else:
+        dt = t - th
+        if name == "FEAR":
+            # ele passa através: o fantasma desfaz-se em fumo à volta dele
+            x, y = tgt[0] - 40 * dt, tgt[1]
+            a = max(0.0, 0.85 - dt / 0.25)
+            PR.smoke_puff(ctx, tgt[0], tgt[1], dt, col=(0.45, 0.48, 0.62), size=1.2, dur=0.7, seed=e["id"])
+        else:
+            x, y = tgt[0] + 700 * dt, tgt[1] - 300 * dt
+            a = max(0.0, 1 - dt / 0.35)
+            PR.impact(ctx, tgt[0] - 40, tgt[1], dt, 1.2, seed=e["id"])
+            PR.smoke_puff(ctx, tgt[0] + 40, tgt[1], dt, col=(0.5, 0.42, 0.6), size=1.0, dur=0.6, seed=e["id"])
+        reach = 0.0
+    if a <= 0:
+        return
+    ctx.save()
+    ctx.translate(x, y)
+    PR.ghost(ctx, name, t, a, f=-1, reach=reach, col=col)
+    ctx.restore()
+    TAGS.append((name, x, y - 112, a))
 
 
-def draw_wave(ctx, t, front):
-    """13,2-14,7 s: onda roxa gigante por cima da Distraction com tudo lá dentro; no drop rebenta."""
-    t0, t1 = 13.15, DROP
+WAVE_KINDS = ["phone", "tv", "burger", "controller", "slot", "drinks", "cart", "hearts", "likes", "hearts"]
+
+
+def draw_wave(ctx, t, layer):
+    """13,3-14,7 s: onda vermelho-escura gigante por cima da Distraction com tudo lá dentro; no drop rebenta."""
+    e = [x for x in EVENTS if x["kind"] == "wave"][0]
+    t0, t1 = e["tp"], e["th"]
     if t < t0 or t > t1 + 1.6:
         return
-    pd, _, _, _ = dist_state(min(t, t1))
-    cx, cy = pd["px"] - 40, pd["py"] - 230
+    pd = dist_idle(min(t, t1))
+    cx, cy = pd["px"] - 30, pd["py"] - 250
     if t < t1:
-        if front:
+        if layer != "back":
             return
-        g = M.ease_out((t - t0) / 0.9)
-        k_hang = ramp(t, 14.0, t1)
-        R = 260 * g
+        g = M.ease_out((t - t0) / 0.8)
+        k_hang = ramp(t, 13.9, t1)
+        R = 270 * g
         ctx.save()
-        ctx.translate(cx - 90 * k_hang, cy + 40 * k_hang)
-        rot = t * 1.6
-        for layer in range(3):
-            rr = R * (1 - layer * 0.22)
+        ctx.translate(cx - 110 * k_hang, cy + 50 * k_hang)
+        rot = t * 1.4
+        for layer_i in range(3):
+            rr = R * (1 - layer_i * 0.22)
             ctx.save()
-            ctx.rotate(rot * (1 + 0.3 * layer))
+            ctx.rotate(rot * (1 + 0.3 * layer_i))
             ctx.move_to(rr, 0)
             for i in range(1, 49):
                 ang = 2 * math.pi * i / 48
-                wob = 1 + 0.08 * math.sin(ang * 5 + t * 6 + layer)
+                wob = 1 + 0.08 * math.sin(ang * 5 + t * 6 + layer_i)
                 ctx.line_to(rr * wob * math.cos(ang), rr * wob * 0.8 * math.sin(ang))
             ctx.close_path()
             gg = cairo.RadialGradient(0, 0, rr * 0.2, 0, 0, rr)
-            gg.add_color_stop_rgba(0, 0.30, 0.12, 0.45, 0.25)
-            gg.add_color_stop_rgba(1, 0.55, 0.30, 0.85, 0.55 - layer * 0.12)
+            gg.add_color_stop_rgba(0, 0.35, 0.06, 0.08, 0.25)
+            gg.add_color_stop_rgba(1, 0.80, 0.25, 0.22, 0.55 - layer_i * 0.12)
             ctx.set_source(gg)
             ctx.fill_preserve()
-            ctx.set_source_rgba(0.08, 0.03, 0.12, 0.6)
+            ctx.set_source_rgba(0.10, 0.02, 0.03, 0.6)
             ctx.set_line_width(3)
             ctx.stroke()
             ctx.restore()
-        kinds = ["phone", "tv", "burger", "controller", "slot", "drinks", "cart", "hearts", "likes", "hearts"]
-        for i, kd in enumerate(kinds):
-            ang = 2 * math.pi * i / len(kinds) + t * 2.2
+        for i, kd in enumerate(WAVE_KINDS):
+            ang = 2 * math.pi * i / len(WAVE_KINDS) + t * 2.0
             rr = R * (0.35 + 0.35 * ((i * 37) % 10) / 10)
             ctx.save()
             PR.place(ctx, rr * math.cos(ang), rr * 0.8 * math.sin(ang), 0.55 * g, ang * 0.5)
@@ -715,15 +1022,16 @@ def draw_wave(ctx, t, front):
             ctx.restore()
         ctx.restore()
         return
-    if not front:
+    if layer != "front":
         return
     dt = t - t1
     J = rig.solve(disc_pose(t1), 1)
     hx, hy = J["hn"]
-    PR.impact(ctx, hx, hy, dt, 2.4, seed=99)
-    kinds = ["phone", "tv", "burger", "controller", "slot", "drinks", "cart", "hearts", "likes", "hearts"]
+    PR.impact(ctx, hx, hy - 20, dt, 2.4, seed=99)
     rnd = random.Random(5)
-    for i, kd in enumerate(kinds):
+    for i, kd in enumerate(WAVE_KINDS):
+        if kd == "drinks":
+            continue
         ang = rnd.uniform(-math.pi, 0.3)
         v = rnd.uniform(700, 1200)
         x = hx + v * math.cos(ang) * dt
@@ -733,45 +1041,80 @@ def draw_wave(ctx, t, front):
             PR.place(ctx, x, y, 0.6, ang + 6 * dt)
             draw_prop(ctx, kd, t, a=clamp(1.2 - dt * 1.2))
             ctx.restore()
-    PR.Shards(77, 60, [(0.55, 0.30, 0.85), (0.35, 0.15, 0.55), (0.8, 0.6, 1.0)], size=(10, 26),
+    PR.Shards(77, 60, [(0.80, 0.25, 0.22), (0.45, 0.08, 0.10), (1.0, 0.6, 0.5)], size=(10, 26),
               speed=(500, 1300), spread=(-math.pi, 0.4), life=1.3).draw(ctx, hx, hy, dt)
 
 
+def smear(ctx, t, joint, dur=0.10, width=14, a=0.35):
+    """Rasto de movimento de uma articulação da Discipline (golpes rápidos)."""
+    pts = []
+    for i in range(7):
+        tt = t - dur * i / 6
+        pts.append(rig.solve(disc_pose(tt), 1)[joint])
+    d = sum(math.hypot(pts[i][0] - pts[i + 1][0], pts[i][1] - pts[i + 1][1]) for i in range(6))
+    if d < 45:
+        return
+    for i in range(6):
+        k = 1 - i / 6
+        ctx.move_to(*pts[i])
+        ctx.line_to(*pts[i + 1])
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_line_width(width * k)
+        ctx.set_source_rgba(1, 0.97, 0.9, a * k)
+        ctx.stroke()
+
+
+SMEAR = dict(punch=("hn",), upper=("hn", "hf"), swat=("hn",), kick=("toen",), sidekick=("toen",),
+             spinkick=("toen",), stopkick=("toen",), elbow=("en",), knee=("kn",), hammer=("hn",),
+             backfist=("hn",), jumpupper=("hn",), jabs=("hn", "hf"), headbutt=("hc",), judo=("hn",))
+
+
 # ---------------------------------------------------------------- câmara, luz, ritmo
-def cam_at(t):
-    s = S(t)
-    lx = (s + 0.55) * RUN + ST.CHAR_OFF[0]
-    ly = -(s + 0.1) * RISE + ST.CHAR_OFF[1]
-    z = 1.62
-    # onda: aproxima devagar; drop: recua de golpe
-    z += 0.10 * ramp(t, 13.2, 14.55) * (1 - ramp(t, DROP - 0.12, DROP + 0.02))
-    z += 0.025 * pulse(t) * (1 if t > DROP else 0.4)
-    sx = sy = 0.0
-    for e in near_events(t, 0.1, 0.6):
-        dt = t - e["th"]
-        if 0 <= dt < 0.6:
-            amp = 10 if e["kind"] in ("wave", "jump") else 4.5
-            sx += amp * M.wobble(dt, 9, 9)
-            sy += amp * 0.7 * M.wobble(dt + 0.05, 8, 9)
-    roll = 0.006 * math.sin(2 * math.pi * t / DUR * 3)
-    return ST.Cam(lx + 140 + sx / z, ly - 95 + sy / z, z, roll, 540, 1170)
-
-
 def pulse(t):
     k = (t - DROP) / PER
     ph = k - math.floor(k)
     return math.exp(-ph * PER / 0.14)
 
 
+STRONG = [B(-17), B(-4), B(0), B(3), B(4), B(7), B(8), B(11), B(12), B(16), B(20), B(23), B(24), B(27)]
+
+
+def cam_at(t):
+    s = S(t)
+    lx = (s + 0.55) * RUN + ST.CHAR_OFF[0]
+    ly = -(s + 0.1) * RISE + ST.CHAR_OFF[1]
+    tl = t % DUR
+    z = 1.62
+    z += 0.10 * ramp(tl, 13.3, 14.5) * (1 - ramp(tl, DROP - 0.12, DROP + 0.02))      # aproxima na pausa
+    zj = ramp(tl, JUMP["tp"] - 0.1, JUMP["tp"] + 0.4) * (1 - ramp(tl, JUMP["th"] + 0.1, JUMP["t_slam"] + 0.4))
+    z -= 0.32 * zj                                                                 # recua para o salto
+    z += 0.022 * pulse(t) * (1 if DROP <= tl else 0.35)
+    sx = sy = 0.0
+    for b in STRONG + [beat(-19), beat(-15), beat(-13), beat(-6), beat(-2)]:
+        for off in (0, DUR, -DUR):
+            dt = t - (b + off)
+            if 0 <= dt < 0.6:
+                amp = 11 if abs(b - DROP) < 0.01 or abs(b - JUMP["t_slam"]) < 0.01 else 5
+                sx += amp * M.wobble(dt, 9, 9)
+                sy += amp * 0.7 * M.wobble(dt + 0.05, 8, 9)
+    roll = 0.006 * math.sin(2 * math.pi * t / DUR * 3)
+    up = 120 * zj
+    return ST.Cam(lx + 112 + 60 * zj + sx / z, ly - 95 - up + sy / z, z, roll, 540, 1170)
+
+
 def light_at(t):
+    tl = t % DUR
     base = 0.85
-    win = ramp(t, 30.9, 32.6) * (1 - ramp(t, DUR - 2.6, DUR - 0.6))
-    return base + 0.9 * win + (0.10 if t < DROP else 0.22) * pulse(t)
+    win = ramp(tl, JUMP["t_slam"] - 0.05, JUMP["t_slam"] + 0.35) * (1 - ramp(tl, T_BACK - 0.6, DUR - 0.05))
+    dark = 0.35 * ramp(tl, B(-5) - 0.05, B(-5) + 0.1) * (1 - ramp(tl, B(-4) - 0.02, B(-4) + 0.1))
+    return base + 1.0 * win - dark + (0.10 if tl < DROP else 0.22) * pulse(t)
 
 
 # ---------------------------------------------------------------- texto
 def tag(ctx, s, x, y, rgb=(0.96, 0.95, 0.92), a=1.0, size=27):
-    x = clamp(x, 120, 820)
+    if a <= 0.01:
+        return
+    x = clamp(x, 120, 840)
     ctx.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(size)
     sp = 3.0
@@ -799,9 +1142,6 @@ def assets():
         sk = os.environ.get("STAIRS", "cream_carpet")
         _CACHE["stairs"] = ST.Stairs() if sk == "marble" else ST.StairsV(sk)
         _CACHE["wall"] = ST.wall_tile()
-        _CACHE["library"] = ST.library_tile()
-        _CACHE["void"] = ST.void_tile()
-        _CACHE["clouds"] = ST.cloud_tile()
     return _CACHE
 
 
@@ -813,75 +1153,69 @@ def render(t, surf=None, fi=0):
     cam = cam_at(t)
     L = light_at(t)
     s = S(t)
-    # fundo (parallax periódico no loop)
     k = (s - S0) / S_END
-    bg = BG
-    if bg == "palace":
-        ST.draw_wall(ctx, A["wall"], -k * 3 * 520, k * 2 * 620, dark=0.55)
-    elif bg == "library":
-        ST.draw_wall(ctx, A["library"], -k * 3 * 520, k * 2 * 600, dark=0.45)
-    elif bg == "void":
-        ST.draw_wall(ctx, A["void"], -k * 2 * 600, k * 1 * 640, dark=0.0)
-    elif bg == "sky":
-        ST.sky_back(ctx, W, H)
-        ST.draw_wall(ctx, A["clouds"], -k * 2 * 700, k * 1 * 700, dark=0.0)
-    ST.depth_fog(ctx, W, H, 0.0, 0.6 if bg != "sky" else 0.3)
+    ST.draw_wall(ctx, A["wall"], -k * 3 * 520, k * 2 * 620, dark=0.55)
+    ST.depth_fog(ctx, W, H, 0.0, 0.6)
     LX, LY = 1180, -300
     ST.top_light(ctx, LX, LY, 0.55 * L, t, rays=False, r=900)
     # mundo
     ctx.save()
     cam.apply(ctx)
-    A["stairs"].draw(ctx, cam, light=0.8 + 0.4 * (L - 0.85), rail=False)
+    A["stairs"].draw(ctx, cam, light=0.8 + 0.4 * (L - 0.85))
     ctx.translate(*ST.CHAR_OFF)
     evs = near_events(t)
-    GHOST_TAGS.clear()
-    for e in evs:
-        if e["kind"] in ("bed", "door", "cart"):
-            draw_ground_obj(ctx, t, e, False)
-    draw_wave(ctx, t, False)
-    # Distraction
+    TAGS.clear()
+
+    def layer_objs(layer):
+        for e in evs:
+            if e["kind"] in THROWN and e["mode"] == "throw":
+                draw_thrown(ctx, t, e, layer)
+            elif e["kind"] in ("bed", "slot", "drinks", "cart", "door"):
+                draw_ground(ctx, t, e, layer)
+            elif e["kind"] == "hearts":
+                draw_swarm(ctx, t, e, layer)
+
+    layer_objs("back")
+    draw_wave(ctx, t, "back")
     pd, sc, al, vis = dist_state(t)
     Jd = None
+    tl = t % DUR
     if vis:
         Jd = rig.solve(pd, -1, sc)
-        if t > DUR - 3.05 and t < DUR - 2.4:
-            PR.smoke_puff(ctx, pd["px"], pd["py"] - 60, t - (DUR - 3.05), size=1.2, dur=0.6, seed=42)
+        if T_BACK <= tl < T_BACK + 0.3:
+            PR.smoke_puff(ctx, pd["px"], pd["py"] - 60, tl - T_BACK, col=(0.9, 0.35, 0.3), size=1.2, dur=0.3, seed=42)
         rig.contact_shadow(ctx, Jd, ST.ground, al)
         rig.draw(ctx, pd, DIST, f=-1, J=Jd, alpha=al)
-    for e in evs:
-        if e["throw"]:
-            draw_thrown(ctx, t, e, False)
-    # Discipline
     pdisc = disc_pose(t)
     J = rig.solve(pdisc, 1)
-    rig.contact_shadow(ctx, J, ST.ground)
-    for e in evs:
-        if e["kind"] == "girls":
-            pass
-    rig.draw(ctx, pdisc, rig.WHITE, J=J)
     for e in evs:
         if e["kind"] == "girls":
             draw_girls(ctx, t, e)
-        if e["kind"] in ("ghosts", "ghosts2"):
-            draw_ghosts(ctx, t, e)
+    rig.contact_shadow(ctx, J, ST.ground)
+    # rastos dos golpes
+    for e in near_events(t, 0.3, 0.3):
+        for j in SMEAR.get(e["act"], ()):
+            if -0.2 < t - e["th"] < 0.08 or ("hits" in e and any(-0.15 < t - h < 0.06 for h in e["hits"])):
+                smear(ctx, t, j)
+    rig.draw(ctx, pdisc, rig.WHITE, J=J)
     for e in evs:
-        if e["throw"]:
-            draw_thrown(ctx, t, e, True)
-        if e["kind"] in ("bed", "door", "cart"):
-            draw_ground_obj(ctx, t, e, True)
-    draw_wave(ctx, t, True)
+        if e["kind"] == "ghosts":
+            draw_ghosts(ctx, t, e)
+        elif e["kind"] in ("fear", "doubt"):
+            draw_ghost1(ctx, t, e)
+    layer_objs("front")
+    draw_wave(ctx, t, "front")
     ctx.restore()
-    # luz por cima de tudo (suave)
+    # luz por cima (só no canto de cima)
     ctx.save()
     ctx.set_operator(cairo.OPERATOR_SCREEN)
-    g = cairo.RadialGradient(LX, LY, 0, LX, LY, 900)
-    g.add_color_stop_rgba(0, 1.0, 0.82, 0.55, 0.22 * min(1.6, L))
+    g = cairo.RadialGradient(LX, LY, 0, LX, LY, 900 + 500 * (L - 0.85))
+    g.add_color_stop_rgba(0, 1.0, 0.82, 0.55, 0.22 * min(2.0, L))
     g.add_color_stop_rgba(0.6, 1.0, 0.75, 0.45, 0.03 * L)
     g.add_color_stop_rgba(1, 1.0, 0.7, 0.4, 0.0)
     ctx.set_source(g)
     ctx.paint()
     ctx.restore()
-    ST.dust(ctx, t, DUR, W, H, LX, LY, 0.6 + 0.4 * L)
     # etiquetas
     ox, oy = ST.CHAR_OFF
 
@@ -892,12 +1226,12 @@ def render(t, surf=None, fi=0):
     tag(ctx, "DISCIPLINE", hx, hy - 26)
     if Jd is not None:
         dx, dy = scr(rig.head_top(Jd))
-        if -50 < dy < H and t < 30.4 or t > DUR - 2.9:
+        in_air = JUMP["tp"] <= tl < T_BACK
+        if not in_air:
             tag(ctx, "DISTRACTION", dx, dy - 26, rgb=(1.0, 0.62, 0.56), a=al)
-    for name, gx, gy, ga in GHOST_TAGS:
+    for name, gx, gy, ga in TAGS:
         sx, sy = scr((gx, gy))
-        tag(ctx, name, sx, sy, rgb=(0.78, 0.82, 0.95), a=ga, size=25)
-    # marca
+        tag(ctx, name, sx, sy, rgb=(0.80, 0.84, 0.96), a=ga, size=25)
     ctx.select_font_face("Oswald", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
     ctx.set_font_size(26)
     ctx.move_to(64, 262)
@@ -913,7 +1247,7 @@ def _render_range(args):
     i0, i1, path = args
     ensure_font()
     cmd = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgra", "-s", f"{W}x{H}",
-           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "18",
+           "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "medium", "-crf", "19",
            "-pix_fmt", "yuv420p", path]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     surf = cairo.ImageSurface(cairo.FORMAT_ARGB32, W, H)
@@ -926,12 +1260,38 @@ def _render_range(args):
     return path
 
 
+def sheet(path, times, cols=6):
+    from PIL import Image, ImageDraw, ImageFont
+    tw, th_ = 270, 480
+    rows = (len(times) + cols - 1) // cols
+    im = Image.new("RGB", (cols * tw, rows * (th_ + 34)), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    f = ImageFont.truetype(os.path.join(ROOT, "lib", "fonts", "Oswald-Bold.ttf"), 24)
+    for i, t in enumerate(times):
+        s = render(t, fi=int(t * FPS))
+        s.flush()
+        a = np.ndarray((H, s.get_stride() // 4, 4), np.uint8, s.get_data())[:, :W, [2, 1, 0]]
+        fr = Image.fromarray(a.copy()).resize((tw, th_))
+        dd = ImageDraw.Draw(fr)
+        dd.line([(tw // 2, 0), (tw // 2, th_)], fill=(0, 255, 255), width=1)
+        x, y = (i % cols) * tw, (i // cols) * (th_ + 34)
+        im.paste(fr, (x, y + 34))
+        d.text((x + 8, y + 2), f"{t:.2f}s", font=f, fill=(255, 255, 255))
+    im.save(path, quality=88)
+
+
+SHEET_T = [0.0, 0.85, 2.30, 3.78, 5.30, 5.60, 6.75, 7.40, 8.60, 9.60, 10.34, 11.40, 11.85, 13.0, 13.24, 14.2,
+           14.75, 15.0, 16.85, 18.6, 19.8, 20.2, 21.25, 22.69, 23.42, 24.14, 24.87, 25.60, 26.33, 27.05, 27.80,
+           28.50, 29.25, 30.6, 31.45, 32.0, 32.4, 33.0, 33.98, 34.25]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", default="")
     ap.add_argument("--dump", default="")
     ap.add_argument("--procs", type=int, default=4)
     ap.add_argument("--ver", default=VER)
+    ap.add_argument("--sheet", action="store_true")
     a = ap.parse_args()
     ensure_font()
     if a.frames:
@@ -939,6 +1299,11 @@ def main():
         for ts in a.frames.split(","):
             t = float(ts)
             render(t, fi=int(t * FPS)).write_to_png(os.path.join(a.dump, f"f_{t:06.2f}.png"))
+        return
+    sheet_path = os.path.join(ROOT, "out", a.ver + "_folha.jpg")
+    if a.sheet:
+        sheet(sheet_path, SHEET_T)
+        print(sheet_path)
         return
     out = os.path.join(ROOT, "out", a.ver + ".mp4")
     tmp = os.path.join(ROOT, "out", "_parts")
@@ -957,7 +1322,8 @@ def main():
     prev = os.path.join(ROOT, "out", a.ver + "_preview_musica.mp4")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-i", MUSIC, "-map", "0:v", "-map", "1:a",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", prev], check=True)
-    print(out, prev, f"{DUR:.2f}s", f"S_END={S_END}")
+    sheet(sheet_path, SHEET_T)
+    print(out, prev, sheet_path, f"{DUR:.2f}s", f"S_END={S_END}")
 
 
 if __name__ == "__main__":

@@ -187,7 +187,7 @@ def ellipse(ctx, c, rx, ry, ang=0.0):
     ctx.save()
     ctx.translate(*c)
     ctx.rotate(ang)
-    ctx.scale(rx, ry)
+    ctx.scale(max(rx, 1e-3), max(ry, 1e-3))
     ctx.new_sub_path()
     ctx.arc(0, 0, 1, 0, 2 * math.pi)
     ctx.close_path()

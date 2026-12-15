@@ -14,6 +14,7 @@ LINE = (0.055, 0.05, 0.075)
 def place(ctx, x, y, s=1.0, rot=0.0):
     ctx.translate(x, y)
     ctx.rotate(rot)
+    s = s if abs(s) > 1e-3 else 1e-3
     ctx.scale(s, s)
 
 
