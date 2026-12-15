@@ -561,3 +561,174 @@ def sky_back(ctx, W, H):
     g.add_color_stop_rgb(1.0, 0.75, 0.42, 0.25)
     ctx.set_source(g)
     ctx.paint()
+
+
+# ---------------------------------------------------------------- variantes da escadaria
+def wood_tile(n=512, seed=21, base=(0.20, 0.11, 0.06)):
+    """Madeira escura (nogueira) com veio ao longo de x (repetível)."""
+    n1, U, V = _periodic_noise(n, seed, maxf=4)
+    ring = np.sin(2 * np.pi * (14 * V + 1.8 * n1))
+    lum = 0.80 + 0.16 * ring + 0.10 * n1
+    rgb = np.array(base)[None, None, :] * lum[:, :, None]
+    rng = np.random.default_rng(seed)
+    rgb *= (1 + rng.normal(0, 0.03, (n, 1)))[:, :, None]
+    return _surf_from_rgb(np.clip(rgb * 255, 0, 255).astype(np.uint8))
+
+
+class StairsV(Stairs):
+    """Variantes: "carpet" (passadeira azul-noite com varões dourados), "floating" (degraus soltos a
+    flutuar), "cream" (mármore claro com friso dourado), "wood" (nogueira com luz por baixo de cada degrau)."""
+
+    def __init__(self, kind, seed=3):
+        super().__init__(seed)
+        self.kind = kind
+        if kind == "cream":
+            self.marble = marble_tile(seed=seed, base=(0.58, 0.53, 0.47), vein=(0.36, 0.30, 0.24))
+            self.marble_dark = marble_tile(seed=seed + 11, base=(0.40, 0.36, 0.32), vein=(0.26, 0.21, 0.17))
+        elif kind == "wood":
+            self.marble = wood_tile()
+            self.marble_dark = wood_tile(seed=33, base=(0.11, 0.06, 0.035))
+        elif kind == "floating":
+            self.marble = marble_tile(seed=seed, base=(0.22, 0.21, 0.24), vein=(0.70, 0.62, 0.50))
+
+    def draw(self, ctx, cam, light=1.0, glow_pt=None, rail=False):
+        if self.kind == "floating":
+            return self._draw_floating(ctx, cam, light)
+        super().draw(ctx, cam, light, glow_pt, rail=False)
+        x0, y0 = cam.to_world(-200, 2200)
+        x1, y1 = cam.to_world(1300, -300)
+        nmin = int(math.floor(min(x0 / RUN, -y0 / RISE))) - 8
+        nmax = int(math.ceil(max(x1 / RUN, -y1 / RISE))) + 10
+        DX, DY = D[0], D[1]
+        if self.kind == "carpet":
+            z0, z1 = WD * 0.16, WD * 0.84
+            for n in range(nmin, nmax):
+                xa, xb = n * RUN, (n + 1) * RUN
+                yt, yb = -n * RISE, -(n - 1) * RISE
+                # espelho
+                ctx.move_to(xa + z0 * DX, yb + z0 * DY)
+                ctx.line_to(xa + z0 * DX, yt + z0 * DY)
+                ctx.line_to(xa + z1 * DX, yt + z1 * DY)
+                ctx.line_to(xa + z1 * DX, yb + z1 * DY)
+                ctx.close_path()
+                ctx.set_source_rgb(0.07, 0.09, 0.22)
+                ctx.fill()
+                # cobertor
+                ctx.move_to(xa + z0 * DX, yt + z0 * DY)
+                ctx.line_to(xb + z0 * DX, yt + z0 * DY)
+                ctx.line_to(xb + z1 * DX, yt + z1 * DY)
+                ctx.line_to(xa + z1 * DX, yt + z1 * DY)
+                ctx.close_path()
+                g = cairo.LinearGradient(xa, yt, xb, yt)
+                g.add_color_stop_rgb(0, 0.11, 0.14, 0.31)
+                g.add_color_stop_rgb(1, 0.07, 0.09, 0.22)
+                ctx.set_source(g)
+                ctx.fill()
+                # bordas douradas da passadeira
+                for zz in (z0 + 7, z1 - 7):
+                    ctx.move_to(xa + zz * DX, yb + zz * DY)
+                    ctx.line_to(xa + zz * DX, yt + zz * DY)
+                    ctx.line_to(xb + zz * DX, yt + zz * DY)
+                ctx.set_line_width(2.5)
+                ctx.set_source_rgba(0.85, 0.65, 0.32, 0.55 * light)
+                ctx.stroke()
+                # varão dourado no encosto
+                ctx.move_to(xb + (z0 - 6) * DX, yt + (z0 - 6) * DY - 3)
+                ctx.line_to(xb + (z1 + 6) * DX, yt + (z1 + 6) * DY - 3)
+                ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+                ctx.set_line_width(5)
+                ctx.set_source_rgba(0.95, 0.74, 0.38, 0.85 * light)
+                ctx.stroke()
+        elif self.kind == "cream":
+            for n in range(nmin, nmax):
+                xa = n * RUN
+                yt = -n * RISE
+                ctx.move_to(xa, yt + 3)
+                ctx.line_to(xa + WD * DX, yt + 3 + WD * DY)
+                ctx.set_line_width(3)
+                ctx.set_source_rgba(0.95, 0.75, 0.40, 0.55 * light)
+                ctx.stroke()
+        elif self.kind == "wood":
+            ctx.save()
+            ctx.set_operator(cairo.OPERATOR_ADD)
+            for n in range(nmin, nmax):
+                xa = n * RUN
+                yt, yb = -n * RISE, -(n - 1) * RISE
+                # tira de luz quente por baixo do nariz (no topo do espelho)
+                ctx.move_to(xa, yt + 4)
+                ctx.line_to(xa + WD * DX, yt + 4 + WD * DY)
+                ctx.set_line_width(3)
+                ctx.set_source_rgba(1.0, 0.72, 0.38, 0.65 * light)
+                ctx.stroke()
+                g = cairo.LinearGradient(xa, yt, xa, yb)
+                g.add_color_stop_rgba(0, 1.0, 0.65, 0.30, 0.28 * light)
+                g.add_color_stop_rgba(1, 1.0, 0.65, 0.30, 0.0)
+                ctx.move_to(xa, yb)
+                ctx.line_to(xa, yt)
+                ctx.line_to(xa + WD * DX, yt + WD * DY)
+                ctx.line_to(xa + WD * DX, yb + WD * DY)
+                ctx.close_path()
+                ctx.set_source(g)
+                ctx.fill()
+            ctx.restore()
+
+    def _draw_floating(self, ctx, cam, light):
+        x0, y0 = cam.to_world(-200, 2200)
+        x1, y1 = cam.to_world(1300, -300)
+        nmin = int(math.floor(min(x0 / RUN, -y0 / RISE))) - 8
+        nmax = int(math.ceil(max(x1 / RUN, -y1 / RISE))) + 10
+        DX, DY = D[0] * WD, D[1] * WD
+        BH = 26.0
+        gap = 6.0
+        tread_pat = self._pat(self.marble, 0, 0, (1, 0), (D[0], D[1]), 0.9)
+        side_pat = self._pat(self.marble_dark, 0, 0, (1, 0), (0, 1), 1.3)
+        for n in range(nmax, nmin - 1, -1):
+            xa, xb = n * RUN - gap * 0.5, (n + 1) * RUN - gap
+            yt = -n * RISE
+            # brilho quente por baixo do bloco (a flutuar)
+            ctx.save()
+            ctx.translate(xa + RUN * 0.5 + DX * 0.5, yt + BH + 40 + DY * 0.5)
+            ctx.scale(150, 26)
+            g = cairo.RadialGradient(0, 0, 0, 0, 0, 1)
+            g.add_color_stop_rgba(0, 1.0, 0.70, 0.40, 0.10 * light)
+            g.add_color_stop_rgba(1, 1.0, 0.70, 0.40, 0.0)
+            ctx.set_source(g)
+            ctx.arc(0, 0, 1, 0, 2 * math.pi)
+            ctx.fill()
+            ctx.restore()
+            # face esquerda
+            ctx.move_to(xa, yt)
+            ctx.line_to(xa + DX, yt + DY)
+            ctx.line_to(xa + DX, yt + DY + BH)
+            ctx.line_to(xa, yt + BH)
+            ctx.close_path()
+            ctx.set_source(side_pat)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(0, 0, 0, 0.55)
+            ctx.fill()
+            # topo
+            ctx.move_to(xa, yt)
+            ctx.line_to(xb, yt)
+            ctx.line_to(xb + DX, yt + DY)
+            ctx.line_to(xa + DX, yt + DY)
+            ctx.close_path()
+            ctx.set_source(tread_pat)
+            ctx.fill_preserve()
+            g = cairo.LinearGradient(xa, yt, xa + DX, yt + DY)
+            g.add_color_stop_rgba(0.0, 0, 0, 0, 0.0)
+            g.add_color_stop_rgba(1.0, 0, 0, 0, 0.45)
+            ctx.set_source(g)
+            ctx.fill()
+            # frente (perto)
+            ctx.rectangle(xa, yt, xb - xa, BH)
+            ctx.set_source(side_pat)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(0, 0, 0, 0.30)
+            ctx.fill()
+            # arestas de luz
+            ctx.move_to(xa + DX, yt + DY)
+            ctx.line_to(xa, yt)
+            ctx.line_to(xb, yt)
+            ctx.set_line_width(2)
+            ctx.set_source_rgba(1.0, 0.82, 0.55, 0.35 * light)
+            ctx.stroke()
