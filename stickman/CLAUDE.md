@@ -286,11 +286,15 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
 - **v2 (pedido do dono)**: a v1 estava "muito rápida" e repetia tentações. Agora **uma tentação a cada 3 batidas**
   (aparece por cima da mão da Distraction com fumo -> atira -> golpe), **nenhuma repetida**, e cada uma com
   **legenda grande** ao centro (y 430): "DISTRACTION THROWS" pequeno a vermelho + nome da tentação (SOCIAL MEDIA,
-  BINGE WATCHING, JUNK FOOD, VIDEO GAMES, SLEEPING IN, FEAR & DOUBT, EVERYTHING AT ONCE, ALCOHOL, SHOPPING, PARTIES,
-  VALIDATION, GAMBLING), **riscada a vermelho no golpe**. **Final obrigatório**: depois de atirar a Distraction escada
+  BINGE WATCHING, JUNK FOOD, VIDEO GAMES, SLEEPING IN, EVERYTHING AT ONCE, ALCOHOL, SHOPPING, PARTIES, VALIDATION,
+  GAMBLING). Depois de ver a referência (`ref/distraction/`): a legenda é uma **etiqueta pequena por cima da
+  própria tentação**, no estilo dos nomes (como FEAR/DOUBT na referência; `collect_labels`), e as tentações
+  **aparecem por magia**: a Distraction carrega energia vermelha na mão, lança uma bola com rasto (`draw_orbs`,
+  `ORB` 0,32 s) que rebenta em fumo à frente da Discipline e a tentação materializa-se aí (`spawn_pt`). A legenda
+  grande ao centro (`captions`) ficou desligada. **Final obrigatório**: depois de atirar a Distraction escada
   abaixo, a Discipline **chega ao topo** (patamar: `stage.TOP` deixa a escadaria plana a partir de um degrau) e
   entra num **foco de luz dourado** que já se vê à espera e acende de vez na batida forte (32,13 s); fica de pé a
-  olhar para a luz até ao fim (sem loop). O dono tem um vídeo de referência que esta sessão não recebeu.
+  olhar para a luz até ao fim (sem loop). Referência do dono em `ref/distraction/` (frames + vídeo).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
