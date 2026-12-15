@@ -577,12 +577,12 @@ def wood_tile(n=512, seed=21, base=(0.20, 0.11, 0.06)):
 
 class StairsV(Stairs):
     """Variantes: "carpet" (passadeira azul-noite com varões dourados), "floating" (degraus soltos a
-    flutuar), "cream" (mármore claro com friso dourado), "wood" (nogueira com luz por baixo de cada degrau)."""
+    flutuar), "cream" (mármore claro com friso dourado), "cream_carpet" (mármore claro + passadeira), "wood" (nogueira com luz por baixo de cada degrau)."""
 
     def __init__(self, kind, seed=3):
         super().__init__(seed)
         self.kind = kind
-        if kind == "cream":
+        if kind in ("cream", "cream_carpet"):
             self.marble = marble_tile(seed=seed, base=(0.58, 0.53, 0.47), vein=(0.36, 0.30, 0.24))
             self.marble_dark = marble_tile(seed=seed + 11, base=(0.40, 0.36, 0.32), vein=(0.26, 0.21, 0.17))
         elif kind == "wood":
@@ -600,7 +600,7 @@ class StairsV(Stairs):
         nmin = int(math.floor(min(x0 / RUN, -y0 / RISE))) - 8
         nmax = int(math.ceil(max(x1 / RUN, -y1 / RISE))) + 10
         DX, DY = D[0], D[1]
-        if self.kind == "carpet":
+        if self.kind in ("carpet", "cream_carpet"):
             z0, z1 = WD * 0.16, WD * 0.84
             for n in range(nmin, nmax):
                 xa, xb = n * RUN, (n + 1) * RUN

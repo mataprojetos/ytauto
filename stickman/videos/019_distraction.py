@@ -796,7 +796,7 @@ _CACHE = {}
 
 def assets():
     if not _CACHE:
-        sk = os.environ.get("STAIRS", "marble")
+        sk = os.environ.get("STAIRS", "cream_carpet")
         _CACHE["stairs"] = ST.Stairs() if sk == "marble" else ST.StairsV(sk)
         _CACHE["wall"] = ST.wall_tile()
         _CACHE["library"] = ST.library_tile()
