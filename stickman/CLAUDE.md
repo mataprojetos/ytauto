@@ -253,6 +253,37 @@ Responde em português de Portugal. Os vídeos são em inglês (só texto curto 
   entrar depressa e o YOU a agarrá-las aos 0,45 s (joelhos, pó, tremor), coice de 8 px por batida no PUSH com lascas
   de tijolo a cair, estilhaços para os lados e a cair depressa (céu limpo para a frase final).
 
+## Estilo 2 (natural) — `lib2/` (#019 distraction, 15/12/2026, pedido do dono)
+Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narração. Primeiro vídeo: `videos/019_distraction.py`.
+- **Bonecos naturais** (`lib2/rig.py`): proporções humanas (cabeça, pescoço, peito/cintura/anca, membros que afinam),
+  IK de 2 ossos (mãos relativas ao ombro no referencial do tronco, pés relativos à bacia), pose = dicionário que se
+  mistura (`rig.blend`), `rig.arm`/`rig.leg` para ângulos. Desenho em união sem costuras: contorno escuro limpo,
+  degradê de luz de cima + realce, membros do lado de lá mais escuros, `contact_shadow` no degrau. Cores: `WHITE`
+  (Discipline), `RED` (Distraction, tom avermelhado pedido pelo dono; olhos amarelos pequenos), raparigas com rabo de
+  cavalo e vestido (`ponytail`, `dress`).
+- **Movimento** (`lib2/motion.py`): `climb(s)` = subida de escadas credível (um degrau sim um não, arco por cima do
+  nariz, levantar do calcanhar, bacia a subir no apoio, braços em oposição, cabeça com atraso); `backward=True` sobe de
+  costas. Easing (`back_out` overshoot, `spring`, `wobble`), poses de ação (`punch`, `windup`, `uppercut`, `swat_*`,
+  `flex_burst`, `strain`, `trip_fall`, `kick_leg`). Golpes com antecipação -> golpe -> segura -> volta (`strike` no
+  script) e rasto de movimento (`smear`).
+- **Cenário** (`lib2/stage.py`): escadaria infinita em 3/4 (profundidade para cima-esquerda; bonecos a meio da largura
+  com `translate(*CHAR_OFF)` e `ground(x)`), câmara `Cam`. Escolhas do dono: **fundo palácio** (`wall_tile`: colunas,
+  cortinas pesadas, apliques; parallax periódico para o loop) e **escadaria F** = `StairsV("cream_carpet")`
+  (mármore claro + passadeira azul-noite com varões dourados). **Sem feixes de luz pelo ecrã todo** (só brilho quente
+  no canto de cima, `top_light(rays=False)`) e **sem corrimão**. Outras opções prontas: fundos `library_tile`,
+  `void_tile`, céu (`sky_back`+`cloud_tile`); escadas `Stairs` (mármore escuro), `carpet`, `floating`, `cream`, `wood`.
+- **Tentações** (`lib2/props.py`, ilustração plana com contorno): telemóvel a vibrar, ecrã "NEXT EPISODE IN 5…",
+  hambúrguer + batatas (camadas separam-se), comando, cama "5 MORE MINUTES", slot "777" + moedas, mesa de garrafas,
+  carrinho "SALE -70%", corações/balões de like, porta de festa com luzes, fantasmas FEAR/DOUBT; `Shards`,
+  `impact`, `smoke_puff`.
+- **Roteiro por batidas** (regra do dono): a Distraction apresenta numa batida e a Discipline desfaz na batida
+  seguinte; **um golpe diferente por tentação** (costas da mão, soco, pontapé frontal/lateral/giratório, apanhar e
+  esmagar, tropeçar e saltar por cima, onda de choque, gancho, travar com o pé e chutar de volta, jabs a meio-tempo,
+  palmas, cotovelada, cabeçada, joelhada, martelo de punhos, revés, atravessar o FEAR a andar, ombro, projeção de
+  judo). O objeto encosta ao membro que bate (`hit_point` usa a pose do golpe). Antes de animar, escrever o roteiro
+  (`out/019_distraction_roteiro.md`) e mostrar ao dono. Loop: o último frame é o frame 0 (S(DUR)-S(0) par, eventos
+  com cópias a ±DUR). X-COOL a começar no 0, 34,31 s. Render 4 processos ~2 min; `--sheet` faz só a folha.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
