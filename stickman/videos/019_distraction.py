@@ -38,6 +38,7 @@ VER = "distraction_v1"
 OUT = os.path.join(ROOT, "out", VER + ".mp4")
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 HANDLE = "@ThePsychArena"
+BG = os.environ.get("BG", "palace")
 
 BPM = 82.6
 PER = 60.0 / BPM
@@ -55,7 +56,7 @@ GIRL1 = dict(rig.WHITE, light=(1.0, 0.86, 0.88), dark=(0.70, 0.50, 0.58), ponyta
              dress=(0.90, 0.28, 0.52), hair=(0.30, 0.18, 0.14))
 GIRL2 = dict(rig.WHITE, light=(0.98, 0.88, 0.78), dark=(0.66, 0.52, 0.44), ponytail=True,
              dress=(0.30, 0.65, 0.95), hair=(0.85, 0.65, 0.30))
-DIST = dict(rig.PURPLE, eyes=True)
+DIST = dict(rig.RED, eyes=True, eye=(1.0, 0.92, 0.55))
 
 # ---------------------------------------------------------------- velocidade da subida (degraus/s)
 BASE_V = 2.45
@@ -797,6 +798,9 @@ def assets():
     if not _CACHE:
         _CACHE["stairs"] = ST.Stairs()
         _CACHE["wall"] = ST.wall_tile()
+        _CACHE["library"] = ST.library_tile()
+        _CACHE["void"] = ST.void_tile()
+        _CACHE["clouds"] = ST.cloud_tile()
     return _CACHE
 
 
@@ -810,14 +814,23 @@ def render(t, surf=None, fi=0):
     s = S(t)
     # fundo (parallax periódico no loop)
     k = (s - S0) / S_END
-    ST.draw_wall(ctx, A["wall"], -k * 3 * 520, k * 2 * 620, dark=0.55)
-    ST.depth_fog(ctx, W, H, 0.0, 0.6)
+    bg = BG
+    if bg == "palace":
+        ST.draw_wall(ctx, A["wall"], -k * 3 * 520, k * 2 * 620, dark=0.55)
+    elif bg == "library":
+        ST.draw_wall(ctx, A["library"], -k * 3 * 520, k * 2 * 600, dark=0.45)
+    elif bg == "void":
+        ST.draw_wall(ctx, A["void"], -k * 2 * 600, k * 1 * 640, dark=0.0)
+    elif bg == "sky":
+        ST.sky_back(ctx, W, H)
+        ST.draw_wall(ctx, A["clouds"], -k * 2 * 700, k * 1 * 700, dark=0.0)
+    ST.depth_fog(ctx, W, H, 0.0, 0.6 if bg != "sky" else 0.3)
     LX, LY = 1180, -300
-    ST.top_light(ctx, LX, LY, 0.95 * L, t, rays=True)
+    ST.top_light(ctx, LX, LY, 0.55 * L, t, rays=False, r=900)
     # mundo
     ctx.save()
     cam.apply(ctx)
-    A["stairs"].draw(ctx, cam, light=0.8 + 0.4 * (L - 0.85))
+    A["stairs"].draw(ctx, cam, light=0.8 + 0.4 * (L - 0.85), rail=False)
     ctx.translate(*ST.CHAR_OFF)
     evs = near_events(t)
     GHOST_TAGS.clear()
@@ -860,9 +873,9 @@ def render(t, surf=None, fi=0):
     # luz por cima de tudo (suave)
     ctx.save()
     ctx.set_operator(cairo.OPERATOR_SCREEN)
-    g = cairo.RadialGradient(LX, LY, 0, LX, LY, 1900)
-    g.add_color_stop_rgba(0, 1.0, 0.82, 0.55, 0.30 * min(1.6, L))
-    g.add_color_stop_rgba(0.6, 1.0, 0.75, 0.45, 0.05 * L)
+    g = cairo.RadialGradient(LX, LY, 0, LX, LY, 900)
+    g.add_color_stop_rgba(0, 1.0, 0.82, 0.55, 0.22 * min(1.6, L))
+    g.add_color_stop_rgba(0.6, 1.0, 0.75, 0.45, 0.03 * L)
     g.add_color_stop_rgba(1, 1.0, 0.7, 0.4, 0.0)
     ctx.set_source(g)
     ctx.paint()
@@ -879,7 +892,7 @@ def render(t, surf=None, fi=0):
     if Jd is not None:
         dx, dy = scr(rig.head_top(Jd))
         if -50 < dy < H and t < 30.4 or t > DUR - 2.9:
-            tag(ctx, "DISTRACTION", dx, dy - 26, rgb=(0.80, 0.66, 1.0), a=al)
+            tag(ctx, "DISTRACTION", dx, dy - 26, rgb=(1.0, 0.62, 0.56), a=al)
     for name, gx, gy, ga in GHOST_TAGS:
         sx, sy = scr((gx, gy))
         tag(ctx, name, sx, sy, rgb=(0.78, 0.82, 0.95), a=ga, size=25)

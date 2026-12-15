@@ -438,3 +438,126 @@ def vignette(ctx, W, H, a=0.6):
     g.add_color_stop_rgba(1, 0, 0, 0, a)
     ctx.set_source(g)
     ctx.paint()
+
+
+# ---------------------------------------------------------------- fundos alternativos (todos repetíveis)
+def library_tile(w=520, h=600, seed=8):
+    """Biblioteca infinita (palácio da mente): estantes de madeira escura com livros e uma lamparina."""
+    rnd = random.Random(seed)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    c = cairo.Context(s)
+    c.set_source_rgb(0.07, 0.05, 0.04)
+    c.paint()
+    shelf_h = h / 4
+    cols = [(0.35, 0.10, 0.10), (0.12, 0.22, 0.30), (0.20, 0.28, 0.15), (0.40, 0.30, 0.14),
+            (0.25, 0.12, 0.25), (0.45, 0.38, 0.28), (0.15, 0.15, 0.18)]
+    for r in range(4):
+        y1 = (r + 1) * shelf_h - 12
+        x = 6
+        while x < w - 6:
+            bw = rnd.uniform(12, 26)
+            bh = rnd.uniform(shelf_h * 0.55, shelf_h * 0.85)
+            col = rnd.choice(cols)
+            k = rnd.uniform(0.6, 1.0)
+            lean = rnd.random() < 0.06
+            c.save()
+            c.translate(x, y1)
+            if lean:
+                c.rotate(-0.18)
+            g = cairo.LinearGradient(0, 0, bw, 0)
+            g.add_color_stop_rgb(0, *(v * k * 0.6 for v in col))
+            g.add_color_stop_rgb(0.4, *(v * k for v in col))
+            g.add_color_stop_rgb(1, *(v * k * 0.5 for v in col))
+            c.set_source(g)
+            c.rectangle(0, -bh, bw - 1.5, bh)
+            c.fill()
+            c.set_source_rgba(0.85, 0.66, 0.35, 0.35)
+            c.rectangle(2, -bh + 8, bw - 5, 2)
+            c.rectangle(2, -14, bw - 5, 2)
+            c.fill()
+            c.restore()
+            x += bw + (rnd.uniform(10, 30) if rnd.random() < 0.05 else 0)
+        g = cairo.LinearGradient(0, y1, 0, y1 + 14)
+        g.add_color_stop_rgb(0, 0.30, 0.19, 0.11)
+        g.add_color_stop_rgb(1, 0.10, 0.06, 0.04)
+        c.set_source(g)
+        c.rectangle(0, y1, w, 14)
+        c.fill()
+    for ox in (0, w):
+        g = cairo.LinearGradient(ox - 16, 0, ox + 16, 0)
+        g.add_color_stop_rgb(0, 0.08, 0.05, 0.03)
+        g.add_color_stop_rgb(0.5, 0.28, 0.18, 0.10)
+        g.add_color_stop_rgb(1, 0.08, 0.05, 0.03)
+        c.set_source(g)
+        c.rectangle(ox - 16, 0, 32, h)
+        c.fill()
+    from lib.fx import blur_surface
+    return blur_surface(s, 2.0)
+
+
+def void_tile(w=600, h=640, seed=9):
+    """Vazio infinito: escuridão azul-acinzentada com escadarias distantes a flutuar (silhuetas)."""
+    rnd = random.Random(seed)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    c = cairo.Context(s)
+    c.set_source_rgb(0.045, 0.05, 0.065)
+    c.paint()
+    for _ in range(5):
+        x0, y0 = rnd.uniform(0, w), rnd.uniform(0, h)
+        sc = rnd.uniform(0.25, 0.55)
+        n = rnd.randint(6, 12)
+        dirn = rnd.choice((-1, 1))
+        a = 0.10 + 0.12 * sc
+        for ox in (-w, 0, w):
+            for oy in (-h, 0, h):
+                c.move_to(x0 + ox, y0 + oy)
+                x, y = x0 + ox, y0 + oy
+                for i in range(n):
+                    y -= RISE * sc
+                    c.line_to(x, y)
+                    x += RUN * sc * dirn
+                    c.line_to(x, y)
+                c.line_to(x, y + 70 * sc)
+                c.line_to(x0 + ox, y0 + oy + 70 * sc)
+                c.close_path()
+                c.set_source_rgba(0.40, 0.44, 0.55, a)
+                c.fill()
+    for _ in range(60):
+        c.set_source_rgba(0.8, 0.85, 1.0, rnd.uniform(0.05, 0.25))
+        c.arc(rnd.uniform(0, w), rnd.uniform(0, h), rnd.uniform(0.6, 1.6), 0, 2 * math.pi)
+        c.fill()
+    from lib.fx import blur_surface
+    return blur_surface(s, 1.5)
+
+
+def cloud_tile(w=700, h=700, seed=12):
+    """Nuvens suaves (transparentes) para o céu do entardecer."""
+    rnd = random.Random(seed)
+    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h)
+    c = cairo.Context(s)
+    for _ in range(7):
+        cx, cy = rnd.uniform(0, w), rnd.uniform(0, h)
+        for _ in range(9):
+            x = cx + rnd.uniform(-130, 130)
+            y = cy + rnd.uniform(-25, 25)
+            r = rnd.uniform(40, 85)
+            for ox in (-w, 0, w):
+                for oy in (-h, 0, h):
+                    g = cairo.RadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r)
+                    g.add_color_stop_rgba(0, 1.0, 0.80, 0.70, 0.22)
+                    g.add_color_stop_rgba(0.6, 0.85, 0.55, 0.55, 0.12)
+                    g.add_color_stop_rgba(1, 0.5, 0.3, 0.4, 0.0)
+                    c.set_source(g)
+                    c.arc(x + ox, y + oy, r, 0, 2 * math.pi)
+                    c.fill()
+    return s
+
+
+def sky_back(ctx, W, H):
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgb(0.0, 0.10, 0.08, 0.20)
+    g.add_color_stop_rgb(0.45, 0.32, 0.16, 0.28)
+    g.add_color_stop_rgb(0.80, 0.62, 0.30, 0.25)
+    g.add_color_stop_rgb(1.0, 0.75, 0.42, 0.25)
+    ctx.set_source(g)
+    ctx.paint()
