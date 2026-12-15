@@ -1,13 +1,13 @@
 # Stickman #019 · Discipline vs Distraction: texto para publicar
 
-Vídeo: `out/distraction_v2.mp4` (sem áudio) · pré-visualização: `out/distraction_v2_preview_musica.mp4` ·
-folha: `out/distraction_v2_folha.jpg`
+Vídeo: `out/distraction_v3.mp4` (sem áudio) · pré-visualização: `out/distraction_v3_preview_musica.mp4` ·
+folha: `out/distraction_v3_folha.jpg`
 
 ## Título (97 caracteres)
 Distraction never stops throwing. Neither should you stop climbing. 🔥 #discipline #mindset #focus
 
 ## Descrição
-Social media. Binge watching. Junk food. Video games. Sleeping in. Fear and doubt. Alcohol. Shopping. Parties. Validation. Gambling.
+Social media. Binge watching. Sleeping in. Fear and doubt. Parties. Gambling. Validation.
 Distraction threw everything. Then it jumped on him itself.
 Discipline didn't argue with any of it. He just kept climbing, all the way to the light.
 Which one stops you the most? 👇

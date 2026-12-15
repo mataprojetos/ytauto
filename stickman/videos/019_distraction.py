@@ -33,7 +33,7 @@ from lib2 import stage as ST  # noqa: E402
 from lib2.stage import RISE, RUN  # noqa: E402
 
 ROOT = os.path.join(HERE, "..")
-VER = "distraction_v2"
+VER = "distraction_v3"
 MUSIC = os.path.join(ROOT, "music", "x_cool.mp3")
 HANDLE = "@ThePsychArena"
 BG = os.environ.get("BG", "palace")
@@ -59,11 +59,15 @@ A_ = rig.arm
 B = beat
 
 # ---------------------------------------------------------------- velocidade da subida (degraus/s)
-BASE_V = 2.1
-SPEED_KEYS = [(0.0, BASE_V), (10.2, BASE_V), (10.4, 0.35), (10.95, 0.5), (11.15, 0.12), (11.72, 0.12),
-              (12.0, BASE_V * 1.1), (13.25, BASE_V), (13.6, 0.15), (14.45, 0.05), (14.62, 0.8),
-              (14.95, BASE_V * 1.2), (16.0, BASE_V), (27.6, BASE_V), (28.1, 0.5), (28.7, 0.25), (29.3, 0.6),
-              (29.8, BASE_V * 1.15), (31.6, BASE_V), (32.15, 0.9), (32.75, 0.0), (DUR, 0.0)]
+BASE_V = 2.5
+TEMPT_V = 0.55
+SPEED_KEYS = [(0.0, 1.6), (0.7, TEMPT_V), (2.7, TEMPT_V), (3.15, 1.3), (3.5, BASE_V), (4.2, BASE_V), (4.55, TEMPT_V),
+              (6.45, TEMPT_V), (6.85, BASE_V), (7.6, BASE_V), (8.15, 0.3), (9.35, 0.3), (9.75, BASE_V),
+              (10.5, 1.5), (10.9, 0.15), (11.75, 0.15), (12.05, 2.4), (13.25, 2.2), (13.6, 0.15), (14.45, 0.05),
+              (14.62, 0.8), (14.95, 2.6), (15.9, 1.2), (16.25, 0.3), (18.2, 0.3), (18.55, 2.2), (19.5, 1.4),
+              (20.0, 2.4), (20.9, TEMPT_V), (22.45, TEMPT_V), (22.85, BASE_V), (23.7, TEMPT_V), (26.05, TEMPT_V),
+              (26.5, 2.4), (27.6, 2.1), (28.1, 0.5), (28.7, 0.25), (29.3, 0.6), (29.8, 2.4), (31.6, 2.1),
+              (32.15, 0.9), (32.75, 0.0), (DUR, 0.0)]
 _vf = pchip(SPEED_KEYS)
 _tt = np.linspace(0, DUR, 4001)
 _vv = np.array([_vf(t) for t in _tt])
@@ -96,21 +100,15 @@ def ev(kind, tp, th, act, dact="throw", mode="throw", **kw):
 
 
 EVENTS = [
-    ev("phone", B(-19), B(-18), "swat", carry=PER, out="knock", cap="SOCIAL MEDIA"),
-    ev("tv", B(-16), B(-15), "punch", side="n", carry=PER, out="shatter", cap="BINGE WATCHING"),
-    ev("burger", B(-13), B(-12), "kick", carry=PER, out="layers", cap="JUNK FOOD"),
-    ev("controller", B(-10), B(-9), "catch", carry=PER, out="crush", cap="VIDEO GAMES"),
-    ev("bed", B(-7), B(-6), "trip", mode="slide", carry=PER, cap="SLEEPING IN"),
+    ev("phone", B(-20), B(-16), "swat", carry=0.17, mode="hover", out="knock", cap="SOCIAL MEDIA"),
+    ev("tv", B(-15), B(-11), "punch", side="n", carry=0.5 * PER, mode="hover", out="shatter", cap="BINGE WATCHING"),
+    ev("bed", B(-10), B(-7), "kick", mode="bedfix", carry=0.5 * PER, cap="SLEEPING IN"),
     ev("ghosts", B(-5), B(-4), "burst", dact="snap", mode="summon"),
     ev("wave", 13.30, B(0), "jumpupper", dact="gather", mode="wave", cap="EVERYTHING AT ONCE"),
-    ev("drinks", B(0), B(3), "spinkick", dact="none", mode="fall", out="flip", cap="ALCOHOL", con=B(1)),
-    ev("cart", B(5), B(7), "stopkick", mode="roll", t1=B(6), carry=PER, out="return",
-       cap="SHOPPING"),
-    ev("girls", B(8), B(10), "free", mode="summon", carry=0.5 * PER, cap="PARTIES", coff=B(9) + 0.32),
-    ev("door", B(9), B(11), "sidekick", mode="summon", carry=0.4 * PER, cap="PARTIES"),
-    ev("hearts", B(12), B(14.5), "jabs", dact="blow", mode="swarm", hits=[B(13), B(13.5), B(14), B(14.5)],
-       cap="VALIDATION", con=B(11.6)),
-    ev("slot", B(15), B(16), "hammer", mode="land", carry=0.5 * PER, out="coins", cap="GAMBLING"),
+    ev("door", B(1), B(7), "sidekick", mode="summon", carry=0.5 * PER, cap="PARTIES"),
+    ev("girls", B(2) - ORB, B(5), "free", dact="none", mode="summon"),
+    ev("slot", B(8), B(11), "hammer", mode="land", carry=0.5 * PER, out="coins", cap="GAMBLING"),
+    ev("hearts", B(12), B(16), "clap", mode="swarm", carry=0.5 * PER, cap="VALIDATION"),
     ev("jump", B(18), B(19), "judo", dact="jump", mode="jump", t_slam=B(20)),
 ]
 for i, e in enumerate(EVENTS):
@@ -120,6 +118,13 @@ for i, e in enumerate(EVENTS):
     e.setdefault("out", "")
     e.setdefault("con", e["tp"] + ORB)
     e.setdefault("coff", e["th"])
+
+def hover_pt(e, t):
+    """Telemóvel / ecrã a pairar à frente da Discipline (acompanham-na enquanto sobe)."""
+    b = M.climb(S(t))
+    off = dict(phone=(105, -125), tv=(160, -100)).get(e["kind"], (120, -110))
+    return b["px"] + off[0], b["py"] + off[1] + 6 * math.sin(t * 5)
+
 
 THROWN = ("phone", "tv", "burger", "controller", "slot", "hearts1")
 
@@ -284,6 +289,8 @@ def act_pose(p, t, e):
                 kk = ramp(t, h - 0.10, h - 0.01) * (1 - ramp(t, h + 0.05, h + 0.2))
                 p = rig.blend(p, M.punch(sides[i]), kk)
         p = strike(p, t, e["hits"][3], P_CLAP_PRE, P_CLAP, a_pre=0.3, a_hit=0.08, hold=0.12, rel=0.3)
+    elif act == "clap":
+        p = strike(p, t, th, P_CLAP_PRE, P_CLAP, a_pre=0.3, a_hit=0.08, hold=0.15, rel=0.35)
     elif act == "elbow":
         p = strike(p, t, th, P_ELBOW_PRE, P_ELBOW, a_pre=0.24, a_hit=0.09)
     elif act == "headbutt":
@@ -323,8 +330,43 @@ def stand_pose(p):
                 fist_n=0.6, fist_f=0.6)
 
 
+TEMPT = dict(
+    phone=dict(lean=0.12, head=0.28, hnx=A_(1.2, 0.4)[0], hny=A_(1.2, 0.4)[1], hfx=A_(0.1, 0.4)[0], hfy=A_(0.1, 0.4)[1]),
+    tv=dict(lean=0.30, head=0.12, hnx=A_(0.05, 0.15)[0], hny=A_(0.05, 0.15)[1], hfx=A_(-0.05, 0.2)[0],
+            hfy=A_(-0.05, 0.2)[1]),
+    bed=dict(lean=-0.12, head=-0.5, hnx=A_(2.85, 0.5)[0], hny=A_(2.85, 0.5)[1], hfx=A_(2.75, 0.6)[0],
+             hfy=A_(2.75, 0.6)[1]),
+    slot=dict(lean=0.22, head=0.18, hnx=A_(1.75, 0.2)[0], hny=A_(1.75, 0.2)[1]),
+    hearts=dict(lean=0.0, head=-0.3, hnx=A_(0.8, 1.3)[0], hny=A_(0.8, 1.3)[1], hfx=A_(0.6, 1.4)[0],
+                hfy=A_(0.6, 1.4)[1]),
+)
+
+
+def tempt_pose(p, t, e):
+    """Tentado: abranda, olha, quase cede (mão a ir, bocejo...), abana a cabeça e só depois reage."""
+    d = TEMPT.get(e["kind"])
+    if d is None:
+        return p
+    ta, th = e["tp"] + ORB, e["th"]
+    k = ramp(t, ta + 0.2, ta + 0.6) * (1 - ramp(t, th - 0.55, th - 0.3))
+    if k <= 0:
+        return p
+    p = rig.blend(p, d, k)
+    if e["kind"] == "phone":
+        p["hnx"] += 6 * math.sin(t * 9) * k
+    if e["kind"] == "bed":
+        p["py"] += 10 * k
+    if e["kind"] == "hearts":
+        p["head"] += 0.3 * math.sin(t * 3.2) * k
+    w = ramp(t, th - 0.66, th - 0.56) * (1 - ramp(t, th - 0.34, th - 0.26))
+    p["head"] += 0.22 * math.sin(2 * math.pi * 5.0 * t) * w
+    return p
+
+
 def disc_pose(t):
     p = M.climb(S(t))
+    for e in near_events(t, 0.8, 1.2):
+        p = tempt_pose(p, t, e)
     for e in near_events(t, 0.8, 1.2):
         p = act_pose(p, t, e)
     k = ramp(t, 32.35, 33.0)
@@ -395,8 +437,11 @@ def dist_state(t):
     for e in near_events(t, 0.8, 0.8):
         p = dist_gesture(p, t, e)
     # baixa-se quando o carrinho lhe passa por cima
-    cart = [e for e in EVENTS if e["kind"] == "cart"][0]
-    kd = ramp(tl, cart["th"] + 0.05, cart["th"] + 0.2) * (1 - ramp(tl, cart["th"] + 0.5, cart["th"] + 0.75))
+    carts = [e for e in EVENTS if e["kind"] == "cart"]
+    kd = 0.0
+    if carts:
+        cart = carts[0]
+        kd = ramp(tl, cart["th"] + 0.05, cart["th"] + 0.2) * (1 - ramp(tl, cart["th"] + 0.5, cart["th"] + 0.75))
     if kd > 0:
         cov = A_(2.7, 1.6)
         p = rig.blend(p, dict(hnx=cov[0], hny=cov[1], hfx=cov[0] - 6, hfy=cov[1], lean=0.65, head=0.4), kd)
@@ -527,12 +572,12 @@ def hit_point(e):
 def spawn_pt(e):
     """Onde a bola de energia rebenta e a tentação aparece (no referencial dos bonecos)."""
     kind, th, tp = e["kind"], e["th"], e["tp"]
-    if kind in THROWN and e["mode"] == "throw":
+    if kind in THROWN and e["mode"] in ("throw", "hover"):
         tg = hit_point(e)
         return tg[0] + 75, tg[1] - 35
     if kind == "bed":
-        x = M.climb(S(th))["px"] + 40 + 190
-        return x, ST.ground(x + 90) - 40
+        x = M.climb(S(th))["px"] + 95
+        return x, ST.ground(x + 40) - 36
     if kind == "cart":
         x = rig.solve(disc_pose(e["t1"]), 1)["toen"][0] + 62 + 170
         return x, ST.ground(x) - 45
@@ -548,9 +593,8 @@ def spawn_pt(e):
         p = M.climb(S(tp + ORB) + 2.0, f=-1, backward=True)
         return p["px"], p["py"] - 20
     if kind == "hearts":
-        J = rig.solve(disc_pose(e["hits"][0]), 1)
-        cx, cy = contact("punch", "n", J)
-        return cx + 130, cy - 70
+        c = swarm_center(e["tp"] + ORB)
+        return c[0] + 120, c[1] - 30
     if kind == "drinks":
         x = M.climb(S(th))["px"] + 120
         n = math.floor(x / RUN)
@@ -559,8 +603,8 @@ def spawn_pt(e):
 
 
 LBL_UP = dict(phone=78, tv=92, burger=78, controller=62, bed=125, cart=95, slot=118, door=135, girls=150,
-              hearts=85, drinks=130)
-ORB_KINDS = ("phone", "tv", "burger", "controller", "bed", "cart", "slot", "door", "girls", "hearts")
+              hearts=120, drinks=130)
+ORB_KINDS = ("phone", "tv", "bed", "slot", "door", "hearts")
 LABELS = []
 
 
@@ -575,7 +619,7 @@ def energy_orb(ctx, x, y, r, a=1.0):
 def draw_orbs(ctx, t):
     """A Distraction carrega a mão (energia vermelha) e lança uma bola que rebenta onde a tentação aparece."""
     for e in near_events(t, 0.5, 0.5):
-        if e["kind"] not in ORB_KINDS or (e["kind"] in THROWN and e["mode"] != "throw" and e["kind"] != "slot"):
+        if e["kind"] not in ORB_KINDS or (e["kind"] in THROWN and e["mode"] not in ("throw", "hover") and e["kind"] != "slot"):
             continue
         tp = e["tp"]
         car = e["carry"]
@@ -605,7 +649,13 @@ def collect_labels(t):
         on, off = e["con"], e["coff"]
         if t < on or t > off + 0.25:
             continue
-        sp = spawn_pt(e)
+        if e["mode"] == "hover":
+            sp = hover_pt(e, t)
+        elif e["kind"] == "hearts":
+            c = swarm_center(min(t, off))
+            sp = (c[0], c[1] - 40)
+        else:
+            sp = spawn_pt(e)
         if sp is None:
             continue
         a = clamp((t - on) / 0.12) * (1 - clamp((t - off) / 0.25))
@@ -668,14 +718,26 @@ def draw_thrown(ctx, t, e, layer):
         return
     if t < th:
         sp = spawn_pt(e)
-        u = (t - ta) / (th - ta)
-        x = lerp(sp[0], tgt[0], M.ease_in(u))
-        y = lerp(sp[1], tgt[1], M.ease_in(u)) + 6 * math.sin(t * 7) * (1 - u)
-        sc = 0.95 * M.back_out(clamp((t - ta) / 0.2), 2.0)
+        hv = hover_pt(e, t)
+        k_in = M.ease_io(clamp((t - ta) / 0.35))
+        k_go = M.ease_in(clamp((t - (th - 0.22)) / 0.22))
+        x = lerp(lerp(sp[0], hv[0], k_in), tgt[0], k_go)
+        y = lerp(lerp(sp[1], hv[1], k_in), tgt[1], k_go)
+        sc = 0.95 * M.back_out(clamp((t - ta) / 0.22), 2.0)
+        count = max(1, 5 - int((t - ta) / PER))
         ctx.save()
-        PR.place(ctx, x, y, max(0.02, sc), 0.12 * math.sin(t * 5) * (1 - u))
-        draw_prop(ctx, kind, t, vib=1.0, count=max(3, 5 - int((t - ta) / 0.25)))
+        PR.place(ctx, x, y, max(0.02, sc), 0.10 * math.sin(t * 4) * (1 - k_go))
+        draw_prop(ctx, kind, t, vib=1.0, count=count)
         ctx.restore()
+        if kind == "phone":
+            nb = int((t - ta) / PER)
+            for j in range(max(0, nb - 1), nb + 1):
+                dj = t - (ta + j * PER)
+                if 0 <= dj < 1.1:
+                    ctx.save()
+                    PR.place(ctx, x + 40 + 20 * (j % 2), y - 70 - 90 * dj, max(0.02, 0.55 * M.back_out(min(1, dj / 0.2))), 0)
+                    PR.like_bubble(ctx, ["+12", "+48", "+99", "+3K", "+9K"][j % 5], a=1 - dj / 1.1)
+                    ctx.restore()
         if t < ta + 0.35:
             PR.smoke_puff(ctx, sp[0], sp[1], t - ta, col=(0.95, 0.35, 0.30), size=0.9, dur=0.35, seed=e["id"])
         return
@@ -739,84 +801,82 @@ def draw_thrown(ctx, t, e, layer):
         shards_of(e, 30 if kind in ("tv", "slot") else 22).draw(ctx, tgt[0], tgt[1], dt)
 
 
+def swarm_center(t):
+    b = M.climb(S(t))
+    return b["px"] + 40, b["py"] - 115
+
+
 def draw_swarm(ctx, t, e, layer):
-    """Corações e 'likes' soprados de uma vez; rebentam a cada jab (meio-tempo) e o +5K nas palmas."""
+    """Corações e contadores de 'likes' a rodar à volta dele (a crescer); rebentam todos nas palmas."""
     if layer != "front":
         return
-    tp = e["tp"] + ORB
-    if t < tp or t > e["hits"][-1] + 1.0:
+    ta, th = e["tp"] + ORB, e["th"]
+    if t < ta or t > th + 1.0:
         return
-    items = [("hearts", e["hits"][0], "n", "punch"), ("hearts", e["hits"][1], "f", "punch"),
-             ("likes", e["hits"][2], "n", "punch"), ("likes", e["hits"][3], "n", "clap")]
-    rnd = random.Random(e["id"])
-    st = spawn_pt(e)
-    extra = [(rnd.uniform(-60, 60), rnd.uniform(-80, 40), rnd.uniform(0, 6)) for _ in range(5)]
-    for i, (kd, th, side, act) in enumerate(items):
-        J = rig.solve(disc_pose(th), 1)
-        if act == "clap":
-            cx, cy = contact("clap", side, J)
-            tgt = (cx + 8, cy)
-        else:
-            cx, cy = contact("punch", side, J)
-            tgt = (cx + (22 if kd == "hearts" else 48), cy)
-        if t < th:
-            u = clamp((t - tp) / (th - tp))
-            x = lerp(st[0], tgt[0], M.ease_io(u))
-            y = lerp(st[1], tgt[1], u) - 120 * 4 * u * (1 - u) + 10 * math.sin(t * 9 + i)
+    sp = spawn_pt(e)
+    n = 8
+    if t < th:
+        c = swarm_center(t)
+        g = M.ease_out(clamp((t - ta) / 0.5))
+        for i in range(n):
+            ang = 2 * math.pi * i / n + (t - ta) * 1.6
+            x = lerp(sp[0], c[0] + 150 * g * math.cos(ang), g)
+            y = lerp(sp[1], c[1] + 95 * g * math.sin(ang), g) + 8 * math.sin(t * 6 + i)
             ctx.save()
-            PR.place(ctx, x, y, lerp(0.5, 1.15 if i == 3 else 1.0, u), 0.25 * math.sin(t * 6 + i))
-            draw_prop(ctx, kd, t, label=["", "", "+1.2K", "+5K"][i])
+            PR.place(ctx, x, y, 0.55 + 0.45 * g, 0.2 * math.sin(t * 4 + i))
+            if i % 3 == 1:
+                draw_prop(ctx, "likes", t, label="+%dK" % int(1 + (t - ta) * 4 + i))
+            else:
+                draw_prop(ctx, "hearts", t)
             ctx.restore()
-        else:
-            dt = t - th
-            if dt < 0.12:
-                ctx.save()
-                PR.place(ctx, tgt[0], tgt[1], (1.15 if i == 3 else 1.0) * (1 - 0.6 * dt / 0.12) if act == "clap"
-                         else 1.0 + 3 * dt, 0)
-                draw_prop(ctx, kd, t, a=1 - dt / 0.12, label=["", "", "+1.2K", "+5K"][i])
-                ctx.restore()
-            PR.Shards(e["id"] * 31 + i, 12, SHARD_COLS["hearts"], size=(4, 10), speed=(200, 480),
-                      spread=(-math.pi, math.pi), grav=900, life=0.65).draw(ctx, tgt[0], tgt[1], dt)
-            if i == 3:
-                PR.impact(ctx, tgt[0], tgt[1], dt, 1.1, seed=7)
-    # coraçõezinhos extra a flutuar (decoração do enxame) que rebentam no 1.º jab
-    for j, (ox, oy, ph) in enumerate(extra):
-        tt = e["hits"][0] + 0.03 * j
-        if t < tt:
-            u = clamp((t - tp) / (tt - tp))
-            x = lerp(st[0], cx + ox, u)
-            y = lerp(st[1], cy + oy, u) - 90 * 4 * u * (1 - u)
+        if t < ta + 0.4:
+            PR.smoke_puff(ctx, sp[0], sp[1], t - ta, col=(0.95, 0.35, 0.3), size=1.0, dur=0.4, seed=8)
+        return
+    dt = t - th
+    c = swarm_center(th)
+    PR.impact(ctx, c[0], c[1], dt, 2.0, seed=7)
+    for i in range(n):
+        ang = 2 * math.pi * i / n + (th - ta) * 1.6
+        x, y = c[0] + 150 * math.cos(ang), c[1] + 95 * math.sin(ang)
+        if dt < 0.1:
             ctx.save()
-            PR.place(ctx, x, y, 0.5, 0.3 * math.sin(t * 5 + ph))
-            draw_prop(ctx, "hearts", t)
+            PR.place(ctx, x, y, 1.0 + 3 * dt, 0)
+            draw_prop(ctx, "likes" if i % 3 == 1 else "hearts", t, a=1 - dt / 0.1, label="+99K")
             ctx.restore()
-        else:
-            PR.Shards(e["id"] * 97 + j, 6, SHARD_COLS["hearts"], size=(3, 7), speed=(150, 360),
-                      spread=(-math.pi, math.pi), grav=800, life=0.5).draw(ctx, cx + ox, cy + oy, t - tt)
+        PR.Shards(e["id"] * 31 + i, 10, SHARD_COLS["hearts"], size=(4, 10), speed=(200, 520),
+                  spread=(-math.pi, math.pi), grav=900, life=0.7).draw(ctx, x, y, dt)
 
 
 def draw_ground(ctx, t, e, layer):
     kind, th, tp = e["kind"], e["th"], e["tp"]
     if kind == "bed":
         ta = tp + ORB
-        if layer != "back" or t < ta or t > th + 1.6:
+        if t < ta or t > th + 1.3:
             return
-        x_hit = M.climb(S(th))["px"] + 40
-        x_d = x_hit + 190
+        bx, by = spawn_pt(e)
+        tilt = -math.atan2(RISE, RUN) * 0.5
         if t < th:
-            u = (t - ta) / (th - ta)
-            x = lerp(x_d, x_hit, M.ease_in(u) * 0.5 + 0.5 * u)
+            if layer != "back":
+                return
+            g = M.back_out(clamp((t - ta) / 0.25), 2.0)
+            ctx.save()
+            PR.place(ctx, bx, by + 6, max(0.02, 0.68 * g), tilt)
+            PR.bed(ctx, t, 1.0)
+            ctx.restore()
+            if t < ta + 0.4:
+                PR.smoke_puff(ctx, bx, by - 20, t - ta, col=(0.95, 0.35, 0.3), size=1.1, dur=0.4, seed=3)
         else:
-            x = x_hit - 440 * (t - th)
-        gy = ST.ground(x + 90)
-        bump = abs(math.sin((t - th) * 16)) * 9
-        a = clamp((t - ta) / 0.12)
-        ctx.save()
-        PR.place(ctx, x, gy - 34 - bump, 0.68, -math.atan2(RISE, RUN) * 0.5)
-        PR.bed(ctx, t, a)
-        ctx.restore()
-        if t < ta + 0.4:
-            PR.smoke_puff(ctx, x_d, ST.ground(x_d + 90) - 40, t - ta, col=(0.95, 0.35, 0.3), size=1.0, dur=0.4, seed=3)
+            if layer != "front":
+                return
+            dt = t - th
+            PR.impact(ctx, bx - 70, by - 10, dt, 1.3, seed=e["id"])
+            if dt < 1.0:
+                ctx.save()
+                PR.place(ctx, bx + 420 * dt, by - 700 * dt + 700 * dt * dt, 0.68, tilt - 6 * dt)
+                PR.bed(ctx, t, clamp(1.3 - dt * 1.3), sign=False)
+                ctx.restore()
+            PR.Shards(e["id"] * 13, 26, [(1, 1, 1), (0.92, 0.92, 0.96), (0.4, 0.55, 0.95)], size=(5, 12),
+                      speed=(150, 500), spread=(-2.9, -0.2), grav=500, life=1.4, spin=4).draw(ctx, bx - 30, by - 30, dt)
     elif kind == "slot":
         # cai no degrau à frente e cospe moedas até ao gancho
         ta = tp + ORB
@@ -994,7 +1054,7 @@ TAGS = []
 def draw_ghosts(ctx, t, e):
     """FEAR + DOUBT agarram-lhe os braços (antes do drop) e são desfeitos pela onda de choque."""
     tp, th = e["tp"], e["th"]
-    t_in = tp - 0.35
+    t_in = tp - PER
     if t < t_in or t > th + 0.8:
         return
     J = rig.solve(disc_pose(t), 1)
@@ -1169,7 +1229,7 @@ def pulse(t):
     return math.exp(-ph * PER / 0.14)
 
 
-STRONG = [B(-18), B(-15), B(-12), B(-9), B(-6), B(-4), B(0), B(3), B(7), B(11), B(14.5), B(16), B(20), B(24)]
+STRONG = [B(-16), B(-11), B(-7), B(-4), B(0), B(5), B(7), B(11), B(16), B(20), B(24)]
 
 
 def cam_at(t):
@@ -1365,7 +1425,7 @@ def render(t, surf=None, fi=0):
 
     def layer_objs(layer):
         for e in evs:
-            if e["kind"] in THROWN and e["mode"] == "throw":
+            if e["kind"] in THROWN and e["mode"] in ("throw", "hover"):
                 draw_thrown(ctx, t, e, layer)
             elif e["kind"] in ("bed", "slot", "drinks", "cart", "door"):
                 draw_ground(ctx, t, e, layer)
@@ -1490,9 +1550,9 @@ SHEET_T_OLD = [0.0, 0.85, 2.30, 3.78, 5.30, 5.60, 6.75, 7.40, 8.60, 9.60, 10.34,
            28.50, 29.25, 30.6, 31.45, 32.0, 32.4, 33.0, 33.98, 34.25]
 
 
-SHEET_T = [0.3, 1.2, 1.62, 2.9, 3.80, 4.9, 5.98, 7.4, 8.16, 9.0, 9.7, 10.34, 11.2, 11.79, 13.6, 14.4, 14.75,
-           15.6, 16.88, 17.9, 18.6, 19.78, 20.7, 21.4, 21.96, 22.69, 23.6, 24.14, 24.87, 25.4, 25.9, 26.32,
-           27.1, 28.2, 28.5, 29.23, 30.4, 31.4, 32.13, 32.8, 33.6, 34.25]
+SHEET_T = [0.3, 0.6, 1.5, 2.6, 3.08, 3.6, 4.3, 5.3, 6.3, 6.71, 7.9, 8.6, 9.4, 9.62, 10.6, 11.3, 11.79, 13.8,
+           14.75, 15.9, 16.6, 17.6, 18.33, 19.5, 19.78, 20.9, 21.6, 22.69, 23.9, 24.8, 25.9, 26.32, 27.1, 28.2,
+           28.5, 29.23, 30.4, 31.4, 32.13, 32.8, 33.6, 34.25]
 
 
 def main():

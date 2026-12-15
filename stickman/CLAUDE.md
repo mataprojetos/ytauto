@@ -291,7 +291,13 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   própria tentação**, no estilo dos nomes (como FEAR/DOUBT na referência; `collect_labels`), e as tentações
   **aparecem por magia**: a Distraction carrega energia vermelha na mão, lança uma bola com rasto (`draw_orbs`,
   `ORB` 0,32 s) que rebenta em fumo à frente da Discipline e a tentação materializa-se aí (`spawn_pt`). A legenda
-  grande ao centro (`captions`) ficou desligada. **Final obrigatório**: depois de atirar a Distraction escada
+  grande ao centro (`captions`) ficou desligada.
+- **v3 (pedido do dono: "entram e saem muito rápido, não se percebe o que são")**: **poucas tentações e muito
+  espaçadas** (7 + onda, cada uma 3-5 s em cena) com **interação**: a tentação paira à frente dele e acompanha-o
+  (`hover_pt`), ele abranda (`TEMPT_V`), olha e quase cede (`tempt_pose`: mão a ir ao telemóvel, a olhar para o
+  ecrã com a contagem a descer a cada batida, bocejo ao lado da cama, mão na alavanca da slot, corações e likes a
+  rodar à volta dele), **abana a cabeça** (recusa) e só então reage com um golpe. Regra: preferir menos tentações
+  bem lidas a muitas rápidas. **Final obrigatório**: depois de atirar a Distraction escada
   abaixo, a Discipline **chega ao topo** (patamar: `stage.TOP` deixa a escadaria plana a partir de um degrau) e
   entra num **foco de luz dourado** que já se vê à espera e acende de vez na batida forte (32,13 s); fica de pé a
   olhar para a luz até ao fim (sem loop). Referência do dono em `ref/distraction/` (frames + vídeo).
