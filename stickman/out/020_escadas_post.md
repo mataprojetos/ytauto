@@ -7,7 +7,7 @@ Vídeo final (sem música, só efeitos mínimos): `out/020_escadas_v5.mp4` · se
 ## Título (93 caracteres)
 Shortcuts stop working one day. The steps you walked never do. 🪜 #discipline #mindset #shorts
 
-Alternativa (88): Talent rides. Obsession burns out. Discipline just keeps walking. 🪜 #discipline #mindset
+Alternativa (86): Talent rides. Obsession crawls. Discipline just keeps walking. 🪜 #discipline #mindset
 
 ## Descrição
 Talent took the escalator… until it stopped. Then it just sat down.
