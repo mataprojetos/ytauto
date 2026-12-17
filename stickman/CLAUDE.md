@@ -296,6 +296,30 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   entra num **foco de luz dourado** que já se vê à espera e acende de vez na batida forte (32,13 s); fica de pé a
   olhar para a luz até ao fim (sem loop). Referência do dono em `ref/distraction/` (frames + vídeo).
 
+- **#020 escadas (`videos/020_escadas.py`, 17/12/2026, referência em `ref/escadas/`)**: TALENT (escada rolante) vs
+  OBSESSION vs DISCIPLINE, **sem drop e sem pulsação** (decisão do dono para este vídeo: só enredo, nada
+  sincronizado com música), **sem títulos nem moral no ecrã**: só nomes e 5 falas curtas. Três escadas paralelas em
+  diagonal ¾ sobre cortinas escuras; câmara (média pesada dos bonecos, suavizada) a acompanhar a subida.
+  As escadas da DISCIPLINE e da OBSESSION são iguais (só degraus) e **acendem-se** a bege-dourado por onde o boneco
+  passa; a de cima fica escura. Final: DISCIPLINE no patamar, escada toda acesa (onda de luz de baixo para cima)
+  e feixe dourado a cair de cima; "Wait... you WALKED?" e corte seco 1,5 s depois (22,75 s).
+  Peças novas reutilizáveis:
+  - `lib2/flights.py`: `LitStairs(z0, wd)` (escadaria lado a lado à profundidade z0; `lit(n)`/`boost(n)` por degrau,
+    `end` = fim do patamar), `lit_from_progress(smax)`, `Escalator(z0, wd, top)` (degraus a mover com `off`,
+    achatam em baixo/no topo com `level(q)`; rebordos amarelos, vidro escuro, corrimão com fio dourado, placa de
+    entrada verde; `draw_back` antes do boneco, `draw_front` depois; `rail_point` para pousar a mão),
+    `curtain_tile`/`draw_curtains`, `beam` (luz a cair de cima com poeira), `pool`, `char_glow`, `zoff(z)`.
+    Ordem: da escadaria mais funda para a mais perto, cada uma seguida do seu boneco (`translate(zoff(z))`).
+    Para o boneco subir degraus parados da escada rolante, parar com `off` inteiro (degraus alinhados à grelha).
+  - `lib2/labels.py`: nomes como na referência (Inter Display Black em maiúsculas, espaçamento, sombra suave, uma
+    cor por personagem: `TEAL`, `WHITE`, `ORANGE_RED`), `tag` (fica dentro de x 60..880) e `pop` para as falas.
+    No script: nomes que se tocam afastam-se na vertical de forma contínua; cada fala escolhe uma posição (por cima
+    do nome, ao lado da cabeça…) testada contra os outros nomes durante TODA a fala; o nome desvanece quando a
+    cabeça sai do quadro.
+  - `lib2/motion.py`: `climb(..., stride=2)` = correr dois degraus de cada vez (o padrão continua `stride=1`).
+  Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
+  queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
