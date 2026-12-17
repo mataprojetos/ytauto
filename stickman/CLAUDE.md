@@ -339,6 +339,14 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   vistos de costas/¾ a subir. `walk(s, x, top, run=…)` = um pé por degrau (pés no meio do cobertor, arco por
   cima do nariz). Viragens por rotação contínua (`yaw`), nunca a espelhar o boneco. Afinar a câmara SEMPRE com
   uma comparação lado a lado com um frame da referência antes de animar.
+  **v4 (pedido do dono)**: **sem falas** (só os nomes); os três **sempre próximos no ecrã** (velocidades
+  parecidas, câmara na média dos três); **OBSESSION não desiste**: corre, tropeça nas últimas escadas, magoa-se
+  (sangue cartoon no joelho e na testa, pingos nos degraus — `r3d.blood`), senta-se a agarrar o joelho e sobe
+  **de gatas** até ao topo (`r3d.crawl`: joelhos dobrados no degrau, canelas deitadas, mãos 2 degraus acima;
+  alvo do joelho `knee_t` para o IK); chega ao patamar, endireita-se de joelhos e recebe a sua luz; corte 0,45 s
+  depois. **TALENT**: quando a escada rolante pára, dá **meia-volta** (rotação contínua) e **senta-se nos degraus
+  com as mãos na cabeça**. DISCIPLINE chega primeiro (luz dourada). O lado "de lá" do boneco (cinza-claro)
+  decide-se pela profundidade das ancas (muda quando o boneco se vira).
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 

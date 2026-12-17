@@ -475,6 +475,8 @@ def solve(pose):
     for side, sg in (("L", -1), ("R", 1)):
         foot = np.asarray(pose["foot" + side], float)
         kpole = f + r * (0.12 * sg) + up * 0.1
+        if pose.get("knee_t" + side) is not None:
+            kpole = np.asarray(pose["knee_t" + side], float) - (J["hip" + side] + foot) / 2
         J["knee" + side], J["ank" + side] = ik3(J["hip" + side], foot, L_TH, L_SH, kpole)
         fd = pose.get("fdir" + side)
         fd = f if fd is None else np.asarray(fd, float)
@@ -661,3 +663,41 @@ def blend(a, b, k):
         else:
             out[key] = b[key]
     return out
+
+
+def crawl(s, x, top, ground=None):
+    """De gatas escada acima (s = degraus): joelhos dobrados apoiados no degrau, canelas deitadas para trás,
+    tronco inclinado ao longo da escada, mãos ~2 degraus à frente; mão de um lado avança com o joelho do outro."""
+    gy = ground or (lambda n: tread_y(n, top))
+    lean = 0.95
+    pz = (s + 0.35) * D
+    py = level_c(s, top) + 0.47 + 0.02 * math.sin(2 * math.pi * s)
+    pel = v(x, py, pz)
+    pose = dict(pel=pel, yaw=0.0, lean=lean, roll=0.04 * math.sin(math.pi * s), head=-0.65)
+    for side, sg, q in (("L", -1, 0), ("R", 1, 1)):
+        h, _ = _foot(s + 1.6, q, x + 0.16 * sg, top, lift=0.10, ground=ground)
+        pose["hand" + side] = h + v(0, -0.03, 0)
+        k, w = _foot(s - 0.2, 1 - q, x + 0.09 * sg, top, lift=0.06, ground=ground)
+        # tornozelo atrás do joelho (canela deitada no degrau): o joelho fica no ponto k
+        pose["foot" + side] = k + v(0, 0.05, -0.40)
+        pose["knee_t" + side] = k
+        pose["fdir" + side] = v(0, -0.2, -1)
+    return pose
+
+
+def blood(ctx, cam, p, r=0.035, a=1.0, col=(0.72, 0.02, 0.04)):
+    """Mancha de sangue (cartoon) no ponto 3D p."""
+    if a <= 0.01:
+        return
+    cx, cy = cam.px(p)
+    rr = r * cam.scale(p)
+    ctx.save()
+    ctx.translate(cx, cy)
+    ctx.scale(1.0, 0.8)
+    ctx.arc(0, 0, rr, 0, 2 * math.pi)
+    ctx.set_source_rgba(*col, a)
+    ctx.fill()
+    ctx.arc(-rr * 0.3, -rr * 0.3, rr * 0.35, 0, 2 * math.pi)
+    ctx.set_source_rgba(1, 0.5, 0.5, 0.35 * a)
+    ctx.fill()
+    ctx.restore()

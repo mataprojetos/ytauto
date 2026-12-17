@@ -29,7 +29,6 @@ from lib2.r3d import v, H as SH, D as SD, basis, tread_y  # noqa: E402
 from lib.fx import add_grain  # noqa: E402
 
 W, H, FPS = 1080, 1920, 30
-DUR = 22.75
 OUT = os.path.join(ROOT, "out")
 TOP = 27
 
@@ -42,13 +41,7 @@ X_T, X_O, X_D = 0.66, 1.67, 2.79
 COL = dict(T=labels.TEAL, O=labels.ORANGE_RED, D=labels.WHITE)
 NAME = dict(T="TALENT", O="OBSESSION", D="DISCIPLINE")
 
-LINES = [  # (quem, texto, t0, t1)
-    ("T", "Easy.", 0.9, 2.3),
-    ("O", "Faster. FASTER.", 2.5, 4.2),
-    ("O", "Can't... breathe.", 9.9, 11.6),
-    ("T", "...wait. Why'd it stop?", 14.0, 15.8),
-    ("T", "Wait... you WALKED?", 21.2, DUR + 1),
-]
+LINES = []          # sem falas (decisão do dono, v4)
 
 
 def clamp(x, a=0.0, b=1.0):
@@ -117,9 +110,9 @@ def arms(p, kind, k=1.0):
 
 
 # ================================================================ DISCIPLINE (passo constante)
-V_D = 1.36
+V_D = 1.45
 S_D0 = -0.6
-TD0 = 19.9
+TD0 = 19.4
 SD0 = S_D0 + V_D * TD0
 SD_END = 28.4
 TDD = (SD_END - SD0) * 2 / V_D
@@ -144,89 +137,100 @@ def pose_D(t):
     return p
 
 
-# ================================================================ OBSESSION (corre, abranda, cai, senta-se)
-T_O1, T_O2 = 3.5, 7.35
-V_O1, V_O2 = 2.5, 1.1
+# ================================================================ OBSESSION (corre, tropeça nas últimas escadas,
+# magoa-se e sobe de gatas até ao topo — não desiste)
+V_O = 1.68
+S_O0 = -0.9
+N_TRIP = 23                                  # tropeça aqui (nas últimas escadas)
+T_O2 = (N_TRIP - S_O0) / V_O                 # instante do tropeção
+T_HURT = T_O2 + 0.55                         # já no chão, de gatas
+T_CRAWL = T_HURT + 1.15                      # recomeça a subir de gatas
+S_CRAWL0 = N_TRIP - 0.4
+V_CRAWL = 0.95
+S_CRAWL_END = TOP + 1.3                      # já no patamar
+T_ARRIVE = T_CRAWL + (S_CRAWL_END - S_CRAWL0) / V_CRAWL
+DUR = round(T_ARRIVE + 0.45, 2)              # corte seco logo a seguir à chegada
 
 
 def s_O(t):
-    s0 = -0.9
-    if t < T_O1:
-        return s0 + V_O1 * t
-    s1 = s0 + V_O1 * T_O1
     if t < T_O2:
-        u = t - T_O1
-        L = T_O2 - T_O1
-        return s1 + V_O1 * u + (V_O2 - V_O1) * u * u / (2 * L)
-    s2 = s1 + (V_O1 + V_O2) / 2 * (T_O2 - T_O1)
-    u = min(t - T_O2, 0.45)
-    return s2 + V_O2 * u - V_O2 / 0.9 * u * u
+        return S_O0 + V_O * t
+    if t < T_CRAWL:
+        return N_TRIP + 0.3 * ease((t - T_O2) / 0.5)
+    return min(S_CRAWL0 + V_CRAWL * (t - T_CRAWL), S_CRAWL_END) + 0.0
 
 
-N_K = int(math.floor(s_O(T_O2 + 1.0) + 0.5))
+def crawl_s(t):
+    """Progresso a gatinhar com esforço (avança aos empurrões)."""
+    u = t - T_CRAWL
+    base = S_CRAWL0 + V_CRAWL * u - 0.06 * math.sin(2 * math.pi * 0.8 * u)
+    return min(base, S_CRAWL_END)
 
 
 def pose_O(t):
-    if t < T_O2:
-        s = s_O(t)
-        tired = clamp((t - T_O1) / (T_O2 - T_O1))
-        p = r3d.walk(s, X_O, TOP, lean=0.12, arm=0.24, run=1.0 - 0.75 * tired)
-        p["head"] += 0.35 * tired
-        p["lean"] += 0.15 * tired
-        return p
     x = X_O
-    yk = tread_y(N_K, TOP)
-    # mãos e joelhos nos degraus (caída para a frente)
-    crawl = dict(pel=v(x, yk + 0.40, (N_K + 0.25) * SD), yaw=0.0, lean=1.15, roll=0.0, head=-0.35,
-                 footL=v(x - 0.09, tread_y(N_K - 1, TOP) + 0.10, (N_K - 1 + 0.15) * SD),
-                 footR=v(x + 0.09, tread_y(N_K - 1, TOP) + 0.12, (N_K - 1 + 0.25) * SD),
-                 handL=v(x - 0.20, tread_y(N_K + 2, TOP) + 0.05, (N_K + 2.3) * SD),
-                 handR=v(x + 0.20, tread_y(N_K + 2, TOP) + 0.05, (N_K + 2.5) * SD),
-                 fdirL=v(0, -0.6, -1), fdirR=v(0, -0.6, -1))
-    pant = math.sin(2 * math.pi * 1.7 * t)
-    crawl["pel"] = crawl["pel"] + v(0, 0.015 * pant, 0)
-    crawl["head"] += 0.08 * pant
-    if t < T_O2 + 0.55:
-        p0 = r3d.walk(s_O(T_O2), X_O, TOP, lean=0.35, arm=0.2, run=0.25)
-        k = (t - T_O2) / 0.5
+    if t < T_O2:
+        s = S_O0 + V_O * t
+        p = r3d.walk(s, x, TOP, lean=0.14, arm=0.26, run=0.85)
+        p["head"] -= 0.05
+        return p
+    c0 = r3d.crawl(S_CRAWL0, x, TOP)
+    if t < T_HURT:
+        # tropeça: o pé prende no nariz do degrau e cai para a frente, mãos à frente
+        p0 = r3d.walk(S_O0 + V_O * T_O2, x, TOP, lean=0.3, arm=0.3, run=0.6)
+        k = (t - T_O2) / (T_HURT - T_O2)
         trip = dict(p0)
-        trip["lean"] = 0.9
-        trip["handL"] = v(x - 0.25, tread_y(N_K + 2, TOP) + 0.3, (N_K + 2.6) * SD)
-        trip["handR"] = v(x + 0.25, tread_y(N_K + 2, TOP) + 0.3, (N_K + 2.8) * SD)
-        mid = r3d.blend(p0, trip, ease(k * 1.6))
-        return r3d.blend(mid, crawl, ease((k - 0.3) / 0.7))
-    if t < 9.2:
-        return crawl
-    # vira-se (rotação contínua) e senta-se no degrau de frente para a câmara, cotovelos nos joelhos
-    yn = tread_y(N_K, TOP)
-    sit = dict(pel=v(x, yn + 0.10, (N_K + 0.55) * SD), yaw=math.pi, lean=0.55, roll=0.0, head=0.55,
-               footL=v(x - 0.14, tread_y(N_K - 2, TOP) + 0.07, (N_K - 2 + 0.55) * SD),
-               footR=v(x + 0.14, tread_y(N_K - 2, TOP) + 0.07, (N_K - 2 + 0.45) * SD),
-               fdirL=v(0, 0, -1), fdirR=v(0, 0, -1))
-    J = r3d.solve(dict(sit, handL=sit["pel"], handR=sit["pel"]))
-    sit["handL"] = J["kneeL"] + v(0, 0.02, -0.12)
-    sit["handR"] = J["kneeR"] + v(0, 0.02, -0.12)
-    heave = math.sin(2 * math.pi * 1.25 * t)
-    slow = clamp((t - 12.0) / 6.0)
-    amp = 1.0 - 0.5 * slow
-    sit["pel"] = sit["pel"] + v(0, 0.012 * heave * amp, 0)
-    sit["lean"] += 0.06 * heave * amp + 0.10 * slow
-    sit["head"] += 0.10 * heave * amp + 0.12 * slow
-    k = ease((t - 9.2) / 0.9)
-    if k < 1:
-        mid = dict(crawl)
-        mid["pel"] = (crawl["pel"] + sit["pel"]) / 2 + v(0, 0.12, 0)
-        mid["lean"] = 0.4
-        if k < 0.5:
-            return r3d.blend(crawl, mid, k * 2)
-        return r3d.blend(mid, sit, (k - 0.5) * 2)
-    return sit
+        trip["lean"] = 1.1
+        trip["handL"] = c0["handL"] + v(0, 0.25, 0.1)
+        trip["handR"] = c0["handR"] + v(0, 0.25, 0.1)
+        mid = r3d.blend(p0, trip, ease(k * 1.7))
+        return r3d.blend(mid, c0, ease((k - 0.35) / 0.65))
+    if t < T_CRAWL:
+        # magoou-se: senta-se no degrau a agarrar o joelho com as duas mãos, cabeça em baixo, a arfar
+        n = N_TRIP
+        hurt = dict(pel=v(x, tread_y(n + 1, TOP) + 0.12, (n + 1.35) * SD), yaw=0.0, lean=0.35, roll=0.0,
+                    footR=v(x + 0.10, tread_y(n + 2, TOP) + 0.07, (n + 2.45) * SD),
+                    footL=v(x - 0.10, tread_y(n, TOP) + 0.07, (n + 0.55) * SD),
+                    fdirL=v(0, 0, 1), fdirR=v(0, 0, 1), head=0.6, knee_tL=None, knee_tR=None)
+        J = r3d.solve(dict(hurt, handL=hurt["pel"], handR=hurt["pel"]))
+        hurt["handR"] = J["kneeR"] + v(0.05, 0.03, -0.02)
+        hurt["handL"] = J["kneeR"] + v(-0.07, 0.05, -0.04)
+        pant = math.sin(2 * math.pi * 1.8 * t)
+        hurt["head"] += 0.08 * pant
+        hurt["pel"] = hurt["pel"] + v(0, 0.01 * pant, 0)
+        k_in = ease((t - T_HURT) / 0.35)
+        k_out = ease((t - (T_CRAWL - 0.35)) / 0.35)
+        return r3d.blend(r3d.blend(c0, hurt, k_in), c0, k_out)
+    s = crawl_s(t)
+    p = r3d.crawl(s, x, TOP)
+    # esforço: cabeça a levantar e a baixar, coxeia (perna magoada arrasta)
+    p["head"] += 0.25 * math.sin(2 * math.pi * 0.8 * (t - T_CRAWL))
+    p["footR"] = np.asarray(p["footR"]) + v(0, -0.02, -0.05)
+    k_end = ease((t - (T_ARRIVE - 0.35)) / 0.45)
+    if k_end > 0:
+        # chega ao patamar: endireita o tronco de joelhos e levanta a cabeça
+        up = dict(p)
+        up["lean"] = 0.25
+        up["head"] = -0.45
+        up["pel"] = np.asarray(p["pel"]) + v(0, 0.12, 0.05)
+        up["handL"] = np.asarray(p["handL"]) + v(0, 0.05, -0.15)
+        up["handR"] = np.asarray(p["handR"]) + v(0, 0.05, -0.15)
+        p = r3d.blend(p, up, k_end)
+    return p
 
 
-# ================================================================ TALENT (escada rolante)
-T_E1, T_E2 = 12.5, 13.75
-Q_T0 = 2.2
-V_E = (23 - Q_T0) / (T_E1 + (T_E2 - T_E1) / 2)
+def blood_k(t):
+    return ease((t - (T_O2 + 0.4)) / 0.6)
+
+
+# ================================================================ TALENT (escada rolante; quando pára, dá meia
+# volta e senta-se nos degraus com as mãos na cabeça)
+T_E1, T_E2 = 11.6, 12.85
+Q_T0 = 1.0
+Q_STOP = 22
+V_E = (Q_STOP - Q_T0) / (T_E1 + (T_E2 - T_E1) / 2)
+T_TURN0, T_TURN1 = 13.2, 14.0
+T_SIT0, T_SIT1 = 14.0, 14.7
 
 
 def esc_off(t):
@@ -243,9 +247,6 @@ def esc_speed(t):
     return V_E * max(0.0, 1 - (t - T_E1) / (T_E2 - T_E1))
 
 
-S_T_KEYS = [(16.0, 22.9), (17.3, 23.6), (18.1, 23.6), (19.3, 24.6), (19.7, 24.2), (20.9, 25.2)]
-
-
 def pose_T(t):
     q = Q_T0 + esc_off(t)
     y = ESC.y(q)
@@ -257,61 +258,50 @@ def pose_T(t):
     ride["handL"] = np.asarray(ride["pel"]) + v(-0.02, 0.02, 0) - r * 0.13 - f * 0.05   # mão no bolso
     rail = ESC.rail_point(z + 0.25)
     ride["handR"] = rail + v(0, 0.03, 0)
-    k_easy = env(t, 1.2, 0.25, 0.4, 0.45)
-    ride["head"] -= 0.2 * k_easy
-    if t < T_E1 - 0.2:
-        k_y = env(t, 6.1, 0.5, 0.55, 0.55)
+    if t < T_E1:
+        k_y = env(t, 5.6, 0.5, 0.55, 0.55)               # espreguiça-se, à vontade
         if k_y > 0:
             up = arms(ride, "up")
             up["lean"] = -0.15
             up["head"] = -0.35
             return r3d.blend(ride, up, k_y)
         return ride
+    # a escada abranda e pára: solavanco, braços a abrir
     p = dict(ride)
     k_dec = clamp((t - T_E1) / (T_E2 - T_E1))
     jolt = wobble(t - T_E2, freq=1.6, damp=3.2) if t >= T_E2 else 0.0
     p["lean"] = ride["lean"] + 0.10 * k_dec + 0.35 * jolt
     p["head"] = ride["head"] + 0.2 * jolt
     if t >= T_E2 - 0.1:
-        p = arms(p, "out", ease((t - (T_E2 - 0.1)) / 0.3) * 0.7)
-    if t < 16.0:
-        # olha para baixo, vira-se para trás (rotação contínua) e encolhe os ombros
-        k_turn = env(t, 14.55, 0.35, 0.65, 0.35)
-        p["yaw"] = 0.35 + (math.pi * 0.8) * k_turn
-        p["head"] += 0.25 * env(t, 14.1, 0.25, 0.2, 0.25)
-        shrug = env(t, 15.0, 0.3, 0.5, 0.3)
-        p = arms(p, "shrug", shrug)
-        k_c = ease((t - 15.55) / 0.45)
-        if k_c > 0:
-            p = r3d.blend(p, _clumsy(16.0), k_c)
+        p = arms(p, "out", ease((t - (T_E2 - 0.1)) / 0.3) * 0.6)
+    if t < T_TURN0:
         return p
-    p = _clumsy(t)
-    k_end = ease((t - 20.9) / 0.4)
-    if k_end > 0:
-        zz = np.asarray(p["pel"])[2]
-        st = stand(X_T, tread_y(int(round(S_T_KEYS[-1][1])), TOP), zz, yaw=0.9, head=-0.3, spread=0.1)
-        st["footL"], st["footR"] = p["footL"], p["footR"]
-        st["pel"] = v(X_T, max(np.asarray(p["footL"])[1], np.asarray(p["footR"])[1]) + 0.76, zz)
-        p = r3d.blend(p, st, k_end)
-    return p
-
-
-def _clumsy(t):
-    s = piecewise(t, S_T_KEYS)
-    p = r3d.walk(s, X_T, TOP, lean=0.30, arm=0.1, hip=0.74)
-    stall = env(t, 17.4, 0.2, 0.55, 0.25)
-    slip = env(t, 19.55, 0.12, 0.15, 0.35)
-    wav = math.sin(2 * math.pi * 1.4 * t)
-    p = arms(p, "out", 0.85)
-    f, r = basis(0.0)
-    p["handL"] = np.asarray(p["handL"]) + v(0, 0.25 * wav * (0.5 + stall), 0)
-    p["handR"] = np.asarray(p["handR"]) + v(0, -0.25 * wav * (0.5 + stall), 0)
-    p["roll"] = 0.10 * math.sin(2 * math.pi * 0.9 * t) + 0.18 * stall * math.sin(2 * math.pi * 2.2 * t) - 0.15 * slip
-    p["lean"] += -0.35 * slip + 0.1 * stall * math.sin(2 * math.pi * 1.1 * t)
-    p["head"] += 0.25 - 0.4 * slip
-    if slip > 0:
-        p = arms(p, "up", slip)
-    return p
+    # meia volta (rotação contínua) e senta-se no degrau, de frente para baixo
+    zs = (Q_STOP + 0.45) * SD
+    ys = tread_y(Q_STOP, TOP)
+    k_turn = ease((t - T_TURN0) / (T_TURN1 - T_TURN0))
+    yaw = 0.35 + (math.pi - 0.35) * k_turn
+    turned = stand(X_T, ys, zs, yaw=yaw, head=0.2, spread=0.09)
+    turned = arms(turned, "down")
+    if t < T_TURN1:
+        return r3d.blend(p, turned, ease(k_turn * 1.5))
+    sit = dict(pel=v(X_T, ys + 0.11, zs + 0.02), yaw=math.pi, lean=0.22, roll=0.0, head=0.30,
+               footL=v(X_T - 0.14, tread_y(Q_STOP - 1, TOP) + 0.07, (Q_STOP - 1 + 0.35) * SD),
+               footR=v(X_T + 0.14, tread_y(Q_STOP - 1, TOP) + 0.07, (Q_STOP - 1 + 0.25) * SD),
+               fdirL=v(0, 0, -1), fdirR=v(0, 0, -1))
+    rock = math.sin(2 * math.pi * 0.55 * (t - T_SIT1))
+    sit["lean"] += 0.05 * rock
+    J = r3d.solve(dict(sit, handL=sit["pel"], handR=sit["pel"]))
+    hd, fwd, rr = J["head"], J["f"], J["r"]
+    on_head = dict(sit)
+    on_head["handL"] = hd - rr * 0.13 + v(0, 0.06, 0) + fwd * 0.02
+    on_head["handR"] = hd + rr * 0.13 + v(0, 0.06, 0) + fwd * 0.02
+    on_knees = dict(sit)
+    on_knees["handL"] = J["kneeL"] + v(0, 0.04, -0.06)
+    on_knees["handR"] = J["kneeR"] + v(0, 0.04, -0.06)
+    if t < T_SIT1:
+        return r3d.blend(turned, on_knees, ease((t - T_SIT0) / (T_SIT1 - T_SIT0)))
+    return r3d.blend(on_knees, on_head, ease((t - T_SIT1) / 0.45))
 
 
 # ================================================================ câmara (como na referência)
@@ -328,7 +318,7 @@ def anchors(t):
 
 
 def weights(t):
-    return dict(D=1.0 + 0.6 * clamp((t - 17.0) / 3.0), O=1.0 - 0.8 * clamp((t - 10.0) / 3.5), T=1.0)
+    return dict(D=1.0, O=1.0 + 0.3 * clamp((t - 19.0) / 2.0), T=1.0 - 0.5 * clamp((t - 15.0) / 3.0))
 
 
 def build_camera():
@@ -390,7 +380,8 @@ def draw_char(ctx, cam, p):
     for side in ("L", "R"):
         a = J["ank" + side]
         r3d.shadow(ctx, cam, v(a[0], a[1] - 0.07, a[2]), r=0.16, a=0.45)
-    r3d.draw_figure(ctx, cam, J, far_side="L")
+    far = "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
+    r3d.draw_figure(ctx, cam, J, far_side=far)
     return J
 
 
@@ -409,12 +400,28 @@ def render(t, grain=True):
     JT = draw_char(ctx, cam, pT)
     ESC.draw_front(ctx, cam)
     # OBSESSION
-    smax_O = s_O(min(t, T_O2 + 0.45))
+    smax_O = s_O(t) if t < T_CRAWL else max(N_TRIP + 0.3, crawl_s(t) + 1.0)
     STAIRS_O.draw(ctx, cam, lit=lit_from(smax_O))
     n_o = max(0, int(math.floor(smax_O + 0.3)))
-    r3d.glow(ctx, cam, v(X_O, tread_y(n_o, TOP), (n_o + 0.5) * SD), 1.1,
-             (0.9 if t < T_O2 + 1 else 0.55) * clamp(smax_O + 1.0))
+    r3d.glow(ctx, cam, v(X_O, tread_y(n_o, TOP), (min(n_o, TOP + 3) + 0.5) * SD), 1.1, clamp(smax_O + 1.0))
+    kbo = blood_k(t)
+    if kbo > 0:
+        # sangue no degrau onde caiu e pingos pelo caminho a gatinhar
+        rnd = np.random.default_rng(7)
+        n_hi = int(math.floor(crawl_s(t))) if t >= T_CRAWL else N_TRIP
+        for n in range(N_TRIP, max(N_TRIP, n_hi) + 1):
+            for _ in range(3 if n == N_TRIP + 1 else 1):
+                dx, dz = rnd.uniform(-0.25, 0.25), rnd.uniform(0.08, 0.32)
+                r3d.blood(ctx, cam, v(X_O + dx, tread_y(n, TOP) + 0.002, (n + dz) * SD), r=0.04, a=kbo * 0.9)
+    k_arr = ease((t - (T_ARRIVE - 0.3)) / 0.5)
+    if k_arr > 0:
+        fo = v(X_O, (TOP + 1) * SH, np.asarray(pO["pel"])[2])
+        r3d.beam(ctx, cam, fo, k_arr * 0.85, t=t, seed=9)
+        r3d.glow(ctx, cam, fo, 0.9, k_arr * 1.2, col=(1.0, 0.86, 0.56))
     JO = draw_char(ctx, cam, pO)
+    if kbo > 0:
+        r3d.blood(ctx, cam, JO["kneeR"] + JO["r"] * 0.05, r=0.035, a=kbo)
+        r3d.blood(ctx, cam, JO["head"] + JO["r"] * 0.07 + JO["f"] * 0.05 + v(0, 0.04, 0), r=0.028, a=kbo)
     # DISCIPLINE
     smax_D = s_D(t)
     STAIRS_D.draw(ctx, cam, lit=lit_D(t), boost=boost_D(t))
@@ -585,7 +592,10 @@ def build_audio(path):
     # escorregadela do TALENT
     sc = sfx._band(rng.standard_normal(int(0.25 * SR)).astype(np.float32), 600, 4000, 2) * sfx._env(
         int(0.25 * SR), 0.01, 0.07)
-    mix.add(sc, 19.58, gain_db=-30)
+    tt_ = T_CRAWL
+    while tt_ < T_ARRIVE:
+        mix.add(sc, tt_, gain_db=-34)
+        tt_ += 1.0 / (V_CRAWL * 1.0)
     # luz dourada no topo: acorde quente que cresce devagar
     m = int((DUR - T_TOP) * SR) + 1
     tl = np.arange(m) / SR
@@ -680,8 +690,8 @@ def main():
         sheet(ts, os.path.join(OUT, f"{a.name}_check.png"), cols=min(4, len(ts)), scale=0.32)
         return
     if a.sheet:
-        ts = [0.0, 1.5, 3.0, 4.5, 6.2, 7.6, 8.4, 9.8, 11.0, 12.2, 13.2, 14.2,
-              15.0, 16.5, 17.6, 18.6, 19.7, 20.3, 20.8, 21.4, 21.9, 22.3, 22.55, DUR - 1 / FPS]
+        ts = [0.0, 1.5, 3.0, 5.5, 8.0, 10.0, 11.5, 12.4, 12.9, 13.5, 13.8, 14.2,
+              14.6, 15.2, 16.0, 17.0, 18.0, 19.0, 19.8, 20.4, 20.9, 21.3, 21.6, DUR - 1 / FPS]
         sheet(ts, os.path.join(OUT, f"{a.name}_folha.png"), cols=6, scale=0.25)
         return
     tmp = os.path.join(OUT, "_tmp020")
