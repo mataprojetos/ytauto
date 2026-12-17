@@ -29,6 +29,14 @@ PURPLE = dict(light=(0.74, 0.55, 0.97), dark=(0.30, 0.15, 0.48), line=(0.06, 0.0
               far=0.78, hi=(0.93, 0.85, 1.0), hi_a=0.24)
 
 
+# Estilo chapado (#020, imitação da referência das escadas): cabeça redonda, membros em tubo de espessura quase
+# igual, branco liso com contorno preto grosso, membros do lado de lá um pouco mais cinzentos.
+FLAT_RAD = dict(hip=14.0, waist=13.5, chest=15.0, neck=7.0, ua0=8.4, ua1=7.9, fa0=7.9, fa1=7.4, hand=7.9,
+                th0=10.4, th1=9.8, sn0=9.8, sn1=9.0, ft0=8.4, ft1=7.2)
+FLAT = dict(flat=True, rad=FLAT_RAD, head_r=(22.5, 22.5), light=(0.975, 0.975, 0.97), far_col=(0.86, 0.86, 0.87),
+            dark=(0.86, 0.86, 0.87), line=(0.03, 0.03, 0.035), far=1.0, hi=(1, 1, 1), hi_a=0.0)
+
+
 def P(**kw):
     """Pose base (de pé, virado à direita) com alterações."""
     p = dict(lean=0.0, head=0.0, hnx=-4.0, hny=86.0, hfx=4.0, hfy=86.0,
@@ -197,7 +205,7 @@ def ellipse(ctx, c, rx, ry, ang=0.0):
 def _groups(J, p, style):
     """Lista de grupos (por ordem de profundidade) -> lista de formas (tipo, args, raio_base)."""
     s = J["s"]
-    R = {k: v * s for k, v in RAD.items()}
+    R = {k: v * s for k, v in style.get("rad", RAD).items()}
     fist_n = p.get("fist_n", 0.0)
     fist_f = p.get("fist_f", 0.0)
 
@@ -213,7 +221,8 @@ def _groups(J, p, style):
              ("cap", J["waist"], R["waist"], J["chest"], R["chest"]),
              ("cap", J["chest"], R["chest"], J["nb"], R["neck"] * 1.25)]
     head = [("cap", J["nb"], R["neck"], J["ntop"], R["neck"] * 0.95),
-            ("ell", J["hc"], LEN["head_rx"] * s, LEN["head_ry"] * s, J["head_ang"])]
+            ("ell", J["hc"], style.get("head_r", (LEN["head_rx"], LEN["head_ry"]))[0] * s,
+             style.get("head_r", (LEN["head_rx"], LEN["head_ry"]))[1] * s, J["head_ang"])]
     g = [("far", arm_parts(J["shf"], J["ef"], J["hf"], fist_f)),
          ("far", leg_parts(J["hipf"], J["kf"], J["af"], J["heelf"], J["toef"])),
          ("body", torso)]
@@ -324,6 +333,13 @@ def draw(ctx, p, style=WHITE, f=1, scale=1.0, alpha=1.0, J=None, line_w=3.0):
         _path(ctx, parts, grow=lw)
         ctx.set_source_rgba(*style["line"], alpha)
         ctx.fill()
+        if style.get("flat"):
+            # boneco chapado (referência das escadas): branco liso, sem degradê nem realce
+            ctx.new_path()
+            _path(ctx, parts)
+            ctx.set_source_rgba(*(style["far_col"] if kind == "far" else style["light"]), alpha)
+            ctx.fill()
+            continue
         # enchimento com luz de cima
         ctx.new_path()
         _path(ctx, parts)

@@ -317,6 +317,16 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
     do nome, ao lado da cabeça…) testada contra os outros nomes durante TODA a fala; o nome desvanece quando a
     cabeça sai do quadro.
   - `lib2/motion.py`: `climb(..., stride=2)` = correr dois degraus de cada vez (o padrão continua `stride=1`).
+  **v2 (pedido do dono, 17/12/2026: "bonecos, ângulo e início iguais à referência")**: nova vista
+  `lib2/oblique.py` (3D x largura / y altura / z subida, projeção oblíqua ecrã = (x + 0,8 z, -y - 0,3 z)): subida
+  para cima-direita (~48°), espelhos dos degraus vistos de frente, face lateral DIREITA em blocos até ao chão,
+  as três escadas lado a lado na horizontal (rolante à esquerda, OBSESSION ao meio, DISCIPLINE à direita) e
+  **assentes num chão visível** (pavimento escuro com juntas; as escadas não podem parecer suspensas). Início como
+  na referência: todos ao pé das escadas, escada rolante a sair do chão com a placa verde acesa.
+  `ob.setup(top)` acerta `stage.RUN/RISE/lv` e `motion` para os bonecos subirem nesta vista (chão e patamar com nível
+  fracionário); `ob.char_offset(x)` = translação do boneco; `Flight`, `Escalator` (rolante nova), `floor`, `beam`.
+  **Bonecos chapados** como na referência: `rig.FLAT` (branco liso, contorno preto grosso, cabeça redonda grande,
+  membros em tubo de espessura quase igual, membros de lá cinza-claro, sem degradê nem realce).
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 

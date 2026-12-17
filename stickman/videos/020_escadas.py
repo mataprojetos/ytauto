@@ -24,10 +24,12 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
-from lib2 import rig, motion, flights, labels  # noqa: E402
+from lib2 import rig, motion, flights, labels, oblique as ob  # noqa: E402
 from lib2 import stage as st  # noqa: E402
 from lib2.motion import ease_io, ease_out, wobble, env  # noqa: E402
+ob.setup(27)
 from lib2.stage import RUN, RISE  # noqa: E402
+from lib2.oblique import ZRUN, YRISE  # noqa: E402
 from lib.fx import add_grain  # noqa: E402
 
 W, H, FPS = 1080, 1920, 30
@@ -37,16 +39,17 @@ TOP = 27
 st.TOP = TOP
 
 # escadarias (profundidade z0, largura) e profundidade a que anda cada boneco
-STAIRS_D = flights.LitStairs(0, 200)
-STAIRS_O = flights.LitStairs(240, 190)
-ESC = flights.Escalator(450, 180, TOP)
-Z_D, Z_O, Z_T = 100.0, 335.0, 492.0
+# três escadas lado a lado (largura x): escada rolante à esquerda, OBSESSION ao meio, DISCIPLINE à direita
+ESC = ob.Escalator(0.0, 150.0, TOP)
+STAIRS_O = ob.Flight(166.0, 336.0, TOP, TOP + 4)
+STAIRS_D = ob.Flight(342.0, 512.0, TOP, TOP + 4)
+Z_T, Z_O, Z_D = 108.0, 251.0, 427.0          # (posição na largura de cada boneco)
 
 COL = dict(T=labels.TEAL, O=labels.ORANGE_RED, D=labels.WHITE)
 NAME = dict(T="TALENT", O="OBSESSION", D="DISCIPLINE")
-STY_T = dict(rig.WHITE)
-STY_O = dict(rig.WHITE)
-STY_D = dict(rig.WHITE)
+STY_T = dict(rig.FLAT)
+STY_O = dict(rig.FLAT)
+STY_D = dict(rig.FLAT)
 
 LINES = [  # (quem, texto, t0, t1)
     ("T", "Easy.", 0.9, 2.3),
@@ -103,16 +106,17 @@ def foot_to(p, f, side, T):
 
 # ================================================================ DISCIPLINE (passo constante)
 V_D = 1.36
+S_D0 = -0.5                   # começa no chão, a caminho do 1.º degrau
 TD0 = 19.9                     # começa a abrandar no topo
-SD0 = -0.2 + V_D * TD0
+SD0 = S_D0 + V_D * TD0
 SD_END = 27.45                 # os dois pés no patamar
 TDD = (SD_END - SD0) * 2 / V_D
-T_TOP = (TOP - (-0.2)) / V_D   # chega ao último degrau
+T_TOP = (TOP - S_D0) / V_D   # chega ao último degrau
 
 
 def s_D(t):
     if t < TD0:
-        return -0.2 + V_D * t
+        return S_D0 + V_D * t
     u = min(t - TD0, TDD)
     return SD0 + V_D * u - V_D / TDD * u * u / 2
 
@@ -123,7 +127,7 @@ def pose_D(t):
     k = ease_io((t - (TD0 + TDD - 0.15)) / 0.45)
     if k > 0:
         J = rig.solve(p, 1)
-        stand = rig.P(px=p["px"], py=-TOP * RISE - 121.0, lean=0.0, head=-0.28,
+        stand = rig.P(px=p["px"], py=st.ground(p["px"]) - 121.0, lean=0.0, head=-0.28,
                       fnx=8, fny=112, ffx=-10, ffy=112, hnx=-2, hny=86, hfx=4, hfy=86)
         p = rig.blend(p, stand, k)
     return p, 1
@@ -135,7 +139,7 @@ V_O1, V_O2 = 2.3, 1.0
 
 
 def s_O(t):
-    s0 = 0.4
+    s0 = -0.9
     if t < T_O1:
         return s0 + V_O1 * t
     s1 = s0 + V_O1 * T_O1
@@ -215,10 +219,10 @@ def pose_O(t):
 
 
 # ================================================================ TALENT (escada rolante)
-V_E = 19.5 / (12.5 + 0.625)    # 23 - Q_T0 degraus até parar (degraus parados alinhados com a grelha)
+Q_T0 = 2.2
+V_E = (23 - Q_T0) / (12.5 + 0.625)    # pára com os degraus alinhados com a grelha (q = 23)
 T_E1 = 12.5                   # começa a abrandar
 T_E2 = 13.75                  # parado
-Q_T0 = 3.5
 
 
 def esc_off(t):
@@ -245,7 +249,7 @@ def s_T_climb(t):
 
 def pose_T(t):
     q = Q_T0 + esc_off(t)
-    g = -ESC.level(q) * RISE
+    g = ESC.ground(q)
     px = (q + 0.5) * RUN
     idle = math.sin(2 * math.pi * 0.35 * t)
     ride = rig.P(lean=-0.07 + 0.015 * idle, head=0.06 + 0.03 * math.sin(2 * math.pi * 0.22 * t + 1),
@@ -259,8 +263,8 @@ def pose_T(t):
     k_y = env(t, 6.1, 0.5, 0.55, 0.55)
     if t < T_E1 - 0.2:
         # mão de cá pousada no corrimão da frente (relativo ao boneco: ESC.z0 está à frente dele)
-        rp = ESC.rail_point(q + 0.95)
-        p = hand_to(ride, 1, "n", _to_char(rp, ESC.z0, Z_T))
+        rp = ESC.rail_point((q + 1.05) * ZRUN)
+        p = hand_to(ride, 1, "n", ob.rig_point(rp, Z_T))
         if k_y > 0:
             up = dict(p)
             a = rig.arm(2.85, 0.25)
@@ -277,7 +281,7 @@ def pose_T(t):
     k_dec = clamp((t - T_E1) / (T_E2 - T_E1))
     p["lean"] += 0.10 * k_dec + 0.38 * jolt
     p["head"] += 0.20 * jolt
-    rail_p = hand_to(ride, 1, "n", _to_char(ESC.rail_point(q + 0.95), ESC.z0, Z_T))
+    rail_p = hand_to(ride, 1, "n", ob.rig_point(ESC.rail_point((q + 1.05) * ZRUN), Z_T))
     arms_out = dict(p)
     a, b = rig.arm(1.25, -0.35), rig.arm(0.9, -0.2)
     arms_out.update(hnx=a[0], hny=a[1], hfx=b[0], hfy=b[1])
@@ -351,7 +355,7 @@ def anchors(t):
     out = {}
     for key, fn, z in (("D", pose_D, Z_D), ("O", pose_O, Z_O), ("T", pose_T, Z_T)):
         p, f = fn(t)
-        zx, zy = flights.zoff(z)
+        zx, zy = ob.char_offset(z)
         out[key] = (p["px"] + zx, p["py"] - 55 + zy)
     return out
 
@@ -428,12 +432,12 @@ def boost_fn(t):
 
 def draw_char(ctx, p, f, z, style):
     ctx.save()
-    ctx.translate(*flights.zoff(z))
+    ctx.translate(*ob.char_offset(z))
     J = rig.solve(p, f)
     rig.contact_shadow(ctx, J, st.ground)
     rig.draw(ctx, p, style, f=f, J=J)
     ctx.restore()
-    zx, zy = flights.zoff(z)
+    zx, zy = ob.char_offset(z)
     return J, (zx, zy)
 
 
@@ -451,34 +455,36 @@ def render(t, grain=True):
     pO, fO = pose_O(t)
     pD, fD = pose_D(t)
     smax_D = s_D(t)
-    smax_O = max(s_O(min(t, T_O2 + 0.45)), 0.0)
+    smax_O = s_O(min(t, T_O2 + 0.45))
 
     ctx.save()
     cam.apply(ctx)
-    # escada rolante (fundo) + TALENT + vidro da frente
+    ob.floor(ctx, cam)
+    # escada rolante + TALENT + vidro da frente
     ESC.draw_back(ctx, cam, off=esc_off(t), t=t, plate_glow=1.0)
     JT, oT = draw_char(ctx, pT, fT, Z_T, STY_T)
     ESC.draw_front(ctx, cam)
     # escada da OBSESSION
-    STAIRS_O.draw(ctx, cam, end=TOP + 4, lit=flights.lit_from_progress(smax_O, ahead=1.1, soft=1.0))
-    gx, gy = flights.zoff(Z_O)
-    flights.char_glow(ctx, pO["px"] + gx, -st.lv(int(math.floor(smax_O))) * RISE + gy,
-                      inten=0.9 if t < T_O2 + 1 else 0.55)
+    STAIRS_O.draw(ctx, cam, lit=flights.lit_from_progress(smax_O, ahead=1.1, soft=1.0))
+    n_o = max(0, int(math.floor(smax_O + 0.3)))
+    gx, gy = ob.P(Z_O, STAIRS_O.ytop(n_o), (n_o + 0.5) * ZRUN)
+    ob.char_glow(ctx, gx, gy, inten=(0.9 if t < T_O2 + 1 else 0.55) * clamp(smax_O + 1.0))
     JO, oO = draw_char(ctx, pO, fO, Z_O, STY_O)
     # escada da DISCIPLINE
     final = t > T_TOP
-    STAIRS_D.draw(ctx, cam, end=TOP + 4, lit=lit_fn(smax_D, t, final), boost=boost_fn(t))
-    gx, gy = flights.zoff(Z_D)
-    flights.char_glow(ctx, pD["px"] + gx, -st.lv(int(math.floor(smax_D + 0.3))) * RISE + gy, inten=1.0)
+    STAIRS_D.draw(ctx, cam, lit=lit_fn(smax_D, t, final), boost=boost_fn(t))
+    n_d = max(0, int(math.floor(smax_D + 0.3)))
+    gx, gy = ob.P(Z_D, STAIRS_D.ytop(n_d), (min(n_d, TOP + 3) + 0.5) * ZRUN)
+    ob.char_glow(ctx, gx, gy, inten=clamp(smax_D + 1.0))
     # luz dourada a cair de cima no topo
     kb = ease_io((t - T_TOP - 0.15) / 0.6)
     if kb > 0:
-        bx, by = pD["px"] + gx, -TOP * RISE + gy
-        flights.beam(ctx, bx, by, kb, top_y=by - 2600, w_top=70, w_bot=150, t=t)
-        flights.pool(ctx, bx, by, 190, 46, kb)
+        zf = (s_D(DUR) + 0.55) * ZRUN
+        bx, by = ob.P(Z_D, (TOP + 1) * YRISE, zf)
+        ob.beam(ctx, bx, by, kb, top_y=by - 2600, w_top=70, w_bot=150, t=t)
+        ob.pool(ctx, bx, by, 170, 40, kb)
     JD, oD = draw_char(ctx, pD, fD, Z_D, STY_D)
     if kb > 0:
-        # brilho suave por cima da DISCIPLINE (está dentro da luz)
         ctx.save()
         ctx.set_operator(cairo.OPERATOR_ADD)
         hx, hy = JD["hc"][0] + oD[0], JD["hc"][1] + oD[1]
@@ -531,7 +537,7 @@ def label_layout(t):
         p, f = fn(t)
         J = rig.solve(p, f)
         hx, hy = rig.head_top(J)
-        o = flights.zoff(z)
+        o = ob.char_offset(z)
         sx, sy = cam.to_screen(hx + o[0], hy + o[1])
         heads[key] = [sx, sy]
     # nomes que se tocam: o de quem está mais acima no ecrã sobe (afastamento contínuo, sem saltos)

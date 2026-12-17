@@ -1,8 +1,8 @@
 # Stickman #020 · escadas (Talent vs Obsession vs Discipline): texto para publicar
 
-Vídeo final (sem música, só efeitos mínimos): `out/020_escadas_v1.mp4` · sem som nenhum: `out/020_escadas_v1_mudo.mp4`
-· pré-visualização com música (X-COOL, só para ver o ambiente): `out/020_escadas_v1_preview_musica.mp4`
-· capa (frame do fim): `out/020_thumb.jpg` · folha de verificação: `out/020_escadas_v1_folha.png`
+Vídeo final (sem música, só efeitos mínimos): `out/020_escadas_v2.mp4` · sem som nenhum: `out/020_escadas_v2_mudo.mp4`
+· pré-visualização com música (X-COOL, só para ver o ambiente): `out/020_escadas_v2_preview_musica.mp4`
+· capa (frame do fim): `out/020_thumb.jpg` · folha de verificação: `out/020_escadas_v2_folha.png`
 
 ## Título (93 caracteres)
 Shortcuts stop working one day. The steps you walked never do. 🪜 #discipline #mindset #shorts
