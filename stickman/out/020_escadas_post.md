@@ -22,7 +22,11 @@ Which one are you? 👇
 ThePsychArena, discipline, talent vs discipline, talent vs obsession vs discipline, obsession, discipline beats talent, consistency, consistency is key, mindset, self improvement, self discipline, motivation, hard work beats talent, growth mindset, stickman, stickman animation, stick figure animation, 2d animation, escalator, stairs, climbing stairs, shortcuts, success mindset, personality traits, who wins, life lessons, daily habits, burnout, small steps, shorts, animated shorts
 
 ## Comentário fixado
-Talent stops when the machine stops. Obsession gets there bleeding. Discipline gets there walking. Most of us need a bit of the last two.
+We don't fear the climb. We fear finding out who we are when nothing is carrying us anymore. A gift can take you far, but only what you choose every day is truly yours.
+
+Alternativas:
+- The scariest moment isn't when the stairs get hard. It's when the escalator stops and you realise you never learned to walk.
+- Some people wait to feel ready. Others just take the next step. Strange how the second group ends up feeling ready first.
 
 ## Música
 Sem sincronização (não há drop nem pulsação): qualquer som serve. A pré-visualização usa a X-COOL a começar no 0.
