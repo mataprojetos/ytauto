@@ -327,6 +327,18 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   fracionário); `ob.char_offset(x)` = translação do boneco; `Flight`, `Escalator` (rolante nova), `floor`, `beam`.
   **Bonecos chapados** como na referência: `rig.FLAT` (branco liso, contorno preto grosso, cabeça redonda grande,
   membros em tubo de espessura quase igual, membros de lá cinza-claro, sem degradê nem realce).
+  **v3 (o dono rejeitou a v2: "câmara e 3D não iguais, pernas a rodar 360°, copia ao detalhe a referência")**:
+  cena **3D a sério** em `lib2/r3d.py` (substitui `oblique.py` para este formato): `Camera` em perspetiva
+  (à direita, à frente e acima, a olhar para a frente-esquerda: `CAM_OFF = (12,4; 6,6; -14)` m do alvo, campo
+  31°; a escada foge a ~45° para cima-direita como na referência), degraus = colunas maciças até ao chão com
+  números pequenos nos espelhos e nas faces laterais (como lá), degrau 0,32 × 0,40 m (o boneco mede ~5 espelhos),
+  `Escalator` 3D (degraus a sair do chão, vidro escuro, corrimão preto com curvas nas pontas, rebordos amarelos,
+  placa e luz verde), `floor`, `beam`, `glow`. **Bonecos 3D** (`solve` + `draw_figure`): esqueleto com IK de 2 ossos
+  em 3D (joelhos SEMPRE para a frente, cotovelos para trás — nada de pernas a rodar), tubos projetados com
+  contorno preto e branco liso, tronco numa só peça e cabeça pousada (sem pescoço visível), lado de lá cinza-claro;
+  vistos de costas/¾ a subir. `walk(s, x, top, run=…)` = um pé por degrau (pés no meio do cobertor, arco por
+  cima do nariz). Viragens por rotação contínua (`yaw`), nunca a espelhar o boneco. Afinar a câmara SEMPRE com
+  uma comparação lado a lado com um frame da referência antes de animar.
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 
