@@ -61,22 +61,24 @@ def env(t, t0, a, h, r):
     return 1 - ease_io((t - t0 - h) / r)
 
 
-def _foot(s, q, f, hold=0.0):
-    """Tornozelo (mundo, ref. dos bonecos) e ângulo do pé para a paridade q (0 perto / 1 longe)."""
-    n = q + 2 * math.floor((s - q + 0.7) / 2)
+def _foot(s, q, f, hold=0.0, stride=1, lift=34.0):
+    """Tornozelo (mundo, ref. dos bonecos) e ângulo do pé para a paridade q (0 perto / 1 longe).
+    stride=2: corrida a dois degraus de cada vez (cada pé avança 4 degraus por ciclo)."""
+    k = stride
+    n = q * k + 2 * k * math.floor((s - q * k + 0.7 * k) / (2 * k))
     ax_off = 14.0 if f > 0 else RUN - 14.0
     xa, ya = n * RUN + ax_off, -_st.lv(n) * RISE - ANKLE_UP
-    if s < n + 0.5:
+    if s < n + 0.5 * k:
         # apoio; no fim levanta o calcanhar (roda à volta da ponta)
-        k = ease_in(max(0.0, (s - (n + 0.15)) / 0.35))
-        tang = 0.55 * k
-        return (xa - 3 * k * f, ya - 14 * k), tang, n, 0.0
-    w = (s - (n + 0.5)) / 0.8
-    xb, yb = (n + 2) * RUN + ax_off, -_st.lv(n + 2) * RISE - ANKLE_UP
+        kk = ease_in(max(0.0, (s - (n + 0.15 * k)) / (0.35 * k)))
+        tang = 0.55 * kk
+        return (xa - 3 * kk * f, ya - 14 * kk), tang, n, 0.0
+    w = (s - (n + 0.5 * k)) / (0.8 * k)
+    xb, yb = (n + 2 * k) * RUN + ax_off, -_st.lv(n + 2 * k) * RISE - ANKLE_UP
     wx = ease_io(w)
     wy = 1 - (1 - w) ** 2.2
     x = xa + (xb - xa) * wx
-    y = ya - 14 * (1 - w) + (yb - ya + 14) * wy - 34 * math.sin(math.pi * w)
+    y = ya - 14 * (1 - w) + (yb - ya + 14) * wy - lift * k ** 0.6 * math.sin(math.pi * w)
     tang = 0.55 * (1 - ease_out(w * 2.5)) - 0.25 * math.sin(math.pi * min(1.0, w * 1.25))
     return (x, y), tang, n, w
 
@@ -90,24 +92,28 @@ def _level(v):
     return _st.TOP - (math.log1p(math.exp(-d)) if d > -30 else -d) / k
 
 
-def climb(s, f=1, lean=0.20, arm_amp=0.62, sway=1.0, backward=False):
-    """Pose de subida para s degraus. f=-1 + backward=True = a subir de costas (virado para baixo)."""
+def climb(s, f=1, lean=0.20, arm_amp=0.62, sway=1.0, backward=False, stride=1):
+    """Pose de subida para s degraus. f=-1 + backward=True = a subir de costas (virado para baixo).
+    stride=2 = a correr dois degraus de cada vez (ciclo de 4 degraus, bacia a saltar mais, braços a bombear)."""
+    k = stride
     px = (s + 0.55) * RUN + (10.0 if f > 0 else -10.0 + 0.0)
     if backward:
         px = (s + 0.55) * RUN - 4.0
-    py = -_level(s + 0.1) * RISE - HIP_H - 4.0 * math.cos(2 * math.pi * (s + 0.1)) * sway
+    bob = 4.0 if k == 1 else 9.0
+    py = -_level(s + 0.1) * RISE - HIP_H - bob * math.cos(2 * math.pi * (s + 0.1 * k) / k) * sway
     if backward:
         py -= 12.0
-    (xn, yn), tn, _, wn = _foot(s, 0, f)
-    (xf, yf), tf, _, wf = _foot(s, 1, f)
-    th = math.pi * (s + 0.7)
+    (xn, yn), tn, _, wn = _foot(s, 0, f, stride=k)
+    (xf, yf), tf, _, wf = _foot(s, 1, f, stride=k)
+    th = math.pi * (s + 0.7 * k) / k
     c = math.cos(th)
     a_n = 0.12 - arm_amp * c
     a_f = 0.12 + arm_amp * c
-    hn = rig.arm(a_n, 0.45 + 0.35 * max(0.0, -c) * arm_amp * 2)
-    hf = rig.arm(a_f, 0.45 + 0.35 * max(0.0, c) * arm_amp * 2)
-    lam = lean + 0.035 * math.sin(2 * math.pi * (s + 0.1)) * sway
-    head = -0.6 * lean + 0.05 + 0.04 * math.sin(2 * math.pi * s - 1.1) * sway
+    bend = 0.45 if k == 1 else 1.15
+    hn = rig.arm(a_n, bend + 0.35 * max(0.0, -c) * arm_amp * 2)
+    hf = rig.arm(a_f, bend + 0.35 * max(0.0, c) * arm_amp * 2)
+    lam = lean + 0.035 * math.sin(2 * math.pi * (s + 0.1 * k) / k) * sway
+    head = -0.6 * lean + 0.05 + 0.04 * math.sin(2 * math.pi * s / k - 1.1) * sway
     return rig.P(lean=lam, head=head, px=px, py=py,
                  hnx=hn[0], hny=hn[1], hfx=hf[0], hfy=hf[1],
                  fnx=(xn - px) * f, fny=yn - py, ffx=(xf - px) * f, ffy=yf - py,
