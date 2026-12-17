@@ -460,7 +460,6 @@ def render(t, grain=True):
         w = _MEAS(txt, 27, 1.6)
         x = min(max(sx + dx, 60 + w / 2), 880 - w / 2)
         labels.tag(ctx, txt, x, sy + dy, _light(COL[who]), size=27, a=a, scale=sc, spacing=1.6)
-    labels.tag(ctx, "@ThePsychArena", 150, 205, (0.85, 0.85, 0.85), size=22, a=0.55, spacing=1.0, xmin=40)
     if grain:
         add_grain(surf, 2.5, seed=int(t * FPS))
     return surf

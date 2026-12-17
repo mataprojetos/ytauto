@@ -347,6 +347,7 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   depois. **TALENT**: quando a escada rolante pára, dá **meia-volta** (rotação contínua) e **senta-se nos degraus
   com as mãos na cabeça**. DISCIPLINE chega primeiro (luz dourada). O lado "de lá" do boneco (cinza-claro)
   decide-se pela profundidade das ancas (muda quando o boneco se vira).
+  **v5**: sem a marca "@ThePsychArena" no ecrã (o dono quer a imagem limpa: só os nomes).
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 
