@@ -215,10 +215,10 @@ def pose_O(t):
 
 
 # ================================================================ TALENT (escada rolante)
-V_E = 1.6
+V_E = 19.5 / (12.5 + 0.625)    # 23 - Q_T0 degraus até parar (degraus parados alinhados com a grelha)
 T_E1 = 12.5                   # começa a abrandar
 T_E2 = 13.75                  # parado
-Q_T0 = 2.0
+Q_T0 = 3.5
 
 
 def esc_off(t):
@@ -328,12 +328,12 @@ def _clumsy(t):
     slip = env(t, 19.55, 0.12, 0.15, 0.35)
     # braços abertos para equilibrar (e a rodar no desequilíbrio)
     wav = math.sin(2 * math.pi * 1.4 * t)
-    a = rig.arm(1.55 + 0.5 * wav * (0.4 + stall), -0.25)
-    b = rig.arm(1.35 - 0.6 * wav * (0.4 + stall), -0.15)
+    a = rig.arm(1.55 + 0.7 * wav * (0.5 + stall), -0.25)
+    b = rig.arm(1.35 - 0.8 * wav * (0.5 + stall), -0.15)
     bal = dict(p)
     bal.update(hnx=a[0], hny=a[1], hfx=b[0], hfy=b[1])
     p = rig.blend(p, bal, 0.75)
-    p["rot"] = 0.05 * math.sin(2 * math.pi * 0.9 * t) + 0.09 * stall * math.sin(2 * math.pi * 2.2 * t) - 0.10 * slip
+    p["rot"] = 0.075 * math.sin(2 * math.pi * 0.9 * t) + 0.15 * stall * math.sin(2 * math.pi * 2.2 * t) - 0.12 * slip
     p["lean"] += -0.25 * slip + 0.08 * stall * math.sin(2 * math.pi * 1.1 * t)
     p["head"] += 0.22 - 0.3 * slip
     if slip > 0:
@@ -560,16 +560,22 @@ def _speech_spot(txt, who, t0):
     cabeça. Decidido uma vez por fala (no instante t0 + 0,3 s), igual em todos os processos."""
     if (who, t0) in _SPOT:
         return _SPOT[(who, t0)]
-    heads, rects = label_layout(t0 + 0.3)
-    sx, sy = heads[who]
+    t1 = next(l[3] for l in LINES if l[0] == who and l[2] == t0)
+    samples = [label_layout(x) for x in np.arange(t0, min(t1, DUR), 0.15)]
     w = _MEAS(txt, 27, 1.6)
     best = (0, -64)
-    for dx, dy in ((0, -64), (w / 2 + 40, 10), (-w / 2 - 40, 10), (0, -100), (w / 2 + 40, 50)):
-        x = min(max(sx + dx, 60 + w / 2), 880 - w / 2)
-        y = sy + dy
-        r = (x - w / 2 - 6, y - 26, x + w / 2 + 6, y + 6)
-        if not any(not (r[2] < q[0] or r[0] > q[2] or r[3] < q[1] or r[1] > q[3]) for q in rects):
-            best = (x - sx, dy)
+    for dx, dy in ((0, -64), (0, -100), (w / 2 + 64, 10), (-w / 2 - 64, 10), (0, -136), (w / 2 + 64, 50)):
+        ok = True
+        for heads, rects in samples:
+            sx, sy = heads[who]
+            x = min(max(sx + dx, 60 + w / 2), 880 - w / 2)
+            y = sy + dy
+            r = (x - w / 2 - 14, y - 30, x + w / 2 + 14, y + 10)
+            if any(not (r[2] < q[0] or r[0] > q[2] or r[3] < q[1] or r[1] > q[3]) for q in rects):
+                ok = False
+                break
+        if ok:
+            best = (dx, dy)
             break
     _SPOT[(who, t0)] = best
     return best
@@ -596,7 +602,7 @@ def build_audio(path):
     hiss = sfx._band(rng.standard_normal(n).astype(np.float32), 180, 900, 2) * 0.5
     rattle = (0.5 + 0.5 * np.sin(2 * np.pi * 9.0 * sp * tt)) ** 6
     motor = (hum + hiss * (0.6 + 0.6 * rattle)) * (sp ** 1.3)
-    mix.add(motor.astype(np.float32), 0.0, gain_db=-27)
+    mix.add(motor.astype(np.float32), 0.0, gain_db=-24)
     # paragem: pancada seca da escada
     mix.add(sfx.thud(0.5, freq=62, seed=3), T_E2 - 0.03, gain_db=-17)
 
@@ -616,7 +622,7 @@ def build_audio(path):
             tn += 1 / 600
         if tn >= TD0 + TDD or tn >= DUR:
             break
-        mix.add(tap(seed=k), tn, gain_db=-31 + rng.uniform(-2.5, 1.5))
+        mix.add(tap(seed=k), tn, gain_db=-28 + rng.uniform(-2.5, 1.5))
         tcur = tn + 0.02
         k += 1
     # passos da OBSESSION a correr (dois degraus de cada vez) até tropeçar
@@ -628,7 +634,7 @@ def build_audio(path):
             tn += 1 / 600
         if tn >= T_O2:
             break
-        mix.add(tap(0.08, 70, 1800, seed=100 + k), tn, gain_db=-28 + rng.uniform(-2, 1.5))
+        mix.add(tap(0.08, 70, 1800, seed=100 + k), tn, gain_db=-25 + rng.uniform(-2, 1.5))
         tcur = tn + 0.02
         k += 1
     # queda da OBSESSION (joelhos e mãos no degrau)
@@ -650,7 +656,7 @@ def build_audio(path):
     return path
 
 
-def mux(video, audio, out, music=None, music_db=-6.0):
+def mux(video, audio, out, music=None, music_db=-3.0):
     if music:
         cmd = ["ffmpeg", "-y", "-loglevel", "error", "-i", video, "-i", audio, "-i", music, "-filter_complex",
                f"[2:a]volume={music_db}dB,atrim=0:{DUR}[m];[1:a][m]amix=inputs=2:normalize=0:duration=first[a]",
