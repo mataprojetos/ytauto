@@ -590,17 +590,20 @@ def _ease(t):
     return t * t * (3 - 2 * t)
 
 
-def _foot(s, q, x, top, lift=0.16, ground=None):
-    """Tornozelo do pé q (0 = direito, degraus pares; 1 = esquerdo, ímpares) para s degraus subidos."""
+def _foot(s, q, x, top, lift=0.16, ground=None, stride=1):
+    """Tornozelo do pé q (0 = direito, degraus pares; 1 = esquerdo, ímpares) para s degraus subidos.
+    stride=2: dois degraus de cada vez (cada pé avança 4 degraus por passada; o direito pousa em 0, 4, 8…)."""
     gy = ground or (lambda n: tread_y(n, top))
-    n = q + 2 * math.floor((s - q + 0.7) / 2)
+    u = s / stride
+    m = q + 2 * math.floor((u - q + 0.7) / 2)
+    n = m * stride
     za = (n + 0.42) * D
     ya = gy(n) + 0.07
-    if s < n + 0.5:
+    if u < m + 0.5:
         return v(x, ya, za), 0.0
-    w = (s - (n + 0.5)) / 0.8
-    zb = (n + 2.42) * D
-    yb = gy(n + 2) + 0.07
+    w = (u - (m + 0.5)) / 0.8
+    zb = (n + 2 * stride + 0.42) * D
+    yb = gy(n + 2 * stride) + 0.07
     wz = _ease(w)
     wy = 1 - (1 - w) ** 2.2
     y = ya + (yb - ya) * wy + lift * math.sin(math.pi * w)
@@ -619,21 +622,24 @@ def level_c(s, top):
     return (f(s - sm) + 2 * f(s) + f(s + sm)) / 4
 
 
-def walk(s, x, top, lean=0.12, arm=0.22, hip=0.78, bob=0.025, run=0.0, ground=None):
-    """Pose de subir escadas (s degraus), na largura x, virado para +z. run (0..1) = a correr."""
+def walk(s, x, top, lean=0.12, arm=0.22, hip=0.78, bob=0.025, run=0.0, ground=None, stride=1):
+    """Pose de subir escadas (s degraus), na largura x, virado para +z. run (0..1) = a correr.
+    stride=2 = dois degraus de cada vez (passada larga, braços a bombar: o ritmo dos braços segue as passadas)."""
     yaw = 0.0
     xs = (x - HIP_W, x + HIP_W)
-    fR, wR = _foot(s, 0, xs[1], top, lift=0.16 + 0.10 * run, ground=ground)
-    fL, wL = _foot(s, 1, xs[0], top, lift=0.16 + 0.10 * run, ground=ground)
+    lift = (0.16 + 0.10 * run) * (1.0 if stride == 1 else 1.5)
+    fR, wR = _foot(s, 0, xs[1], top, lift=lift, ground=ground, stride=stride)
+    fL, wL = _foot(s, 1, xs[0], top, lift=lift, ground=ground, stride=stride)
+    s_ph = s / stride
     hip_h = hip - 0.06 * run
-    py = level_c(s + 0.1, top) + hip_h + bob * (1 + 2 * run) * math.cos(2 * math.pi * (s + 0.1))
+    py = level_c(s + 0.1, top) + hip_h + bob * (1 + 2 * run) * math.cos(2 * math.pi * (s_ph + 0.1))
     if ground is not None:
         py = (ground(math.floor(s)) * 0.5 + ground(math.floor(s + 1)) * 0.5) + hip_h
     pz = (s + 0.62) * D
     pel = v(x, py, pz)
-    ph = math.pi * (s + 0.7)
+    ph = math.pi * (s_ph + 0.7)
     c = math.cos(ph)
-    pose = dict(pel=pel, yaw=yaw, lean=lean + 0.25 * run + 0.03 * math.sin(2 * math.pi * s),
+    pose = dict(pel=pel, yaw=yaw, lean=lean + 0.25 * run + 0.03 * math.sin(2 * math.pi * s_ph),
                 roll=0.03 * c, footR=fR, footL=fL, head=-0.15 - 0.2 * run)
     f, r = basis(yaw)
     nb = pel + v(0, TORSO, 0)

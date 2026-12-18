@@ -6,3 +6,6 @@ out/*_preview_musica.mp4
 # #020: temporários do render e verificações
 out/_tmp020/
 out/*_check.png
+
+# #021: temporários do render
+out/_tmp021/

@@ -350,6 +350,21 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   **v5**: sem a marca "@ThePsychArena" no ecrã (o dono quer a imagem limpa: só os nomes).
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
+- **#021 escadas 2 (`videos/021_escadas2.py`, 18/12/2026)**: mesma cena/câmara/bonecos do #020 v5 com **três
+  escadarias IGUAIS** (`r3d.Flight` ×3, sem rolante): MOTIVATION azul (`labels.BLUE`) à esquerda, OBSESSION ao
+  meio, DISCIPLINE à direita (mais perto da câmara). Sem falas, títulos, marca, drop nem pulsação; 21,5 s.
+  MOTIVATION dispara dois degraus de cada vez, abranda e pára no 15 (~7,8 s), olha para cima, descai, dá meia-volta
+  e senta-se de queixo nas mãos; OBSESSION cada vez mais frenética (cabeça a abanar, tronco a cambalear) e mais
+  lenta, cai de joelhos e mãos e estende-se **de bruços** no 24 (~14,9 s) com um braço esticado para o topo (tenta
+  levantar-se uma vez); DISCIPLINE ritmo fixo, topo aos 19 s (escada toda acesa + feixe); a MOTIVATION roda o tronco
+  para a luz, salta de pé de braços no ar e volta a correr; corte 1,15 s depois.
+  Novidades reutilizáveis: `r3d.walk(..., stride=2)` = **dois degraus de cada vez** em 3D (cada pé avança 4
+  degraus, passada mais alta, braços ao ritmo das passadas). No script: câmara com **recuo pela dispersão** dos
+  três (zoom 0,92 → 1,34 conforme a distância entre bacias; senão quem fica para trás sai do quadro), pose
+  `prone` (de bruços ao longo da linha dos narizes, `lean` = ângulo da escada, joelhos com `knee_t` para dentro
+  dos degraus), `footfalls(s, every, off)` para os passos no som. Boneco virado para baixo (`yaw = π`): o pé
+  ESQUERDO fica em +x (senão as pernas cruzam-se); mãos relativas ao corpo com `basis(yaw)`, nunca em x/z do mundo.
+  Revisão de gestos com recortes ampliados à volta do boneco (folha normal é pequena demais para ver pernas).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
