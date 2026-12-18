@@ -317,6 +317,37 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
     do nome, ao lado da cabeça…) testada contra os outros nomes durante TODA a fala; o nome desvanece quando a
     cabeça sai do quadro.
   - `lib2/motion.py`: `climb(..., stride=2)` = correr dois degraus de cada vez (o padrão continua `stride=1`).
+  **v2 (pedido do dono, 17/12/2026: "bonecos, ângulo e início iguais à referência")**: nova vista
+  `lib2/oblique.py` (3D x largura / y altura / z subida, projeção oblíqua ecrã = (x + 0,8 z, -y - 0,3 z)): subida
+  para cima-direita (~48°), espelhos dos degraus vistos de frente, face lateral DIREITA em blocos até ao chão,
+  as três escadas lado a lado na horizontal (rolante à esquerda, OBSESSION ao meio, DISCIPLINE à direita) e
+  **assentes num chão visível** (pavimento escuro com juntas; as escadas não podem parecer suspensas). Início como
+  na referência: todos ao pé das escadas, escada rolante a sair do chão com a placa verde acesa.
+  `ob.setup(top)` acerta `stage.RUN/RISE/lv` e `motion` para os bonecos subirem nesta vista (chão e patamar com nível
+  fracionário); `ob.char_offset(x)` = translação do boneco; `Flight`, `Escalator` (rolante nova), `floor`, `beam`.
+  **Bonecos chapados** como na referência: `rig.FLAT` (branco liso, contorno preto grosso, cabeça redonda grande,
+  membros em tubo de espessura quase igual, membros de lá cinza-claro, sem degradê nem realce).
+  **v3 (o dono rejeitou a v2: "câmara e 3D não iguais, pernas a rodar 360°, copia ao detalhe a referência")**:
+  cena **3D a sério** em `lib2/r3d.py` (substitui `oblique.py` para este formato): `Camera` em perspetiva
+  (à direita, à frente e acima, a olhar para a frente-esquerda: `CAM_OFF = (12,4; 6,6; -14)` m do alvo, campo
+  31°; a escada foge a ~45° para cima-direita como na referência), degraus = colunas maciças até ao chão com
+  números pequenos nos espelhos e nas faces laterais (como lá), degrau 0,32 × 0,40 m (o boneco mede ~5 espelhos),
+  `Escalator` 3D (degraus a sair do chão, vidro escuro, corrimão preto com curvas nas pontas, rebordos amarelos,
+  placa e luz verde), `floor`, `beam`, `glow`. **Bonecos 3D** (`solve` + `draw_figure`): esqueleto com IK de 2 ossos
+  em 3D (joelhos SEMPRE para a frente, cotovelos para trás — nada de pernas a rodar), tubos projetados com
+  contorno preto e branco liso, tronco numa só peça e cabeça pousada (sem pescoço visível), lado de lá cinza-claro;
+  vistos de costas/¾ a subir. `walk(s, x, top, run=…)` = um pé por degrau (pés no meio do cobertor, arco por
+  cima do nariz). Viragens por rotação contínua (`yaw`), nunca a espelhar o boneco. Afinar a câmara SEMPRE com
+  uma comparação lado a lado com um frame da referência antes de animar.
+  **v4 (pedido do dono)**: **sem falas** (só os nomes); os três **sempre próximos no ecrã** (velocidades
+  parecidas, câmara na média dos três); **OBSESSION não desiste**: corre, tropeça nas últimas escadas, magoa-se
+  (sangue cartoon no joelho e na testa, pingos nos degraus — `r3d.blood`), senta-se a agarrar o joelho e sobe
+  **de gatas** até ao topo (`r3d.crawl`: joelhos dobrados no degrau, canelas deitadas, mãos 2 degraus acima;
+  alvo do joelho `knee_t` para o IK); chega ao patamar, endireita-se de joelhos e recebe a sua luz; corte 0,45 s
+  depois. **TALENT**: quando a escada rolante pára, dá **meia-volta** (rotação contínua) e **senta-se nos degraus
+  com as mãos na cabeça**. DISCIPLINE chega primeiro (luz dourada). O lado "de lá" do boneco (cinza-claro)
+  decide-se pela profundidade das ancas (muda quando o boneco se vira).
+  **v5**: sem a marca "@ThePsychArena" no ecrã (o dono quer a imagem limpa: só os nomes).
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 
