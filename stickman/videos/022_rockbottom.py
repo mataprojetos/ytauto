@@ -369,15 +369,15 @@ def cam_bottom(t):
 
 def climb_cam_off(t):
     """Altura da câmara em relação à bacia na subida (mais perto no fim, para a passagem pela borda)."""
-    return -2.55 + 1.15 * ease((t - 16.6) / 2.3)
+    return -1.85 + 0.75 * ease((t - 16.6) / 2.3)
 
 
 def cam_low(t, yc):
     """Do lado oposto do poço, mais abaixo, a olhar para cima: ele contra a parede e a boca lá em cima."""
     sway = 0.07 * math.sin(t * 1.7) + 0.03 * math.sin(t * 2.9)
-    y = max(FLOOR + 0.40, yc + climb_cam_off(t))
-    pos = r3d.v(sway - 0.25, y, -R + 0.45)
-    tgt = r3d.v(0.05, yc + 1.75, ZW - 0.30)
+    y = max(FLOOR + 1.0, yc + climb_cam_off(t))
+    pos = r3d.v(sway - 0.22, y, -0.45 - 0.75 * (1 - ease((t - 10.0) / 2.2)))
+    tgt = r3d.v(0.04, yc + 1.55, ZW - 0.30)
     return pos, tgt
 
 
@@ -459,24 +459,28 @@ def cam_y(t):
 
 # ---------------------------------------------------------------- luz
 def light_params(t):
-    """(warm, reach, cold, star): quente na boca; alcance que desce com a luz da esperança."""
+    """(warm, reach, cold, star, gold): luz quente na boca; alcance que desce com a luz da esperança; `gold` =
+    quanto o céu e a luz já são dourados (1 no fim da subida = frame 0, 0 da queda ao drop)."""
     if t < 1.3:
-        reach = 7.0 + (1.0 - 7.0) * ease(t / 1.3)
-    elif t < T_STAR:
-        reach = 1.0
+        k0 = ease(t / 1.3)
+    else:
+        k0 = 1.0
+    if t < T_STAR:
+        reach = 7.0 + (1.0 - 7.0) * k0
     else:
         k = ease((t - T_STAR) / 1.2)
         reach = 1.0 + 2.2 * k
         if t > DROP:
             reach = 3.2 + 3.8 * ease((t - DROP) / 8.5)
-    warm = 1.0
+    gold = 1.0 - k0 if t < DROP else ease((t - DROP) / 9.0)
+    warm = 1.0 + 0.7 * gold
+    cold = 1.0 - 0.35 * gold
     star = 0.0 if T_FALL0 + 0.6 < t < T_STAR else 1.0
     if T_STAR <= t < T_STAR + 0.35:
         star = ease((t - T_STAR) / 0.35)
     if t < T_FALL0 + 0.6:
         star = 1.0 - ease(t / (T_FALL0 + 0.6))
-    cold = 1.0
-    return warm, reach, cold, star
+    return warm, reach, cold, star, gold
 
 
 # ---------------------------------------------------------------- saliências com nome
@@ -509,9 +513,9 @@ class Ledge:
             lo, hi = edges[j], edges[j + 1]
             poly = self._clip(lo, hi)
             spin = r3d.norm(r3d.v(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-1, 1)))
-            vel = self.N * rnd.uniform(0.6, 1.1) + self.T * (0.9 * (j - 1) + rnd.uniform(-0.25, 0.25))
+            vel = self.N * rnd.uniform(0.35, 0.7) + self.T * (0.9 * (j - 1) + rnd.uniform(-0.25, 0.25))
             self.chunks.append(dict(poly=poly, spin=spin, w=rnd.uniform(2.5, 5.5) * (1 if j % 2 else -1),
-                                    vel=vel + r3d.v(0, rnd.uniform(-0.6, 0.2), 0), lo=lo, hi=hi))
+                                    vel=vel + r3d.v(0, rnd.uniform(-1.6, -0.6), 0), lo=lo, hi=hi))
         self.pebbles = []
         for i in range(16):
             self.pebbles.append(dict(t=rnd.uniform(-w / 2, w / 2), n=rnd.uniform(0.05, d),
@@ -549,17 +553,13 @@ class Ledge:
             crack = 0.0 if t < L["tg"] + 0.05 else min(1.0, (t - L["tg"] - 0.05) / (tb - L["tg"] - 0.05))
             self._slab(ctx, cam, self.top, lambda p: p, lightc, text=True, crack=crack)
             return
-        # toco que fica na parede
-        stub = [(p[0], min(p[1], 0.10)) for p in self.top if p[1] <= 0.10] or None
-        stub = [(-self.WID / 2 + 0.1, -0.05), (self.WID / 2 - 0.1, -0.05), (self.WID / 2 - 0.2, 0.09),
-                (0.0, 0.11), (-self.WID / 2 + 0.2, 0.08)]
-        self._slab(ctx, cam, stub, lambda p: p, lightc * 0.85, text=False, thick=0.12)
+        # partiu-se toda: na parede fica só a cicatriz (a textura)
 
     def chunk_xf(self, c, t):
         """Transformação rígida do pedaço c no instante t (depois de partir)."""
         tau = t - self.L["tb"]
         cen = self.P((c["lo"] + c["hi"]) / 2, self.DEP * 0.45, -self.THK / 2)
-        g = 6.5
+        g = 9.0
         off = c["vel"] * tau + r3d.v(0, -0.5 * g * tau * tau, 0)
         p = cen + off
         # chão: pára
@@ -598,7 +598,7 @@ class Ledge:
         tau = t - self.L["tb"]
         for pb in self.pebbles:
             p0_ = self.P(pb["t"], pb["n"], -0.05)
-            p = p0_ + pb["v"] * tau + r3d.v(0, -0.5 * 6.5 * tau * tau, 0)
+            p = p0_ + pb["v"] * tau + r3d.v(0, -0.5 * 9.0 * tau * tau, 0)
             if p[1] < FLOOR + pb["r"]:
                 p = r3d.v(p[0], FLOOR + pb["r"], p[2])
             if cam.depth(p) < 0.2:
@@ -899,8 +899,8 @@ def init_world():
     SYNC = BeatSync.grid(129.2, DROP, DUR + 1)
 
 
-def fig_color(y, warm, reach, star_k):
-    lc = SH.light(y, warm=warm, reach=reach)
+def fig_color(y, warm, reach, star_k, cold=1.0):
+    lc = SH.light(y, warm=warm, reach=reach, cold=cold)
     lum = np.clip(lc / 1.5, 0, 1)
     col = 0.50 + 0.60 * lum
     col = col * np.array((0.97, 0.985, 1.0))
@@ -917,43 +917,43 @@ def hand_contacts(t):
 
 def render_frame(t, fi=0, light=None):
     cam = camera_at(t)
-    warm, reach, cold, star = light_params(t)
+    warm, reach, cold, star, gold = light_params(t)
     pul = SYNC.pulse(t) if t >= DROP else 0.0
     warm_eff = warm * (1.0 + 0.10 * pul)
     # desfoque de movimento das paredes: velocidade vertical da câmara
     c1, c2 = camera_at(max(0.0, t - 1 / 60)), camera_at(min(DUR, t + 1 / 60))
     vy = abs(c2.pos[1] - c1.pos[1]) * 30.0
-    vblur = min(0.34, vy * 0.045)
-    img = SH.render(cam, w=W // 2, h=H // 2, vblur=vblur, warm=warm_eff, reach=reach, cold=cold)
+    vblur = min(0.34 if t < 18.5 else 0.20, vy * 0.045)
+    img = SH.render(cam, w=W // 2, h=H // 2, vblur=vblur, warm=warm_eff, reach=reach, cold=cold, gold=gold)
     surf = S.surface_from(img, W, H)
     ctx = cairo.Context(surf)
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
-    draw_star(ctx, cam, t, star, pul)
+    draw_star(ctx, cam, t, star * (1 + 0.6 * gold), pul)
     motes(ctx, cam, t, 0.55 if t > T_IMPACT else 0.3, (warm_eff, reach))
     # saliências (por profundidade) e pedaços
     for lo in sorted(LEDGE_OBJS, key=lambda o: -cam.depth(o.O)):
-        lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach)
+        lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
         lo.draw(ctx, cam, t, lc)
     pool = 0.0 if t < T_STAR else ease((t - T_STAR - 0.25) / 0.9) * (1 - ease((t - 10.6) / 1.5))
     pose = pose_at(t)
     J = r3d.solve(pose)
-    fc, flc = fig_color(J["chest"][1], warm_eff, reach, star)
+    fc, flc = fig_color(J["chest"][1], warm_eff, reach, star, cold)
     if pool > 0.01:
         fc = np.clip(fc + pool * np.array((0.30, 0.18, 0.02)), 0, 0.975)
-    dust_impact(ctx, cam, t, SH.light(FLOOR, warm=warm_eff, reach=reach))
+    dust_impact(ctx, cam, t, SH.light(FLOOR, warm=warm_eff, reach=reach, cold=cold))
     if pool > 0.01:      # a luz quente lá de cima chega até ele
         r3d.glow(ctx, cam, r3d.v(0.0, FLOOR + 0.02, ZW - 0.55), 1.1, 1.3 * pool, col=(1.0, 0.72, 0.40), flat=0.45)
     # pedaços que estão por trás do boneco primeiro
     dfig = cam.depth(J["chest"])
     for lo in LEDGE_OBJS:
-        lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach)
+        lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
         lo.draw_chunks(ctx, cam, t, lc) if t >= lo.L["tb"] and _chunks_behind(lo, cam, t, dfig) else None
     far_side = "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
     r3d.draw_figure(ctx, cam, J, white=tuple(fc), far=tuple(fc * 0.88), lw=0.020, far_side=far_side)
     for lo in LEDGE_OBJS:
         if t >= lo.L["tb"] and not _chunks_behind(lo, cam, t, dfig):
-            lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach)
+            lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
             lo.draw_chunks(ctx, cam, t, lc)
     # pó das mãos na subida
     for (tc, side) in GRABS:
@@ -965,9 +965,10 @@ def render_frame(t, fi=0, light=None):
     ht = r3d.head_top(J)
     if cam.depth(ht) > 0.3:
         sx, sy = cam.px(ht)
-        ty = min(sy - 26, H * 0.80)
-        if -100 < sx < W + 100 and 80 < ty < H:
-            labels.tag(ctx, "YOU", sx, ty, labels.WHITE, size=38, spacing=38 * 0.16)
+        ty = sy - 26
+        a = float(np.clip((H * 0.80 - ty) / 60.0, 0, 1)) * float(np.clip((ty - 90) / 60.0, 0, 1))
+        if -100 < sx < W + 100 and a > 0.01:
+            labels.tag(ctx, "YOU", sx, ty, labels.WHITE, size=38, spacing=38 * 0.16, a=a)
     return surf
 
 

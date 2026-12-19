@@ -226,7 +226,7 @@ class Shaft:
         return ic[..., None] * COLD + iw[..., None] * WARM * 1.25 + amb
 
     # -- render
-    def render(self, cam, w=540, h=960, vblur=0.0, warm=0.0, reach=1.5, cold=1.0, sky=None):
+    def render(self, cam, w=540, h=960, vblur=0.0, warm=0.0, reach=1.5, cold=1.0, sky=None, gold=0.0):
         """Imagem (h, w, 3) float32 linear-ish 0..1 das paredes/fundo/chão/céu. vblur em metros."""
         D = cam.rays(w, h)
         o = cam.pos.astype(np.float32)
@@ -316,20 +316,25 @@ class Shaft:
         # céu (raios que saem pela boca)
         sm = kind == 0
         if sm.any():
-            out[sm] = self.sky(D[sm], warm, cold) if sky is None else sky(D[sm])
+            out[sm] = self.sky(D[sm], warm, cold, gold) if sky is None else sky(D[sm])
         # bruma fria muito leve com a distância (dentro do poço)
         hz_ = np.clip(1 - np.exp(-dist / 55.0), 0, 0.5)[..., None]
         out = out * (1 - hz_) + hz_ * np.array((0.015, 0.02, 0.03), np.float32)
         self.last_kind, self.last_dist, self.last_P = kind, dist, P
         return out
 
-    def sky(self, d, warm, cold):
+    def sky(self, d, warm, cold, gold=0.0):
+        """Céu visto pela boca: cinzento-azulado frio; com `gold` passa a dourado de fim de tarde."""
         el = np.clip(d[:, 1], -0.2, 1.0)
         top = np.array((0.50, 0.55, 0.62), np.float32)
         hor = np.array((1.00, 0.70, 0.42), np.float32)
         k = np.clip(el / 0.6, 0, 1)[:, None] ** 0.6
         base = hor * (1 - k) + top * k
-        return base * (0.42 * cold + 0.30 * warm + 0.05)
+        gtop = np.array((1.00, 0.74, 0.42), np.float32)
+        ghor = np.array((1.00, 0.60, 0.30), np.float32)
+        gb = ghor * (1 - k) + gtop * k
+        base = base * (1 - gold) + gb * gold
+        return base * (0.42 + 0.35 * gold)
 
     # -- utilidades de posição
     def wall_point(self, ang, y, inset=0.0):
