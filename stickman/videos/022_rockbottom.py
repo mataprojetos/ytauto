@@ -61,6 +61,7 @@ T_CROUCH = (9.45, 9.92)
 T_LEAP = (9.92, 10.22)
 T_SLIP = (beat(7) - 0.04, beat(8))        # 13,21 .. 13,71: escorrega
 T_MANTLE = 18.95                          # começa a agarrar a borda
+T_RESTORE = 19.30                         # saliências repostas fora do quadro (câmara a olhar para cima) p/ o loop
 FLOOR = -11.9                             # recalculado em setup()
 
 
@@ -285,7 +286,7 @@ def pose_at(t):
     if t < T_IMPACT + 0.55:          # aterra e encolhe
         u = (t - T_IMPACT) / 0.55
         a = land_pose(yf, min(1.0, u * 2.5))
-        a["pel"] = a["pel"] + r3d.v(0, -0.10 * math.sin(min(1, u * 3) * math.pi), 0)
+        a["pel"] = a["pel"] + r3d.v(0, -0.22 * math.sin(min(1, u * 3) * math.pi), 0)
         if u > 0.45:
             return r3d.blend(a, curl_pose(yf), ease((u - 0.45) / 0.55))
         return a
@@ -440,6 +441,12 @@ def camera_at(t):
         pl, tl = cam_low(t, yc)
         pos, yaw, pitch = _mixcam(pl, _ang(pl, tl), CAM0[0], _ang(*CAM0), k)
         roll = 0.02 * math.sin(t * 1.3) * (1 - k)
+    # tremor do impacto no fundo e solavanco curto quando volta a agarrar no escorregão
+    for (t0, amp, dur) in ((T_IMPACT, 0.10, 0.55), (T_SLIP[1], 0.035, 0.30)):
+        u = t - t0
+        if 0 <= u < dur:
+            e = amp * (1 - u / dur) ** 2
+            pos = pos + r3d.v(e * math.sin(u * 71), e * math.sin(u * 53 + 1) - 0.5 * e, 0)
     return S.Cam(pos, yaw, pitch, roll, fov_deg=FOV)
 
 
@@ -450,6 +457,8 @@ def _cam_y_track():
     """y de referência da câmara: segue a bacia com mola (atrasa-se nas quedas e alcança nas paragens)."""
     ys = np.array([pose_at(t)["pel"][1] for t in TR.ts])
     TR.raw_y = ys
+    # no escorregão a câmara não acompanha logo: vê-se ele a descer meio corpo no quadro
+    ys = ys - np.array([slip_off(t) * (1 - ease((t - T_SLIP[1] - 0.15) / 0.9)) for t in TR.ts])
     TR.cam_ys = spring_track(TR.ts, ys, omega=9.0)
 
 
@@ -549,6 +558,9 @@ class Ledge:
     def draw(self, ctx, cam, t, lightc):
         L = self.L
         tb = L["tb"]
+        if t >= T_RESTORE:      # loop: inteiras outra vez (nesta altura nenhuma está no quadro)
+            self._slab(ctx, cam, self.top, lambda p: p, lightc, text=True)
+            return
         if t < tb:
             crack = 0.0 if t < L["tg"] + 0.05 else min(1.0, (t - L["tg"] - 0.05) / (tb - L["tg"] - 0.05))
             self._slab(ctx, cam, self.top, lambda p: p, lightc, text=True, crack=crack)
@@ -581,8 +593,9 @@ class Ledge:
         return cen, off, c["spin"], ang
 
     def draw_chunks(self, ctx, cam, t, lightc):
-        if t < self.L["tb"]:
+        if t < self.L["tb"] or t >= T_RESTORE:
             return
+        lightc = lightc + 0.22             # pedaços legíveis mesmo no escuro do fundo
         items = []
         for c in self.chunks:
             cen, off, ax, ang = self.chunk_xf(c, t)
@@ -717,8 +730,8 @@ class Ledge:
             xx += ctx.text_extents(ch).x_advance + sp
         bright = 0.72 + 0.28 * float(np.clip(lightc.mean(), 0, 1))
         col = np.clip(np.array(L["col"]) * bright, 0, 1)
-        ctx.set_source_rgba(0, 0, 0, 0.35)
-        ctx.set_line_width(0.10)
+        ctx.set_source_rgba(0.05, 0.03, 0.02, 0.70)
+        ctx.set_line_width(0.16)
         ctx.stroke_preserve()
         ctx.set_source_rgba(*col, 0.95)
         ctx.fill()
@@ -778,7 +791,8 @@ def dust_impact(ctx, cam, t, lightc):
         rr = (0.18 + 0.35 * u) * rnd.uniform(0.6, 1.3) * cam.scale(p)
         al = 0.22 * math.exp(-u * 1.1) * min(1.0, u * 8)
         g = cairo.RadialGradient(sx, sy, 0, sx, sy, rr)
-        c = np.clip(lightc * 0.6 + 0.12, 0, 1)
+        c = np.clip(lightc * 0.6 + 0.30, 0, 1)
+        al *= 1.6
         g.add_color_stop_rgba(0, *c, al)
         g.add_color_stop_rgba(1, *c, 0)
         ctx.set_source(g)
@@ -874,6 +888,35 @@ def draw_star(ctx, cam, t, star, pulse=0.0):
     ctx.restore()
 
 
+def slip_pebbles(ctx, cam, t, lightc):
+    """Pedrinhas e pó a soltarem-se dos pés no escorregão (caem para a câmara, que está por baixo)."""
+    u0 = t - T_SLIP[0]
+    if u0 < 0 or u0 > 1.4:
+        return
+    rnd = random.Random(31)
+    for i in range(22):
+        ts = T_SLIP[0] + rnd.uniform(0.0, 0.45)
+        u = t - ts
+        if u < 0 or u > 1.0:
+            continue
+        side = "L" if i % 2 else "R"
+        p0_ = pose_at(ts)["foot" + side] + r3d.v(rnd.uniform(-0.08, 0.08), -0.03, rnd.uniform(-0.04, 0.02))
+        v0 = r3d.v(rnd.uniform(-0.4, 0.4), rnd.uniform(-0.5, 0.3), rnd.uniform(-0.6, -0.1))
+        p = p0_ + v0 * u + r3d.v(0, -4.9 * u * u, 0)
+        if cam.depth(p) < 0.2:
+            continue
+        sx, sy = cam.px(p)
+        rr = max(1.5, rnd.uniform(0.012, 0.03) * cam.scale(p))
+        ctx.arc(sx, sy, rr, 0, 2 * math.pi)
+        ctx.set_source_rgba(*np.clip(lightc * 0.35, 0, 1), 0.95)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0, 0, 0, 0.7)
+        ctx.set_line_width(1.2)
+        ctx.stroke()
+    for side in ("L", "R"):
+        puff(ctx, cam, pose_at(T_SLIP[0] + 0.1)["foot" + side], u0 - 0.1, lightc, size=0.12, n=7, seed=5 if side == "L" else 6)
+
+
 def vignette(ctx, a=0.55):
     g = cairo.RadialGradient(W / 2, H * 0.48, H * 0.30, W / 2, H * 0.48, H * 0.75)
     g.add_color_stop_rgba(0, 0, 0, 0, 0)
@@ -918,12 +961,12 @@ def hand_contacts(t):
 def render_frame(t, fi=0, light=None):
     cam = camera_at(t)
     warm, reach, cold, star, gold = light_params(t)
-    pul = SYNC.pulse(t) if t >= DROP else 0.0
+    pul = SYNC.pulse(t) * (1 - ease((t - 19.3) / 0.5)) if t >= DROP else 0.0
     warm_eff = warm * (1.0 + 0.10 * pul)
     # desfoque de movimento das paredes: velocidade vertical da câmara
     c1, c2 = camera_at(max(0.0, t - 1 / 60)), camera_at(min(DUR, t + 1 / 60))
     vy = abs(c2.pos[1] - c1.pos[1]) * 30.0
-    vblur = min(0.34 if t < 18.5 else 0.20, vy * 0.045)
+    vblur = min(0.34 if t < 18.5 else 0.12, vy * 0.045) * (1 - ease((t - 19.55) / 0.35))
     img = SH.render(cam, w=W // 2, h=H // 2, vblur=vblur, warm=warm_eff, reach=reach, cold=cold, gold=gold)
     surf = S.surface_from(img, W, H)
     ctx = cairo.Context(surf)
@@ -948,11 +991,11 @@ def render_frame(t, fi=0, light=None):
     dfig = cam.depth(J["chest"])
     for lo in LEDGE_OBJS:
         lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
-        lo.draw_chunks(ctx, cam, t, lc) if t >= lo.L["tb"] and _chunks_behind(lo, cam, t, dfig) else None
+        lo.draw_chunks(ctx, cam, t, lc) if lo.L["tb"] <= t < T_RESTORE and _chunks_behind(lo, cam, t, dfig) else None
     far_side = "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
     r3d.draw_figure(ctx, cam, J, white=tuple(fc), far=tuple(fc * 0.88), lw=0.020, far_side=far_side)
     for lo in LEDGE_OBJS:
-        if t >= lo.L["tb"] and not _chunks_behind(lo, cam, t, dfig):
+        if lo.L["tb"] <= t < T_RESTORE and not _chunks_behind(lo, cam, t, dfig):
             lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
             lo.draw_chunks(ctx, cam, t, lc)
     # pó das mãos na subida
@@ -960,6 +1003,7 @@ def render_frame(t, fi=0, light=None):
         if 0 <= t - tc < 0.6:
             pz = pose_at(tc)["hand" + side]
             puff(ctx, cam, pz, t - tc, flc, seed=int(tc * 100))
+    slip_pebbles(ctx, cam, t, flc)
     vignette(ctx, 0.50 if t < DROP else 0.42)
     # nome
     ht = r3d.head_top(J)
