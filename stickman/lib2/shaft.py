@@ -16,6 +16,16 @@ import numpy as np
 
 COLD = np.array((0.60, 0.70, 0.86), np.float32)
 WARM = np.array((1.00, 0.70, 0.36), np.float32)
+NIGHT = False                              # #022 v3: noite (luz da lua prateada em vez de luz quente)
+
+
+def set_night(on=True):
+    """Noite: a luz "fria" do céu fica azul-escura e fraca; a luz "quente" passa a ser a lua (prateada)."""
+    global COLD, WARM, NIGHT
+    NIGHT = on
+    if on:
+        COLD = np.array((0.26, 0.33, 0.52), np.float32)
+        WARM = np.array((0.62, 0.72, 0.95), np.float32)
 
 
 # ---------------------------------------------------------------- câmara livre (yaw / pitch / roll)
@@ -128,6 +138,8 @@ class Shaft:
         self.tw = int(math.ceil(circ * self.PPM / 16) * 16)
         self.th = int(math.ceil((depth + 1 + ytop) * self.PPM / 16) * 16)
         self._make_wall()
+        dt = fbm(256, 256, 1.4, seed + 90, lo=20)
+        self.detail = np.clip(0.95 + 0.05 * dt, 0.8, 1.15).astype(np.float32)   # grão fino (grandes planos)
         self._make_floor()
         self._make_ground()
 
@@ -280,6 +292,10 @@ class Shaft:
             col = _bilinear(self.wall[i0], u[m], v[m])
             if fr > 0.01 and i1 != i0:
                 col = col * (1 - fr) + _bilinear(self.wall[i1], u[m], v[m]) * fr
+            # grão fino em coordenadas do mundo (1 texel = 2 mm): esconde a ampliação nos grandes planos
+            du = (u[m] / self.tw * 2 * math.pi * self.R * 500).astype(np.int64) % 256
+            dv = (hy[m] * 500).astype(np.int64) % 256
+            col = col * self.detail[dv, du][:, None]
             lit = self.light(hy[m], warm, reach, cold)
             # borda: a pedra junto à boca apanha mais luz (aresta arredondada)
             rim = np.exp(-np.maximum(-hy[m], 0) / 0.12)[..., None] * 0.35
@@ -314,6 +330,10 @@ class Shaft:
             lit = COLD * 0.45 * cold + WARM * 1.10 * max(warm, 0.0) + 0.02
             fade = np.exp(-dist[gm] / 30.0)[:, None]
             skyc = np.array((1.00, 0.70, 0.42), np.float32) * 0.42
+            if NIGHT:
+                lit = WARM * 0.20 + COLD * 0.18 + 0.01
+                fade = np.exp(-dist[gm] / 6.0)[:, None]
+                skyc = np.array((0.09, 0.10, 0.135), np.float32)
             out[gm] = (col * lit * (1 + edge)) * fade + skyc * (1 - fade)
         # céu (raios que saem pela boca)
         sm = kind == 0
@@ -337,6 +357,52 @@ class Shaft:
         return base + amp * (h * 0.5 + 0.5)
 
     def sky(self, d, warm, cold, gold=0.0):
+        if NIGHT:
+            return self.sky_night(d, gold)
+        return self.sky_day(d, warm, cold, gold)
+
+    MOON = (0.10, 1.25)                     # azimute, elevação (alta: vê-se do fundo pela boca)
+
+    def sky_night(self, d, moon=1.0):
+        """Noite: azul quase negro, estrelas, nuvens escuras com aresta prateada, a lua alta (halo) e a
+        floresta em silhueta recortada no horizonte (pinheiros em bico)."""
+        el = np.clip(d[:, 1], -0.2, 1.0)
+        az = np.arctan2(d[:, 0], d[:, 2])
+        k = np.clip(el / 0.7, 0, 1)[:, None] ** 0.7
+        hor = np.array((0.10, 0.12, 0.17), np.float32)
+        top = np.array((0.018, 0.024, 0.045), np.float32)
+        col = hor * (1 - k) + top * k
+        # estrelas (hash da direção)
+        q = np.floor(d * 420.0)
+        hsh = np.sin(q[:, 0] * 12.9898 + q[:, 1] * 78.233 + q[:, 2] * 37.719) * 43758.5453
+        hsh = hsh - np.floor(hsh)
+        star = (hsh > 0.9965) * np.clip((el - 0.05) / 0.2, 0, 1) * (0.5 + 0.5 * np.sin(hsh * 999))
+        col = col + star[:, None] * 0.55
+        # lua (halo largo + disco)
+        maz, mel = self.MOON
+        da = np.arccos(np.clip(np.cos(el) * np.cos(mel) * np.cos(az - maz) + np.sin(el) * np.sin(mel), -1, 1))
+        mc = np.array((0.80, 0.86, 1.0), np.float32)
+        halo = np.exp(-da / 0.22) * 0.35 + np.exp(-da / 0.6) * 0.10
+        col = col + mc * (halo * moon)[:, None]
+        # nuvens escuras a passar, com aresta prateada perto da lua
+        u = az * 2.5
+        vv = 1.0 / np.maximum(el + 0.08, 0.03)
+        n = (np.sin(u * 1.3 + vv * 0.7) * 0.5 + np.sin(u * 2.9 - vv * 0.35 + 1.3) * 0.3
+             + np.sin(u * 6.1 + vv * 1.3 + 0.4) * 0.2)
+        cl = np.clip((n - 0.15) * 2.0, 0, 1) * np.clip((el - 0.02) / 0.08, 0, 1)
+        edge = np.exp(-da / 0.35) * moon
+        ccol = np.array((0.05, 0.055, 0.075), np.float32) + mc * (0.25 * edge)[:, None]
+        col = col * (1 - 0.8 * cl[:, None]) + ccol * 0.8 * cl[:, None]
+        # floresta no horizonte: copas em bico
+        tr = 0.06 + 0.035 * np.abs(np.sin(az * 37.0)) ** 0.5 + 0.03 * np.abs(np.sin(az * 91.0 + 1)) ** 3 \
+            + 0.02 * np.sin(az * 5.0)
+        tm = el < tr
+        col[tm] = np.array((0.010, 0.014, 0.020), np.float32)
+        mist = np.clip(1 - np.abs(el - 0.02) / 0.06, 0, 1)
+        col = col + np.array((0.08, 0.09, 0.12), np.float32) * (mist * 0.5)[:, None]
+        return col
+
+    def sky_day(self, d, warm, cold, gold=0.0):
         """Céu: cinzento-azulado frio que passa a dourado de fim de tarde com `gold`; sol baixo, nuvens em
         faixas e duas cordilheiras em silhueta (a de trás mais clara, na bruma)."""
         el = np.clip(d[:, 1], -0.2, 1.0)
@@ -562,3 +628,197 @@ class RimProps:
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         ctx.set_source_rgba(0.12, 0.07, 0.05, a)
         branch(bx, by, 0.08, 0.9 * sc, 0.09 * sc, 0)
+
+
+# ---------------------------------------------------------------- floresta escura à noite (#022 v3)
+class Forest:
+    """Floresta à volta da boca, à noite: pinheiros e árvores secas em silhueta quase negra (aresta prateada
+    da lua por cima), mais esbatidos pelo nevoeiro quanto mais longe; tufos de erva; uma árvore seca à beira
+    com ramos retorcidos POR CIMA da boca (vêem-se lá do fundo contra a lua). Névoa rasteira a deslizar."""
+
+    FOG = (0.12, 0.135, 0.18)
+
+    def __init__(self, R, seed=7, clear=((0.0, None), 1.1)):
+        rnd = random.Random(seed)
+        self.R = R
+        self.trees = []
+        tries = 0
+        while len(self.trees) < 60 and tries < 4000:
+            tries += 1
+            a = rnd.uniform(0, 2 * math.pi)
+            r = R + 2.0 + rnd.uniform(0, 1) ** 0.8 * 12.0
+            x, z = r * math.cos(a), r * math.sin(a)
+            if any(math.hypot(x - t["x"], z - t["z"]) < 0.9 for t in self.trees):
+                continue
+            kind = "pine" if rnd.random() < 0.65 else "dead"
+            self.trees.append(dict(x=x, z=z, h=rnd.uniform(3.5, 7.5), w=rnd.uniform(0.9, 1.6), kind=kind,
+                                   sd=rnd.random() * 100, lean=rnd.uniform(-0.08, 0.08)))
+        self.tufts = []
+        for _ in range(60):
+            a = rnd.uniform(0, 2 * math.pi)
+            r = R + rnd.uniform(0.15, 3.0)
+            x, z = r * math.cos(a), r * math.sin(a)
+            if abs(x) < 0.7 and z > 0 and r < R + 1.0:
+                continue
+            self.tufts.append(dict(x=x, z=z, h=rnd.uniform(0.12, 0.30), sd=rnd.random() * 100, k=rnd.randint(4, 8)))
+        # árvore seca à beira, inclinada sobre a boca: ramos em 3D
+        self.over = []
+        base = np.array((-R - 0.35, 0.0, R * 0.55))
+        self._grow(rnd, base, np.array((0.55, 1.0, -0.25)), 2.6, 0.16, 0)
+
+    def _grow(self, rnd, p, d, ln, w, lvl):
+        d = d / np.linalg.norm(d)
+        q = p + d * ln
+        self.over.append((p, q, w))
+        if lvl >= 5:
+            return
+        for _ in range(2 if lvl < 2 else rnd.randint(1, 3)):
+            nd = d + np.array((rnd.uniform(-0.7, 0.9), rnd.uniform(-0.35, 0.4), rnd.uniform(-0.8, 0.6)))
+            self._grow(rnd, q, nd, ln * rnd.uniform(0.55, 0.75), w * 0.6, lvl + 1)
+
+    def draw(self, ctx, cam, t, moon=1.0):
+        above = float(np.clip((cam.pos[1] + 0.25) / 0.45, 0, 1))
+        if above > 0.01:
+            items = [(cam.depth(np.array((o["x"], 0.0, o["z"]))), "tree", o) for o in self.trees]
+            items += [(cam.depth(np.array((o["x"], 0.0, o["z"]))), "tuft", o) for o in self.tufts]
+            items.sort(key=lambda it: -it[0])
+            for dd, kind, o in items:
+                if dd < 0.4:
+                    continue
+                fog = float(np.clip(1 - math.exp(-(dd - 1.5) / 6.0), 0, 0.9))
+                if kind == "tree":
+                    self._tree(ctx, cam, o, above, fog, moon)
+                else:
+                    self._tuft(ctx, cam, o, above, fog, t)
+            self._mist(ctx, cam, t, above)
+        self._overhang(ctx, cam, moon)
+
+    def _col(self, fog):
+        base = (0.012, 0.015, 0.022)
+        return tuple(b + (f - b) * fog for b, f in zip(base, self.FOG))
+
+    def _tree(self, ctx, cam, o, a, fog, moon):
+        b = np.array((o["x"], 0.0, o["z"]))
+        top = b + np.array((o["lean"] * o["h"], o["h"], 0.0))
+        bx, by = cam.px(b)
+        tx, ty = cam.px(top)
+        sc = cam.scale(b)
+        if max(bx, tx) < -400 or min(bx, tx) > cam.W + 400 or ty > cam.H + 50:
+            return
+        rnd = random.Random(o["sd"])
+        col = self._col(fog)
+        ctx.set_source_rgba(*col, a)
+        if o["kind"] == "pine":
+            # tronco fino + camadas de ramos descaídos (pontas para baixo), irregulares
+            hh = by - ty
+            hw = o["w"] * sc * 0.5
+            ctx.move_to(bx - hw * 0.05, by)
+            ctx.line_to(tx - hw * 0.02, ty + hh * 0.05)
+            ctx.line_to(tx + hw * 0.02, ty + hh * 0.05)
+            ctx.line_to(bx + hw * 0.05, by)
+            ctx.close_path()
+            ctx.fill()
+            n = 9
+            for i in range(n):
+                k = i / n
+                yy = ty + hh * (0.04 + 0.78 * k)            # onde a camada nasce
+                xx = tx + (bx - tx) * (0.04 + 0.78 * k)
+                wv = hw * (0.18 + 0.82 * k) * rnd.uniform(0.8, 1.15)
+                drop = hh * (0.07 + 0.05 * k)
+                ctx.move_to(xx, yy - hh * 0.02)
+                ctx.curve_to(xx - wv * 0.4, yy + drop * 0.2, xx - wv * 0.8, yy + drop * 0.6,
+                             xx - wv * rnd.uniform(0.9, 1.05), yy + drop)
+                for j in range(4):                           # orla serrilhada por baixo
+                    fx = xx - wv + wv * 2 * (j + 0.5) / 4
+                    ctx.line_to(fx, yy + drop * rnd.uniform(0.55, 0.8))
+                    ctx.line_to(fx + wv * 0.25, yy + drop * rnd.uniform(0.85, 1.05))
+                ctx.curve_to(xx + wv * 0.8, yy + drop * 0.6, xx + wv * 0.4, yy + drop * 0.2, xx, yy - hh * 0.02)
+                ctx.close_path()
+                ctx.fill()
+        else:
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+
+            def br(px, py, ang, ln, w, lvl):
+                ex, ey = px + math.sin(ang) * ln, py - math.cos(ang) * ln
+                ctx.move_to(px, py)
+                ctx.line_to(ex, ey)
+                ctx.set_line_width(max(0.7, w))
+                ctx.stroke()
+                if lvl < 5:
+                    for dd in (-1, 1):
+                        br(ex, ey, ang + dd * rnd.uniform(0.3, 0.75), ln * rnd.uniform(0.6, 0.78), w * 0.62, lvl + 1)
+            hh = math.hypot(tx - bx, ty - by)
+            br(bx, by, math.atan2(tx - bx, by - ty), hh * 0.42, 0.07 * sc, 0)
+        # aresta da lua (um toque de prata no lado de cima/esquerdo)
+        if fog < 0.6:
+            ctx.move_to(tx, ty)
+            ctx.line_to(tx - (o["w"] * sc * 0.3), ty + (by - ty) * 0.35)
+            ctx.set_line_width(max(0.6, 0.012 * sc))
+            ctx.set_source_rgba(0.55, 0.62, 0.80, 0.25 * a * moon * (1 - fog))
+            ctx.stroke()
+
+    def _tuft(self, ctx, cam, o, a, fog, t):
+        rnd = random.Random(o["sd"])
+        b = np.array((o["x"], 0.0, o["z"]))
+        bx, by = cam.px(b)
+        sc = cam.scale(b)
+        if not (-80 < bx < cam.W + 80 and -80 < by < cam.H + 80):
+            return
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        col = self._col(fog * 0.6)
+        for i in range(o["k"]):
+            lean = rnd.uniform(-0.5, 0.5) + 0.10 * math.sin(t * 1.3 + o["sd"] + i)
+            h = o["h"] * rnd.uniform(0.6, 1.0) * sc
+            x0 = bx + rnd.uniform(-0.04, 0.04) * sc
+            ex, ey = x0 + math.sin(lean) * h, by - math.cos(lean) * h
+            ctx.move_to(x0, by)
+            ctx.curve_to(x0, by - h * 0.5, ex - math.sin(lean) * h * 0.2, ey + h * 0.2, ex, ey)
+            ctx.set_line_width(max(0.8, 0.012 * sc))
+            ctx.set_source_rgba(*col, a)
+            ctx.stroke()
+
+    def _mist(self, ctx, cam, t, a):
+        """Névoa rasteira: faixas largas e suaves a deslizar devagar sobre o chão."""
+        rnd = random.Random(3)
+        ctx.save()
+        for i in range(14):
+            ang = rnd.uniform(0, 2 * math.pi)
+            r = self.R + rnd.uniform(0.8, 7.0)
+            ang += t * rnd.uniform(0.01, 0.03) * (1 if i % 2 else -1)
+            p = np.array((r * math.cos(ang), 0.25, r * math.sin(ang)))
+            if cam.depth(p) < 0.5:
+                continue
+            sx, sy = cam.px(p)
+            sc = cam.scale(p)
+            w = rnd.uniform(2.0, 4.0) * sc
+            hgt = 0.45 * sc * 0.35
+            ctx.save()
+            ctx.translate(sx, sy)
+            ctx.scale(1.0, max(hgt, 1.0) / max(w, 1.0))
+            g = cairo.RadialGradient(0, 0, 0, 0, 0, w)
+            g.add_color_stop_rgba(0, 0.30, 0.34, 0.42, 0.16 * a)
+            g.add_color_stop_rgba(1, 0.30, 0.34, 0.42, 0.0)
+            ctx.set_source(g)
+            ctx.arc(0, 0, w, 0, 2 * math.pi)
+            ctx.fill()
+            ctx.restore()
+        ctx.restore()
+
+    def _overhang(self, ctx, cam, moon):
+        inside = cam.pos[1] < 0
+        ctx.save()
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        segs = sorted(self.over, key=lambda s_: -cam.depth((s_[0] + s_[1]) / 2))
+        for p, q, w in segs:
+            if inside and (math.hypot(p[0], p[2]) > self.R * 0.98 or math.hypot(q[0], q[2]) > self.R * 0.98):
+                continue                     # de dentro só se vê o que está por cima da boca
+            if cam.depth(p) < 0.3 or cam.depth(q) < 0.3:
+                continue
+            sp, sq = cam.px(p), cam.px(q)
+            ww = w * cam.scale((p + q) / 2)
+            ctx.move_to(*sp)
+            ctx.line_to(*sq)
+            ctx.set_line_width(max(0.8, ww))
+            ctx.set_source_rgb(0.008, 0.010, 0.016)
+            ctx.stroke()
+        ctx.restore()
