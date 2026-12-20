@@ -26,7 +26,7 @@ from lib2 import climb as CL  # noqa: E402
 from lib2.climb import (climb_pose, ease, smooth, spring_track)  # noqa: E402
 CL.configure(0.45)
 
-W, H, FPS, DUR = 1080, 1920, 30, 20.4
+W, H, FPS, DUR = 1080, 1920, 30, 24.4
 NF = int(DUR * FPS)
 OUT = os.path.join(ROOT, "out")
 TMP = os.environ.get("RB_TMP", "/tmp/rb022")
@@ -64,7 +64,7 @@ T_CROUCH = (12.45, 12.92)
 T_LEAP = (12.92, 13.22)
 T_SLIP = (beat(7) - 0.05, beat(8) - 0.05)   # congela exatamente 1 batida: os agarrões continuam na batida        # 13,21 .. 13,71: escorrega
 T_MANTLE = 19.35                          # começa a agarrar a borda
-T_RESTORE = 19.70                         # saliências repostas fora do quadro (câmara a olhar para cima) p/ o loop
+T_RESTORE = 999.0  # (sem loop desde a v6: as saliências ficam partidas)                         # saliências repostas fora do quadro (câmara a olhar para cima) p/ o loop
 T_PUNCH = (9.45, 9.76, 10.15)              # murro no chão: levanta, bate, volta ao joelho
 MINDS = [  # presas da subida: estados de espírito (uma palavra), acendem-se quando ele as agarra
     ("HOPE", 13.45), ("ANGER", 16.75), ("FOCUS", 17.55), ("HUNGER", 18.25), ("FAITH", 18.95)]
@@ -506,22 +506,210 @@ def _slip_phase(t):
     return None
 
 
-def mantle(t, cp_end):
-    """Fim: a mão direita chega ao rebordo, a esquerda agarra-se à parede, fica pendurado na borda (= frame 0)."""
-    tA, tB = T_MANTLE, 19.65
-    cpA = climb_pose(TR.s_at(tA), YC0 + slip_off(tA), zw)
+# --- fim: esforço máximo na borda até sair do poço (momentos nas batidas)
+E_GRAB_R = beat(14)          # 19,50 mão direita no rebordo
+E_GRAB_L = beat(15)          # 19,97 mão esquerda no rebordo
+E_SLIP = beat(16)            # 20,43 a direita escorrega
+E_REGRAB = beat(17)          # 20,89 volta a bater no rebordo
+E_ELBOW = beat(18)           # 21,36 cotovelo em cima
+E_CHEST = beat(19)           # 21,82 peito por cima da borda
+E_KNEE = beat(20)            # 22,29 joelho em cima
+E_OUT = beat(21)             # 22,75 de gatas cá fora
+E_KNEEL = 23.25              # ajoelhado direito, cabeça para a lua
+STRAIN = [(E_GRAB_L + 0.05, E_SLIP), (E_REGRAB + 0.1, E_CHEST + 0.1)]
+
+
+def strain(t):
+    """0..1: está a fazer força (tremer, marcas de esforço)."""
+    k = 0.0
+    for a, b in STRAIN:
+        if a <= t <= b:
+            k = max(k, min(1.0, (t - a) / 0.15, (b - t) / 0.12 + 0.3))
+    return max(0.0, k)
+
+
+def _lip(x, fwd=0.11):
+    return r3d.v(x, 0.045, ZW + fwd)
+
+
+def _end_keys():
+    """Poses-chave do fim (absolutas)."""
     P = p_start()
+    hang = dict(P)
+    hang["handL"] = _lip(-0.25, 0.10)
+    hang["pel"] = r3d.v(0.0, -1.02, ZW - 0.22)
+    pull = dict(hang)                     # braços dobrados, queixo quase na borda
+    pull["pel"] = r3d.v(0.0, -0.72, ZW - 0.18)
+    pull["head"] = -0.55
+    pull["footL"] = r3d.v(-0.14, -1.45, zw(0.14) - 0.10)
+    pull["footR"] = r3d.v(0.15, -1.35, zw(0.15) - 0.10)
+    sag = dict(hang)                      # depois de a direita escorregar: só pela esquerda
+    sag["pel"] = r3d.v(-0.06, -1.05, ZW - 0.24)
+    sag["handR"] = r3d.v(0.30, -0.35, ZW - 0.08)
+    sag["roll"] = 0.12
+    sag["head"] = -0.6
+    elbow = dict(pull)                    # cotovelo direito em cima do rebordo
+    elbow["pel"] = r3d.v(0.0, -0.48, ZW - 0.12)
+    elbow["handR"] = _lip(0.16, 0.36)
+    elbow["handL"] = _lip(-0.25, 0.14)
+    elbow["lean"] = 0.45
+    elbow["head"] = -0.2
+    elbow["footL"] = r3d.v(-0.14, -1.20, zw(0.14) - 0.10)
+    elbow["footR"] = r3d.v(0.15, -1.05, zw(0.15) - 0.10)
+    chest = dict(elbow)                   # peito por cima da borda, as duas mãos à frente no chão
+    chest["pel"] = r3d.v(0.0, -0.28, ZW + 0.02)
+    chest["lean"] = 0.95
+    chest["head"] = 0.15
+    chest["handR"] = _lip(0.24, 0.42)
+    chest["handL"] = _lip(-0.24, 0.40)
+    chest["footL"] = r3d.v(-0.14, -1.0, zw(0.14) - 0.10)
+    chest["footR"] = r3d.v(0.15, -0.88, zw(0.15) - 0.10)
+    knee = dict(chest)                    # joelho esquerdo em cima da borda
+    knee["pel"] = r3d.v(0.0, 0.40, ZW + 0.20)
+    knee["lean"] = 1.05
+    knee["handL"] = _lip(-0.26, 0.80)
+    knee["handR"] = _lip(0.26, 0.82)
+    knee["footL"] = r3d.v(-0.13, 0.08, ZW + 0.08)
+    knee["knee_tL"] = r3d.v(-0.13, 0.08, ZW + 0.55)
+    knee["footR"] = r3d.v(0.14, -0.35, ZW - 0.08)
+    out = dict(knee)                      # de gatas, todo cá fora
+    out["pel"] = r3d.v(0.0, 0.50, ZW + 0.55)
+    out["lean"] = 1.2
+    out["head"] = 0.4
+    out["handL"] = _lip(-0.24, 1.15)
+    out["handR"] = _lip(0.24, 1.18)
+    out["footL"] = r3d.v(-0.12, 0.10, ZW + 0.05)
+    out["footR"] = r3d.v(0.12, 0.10, ZW + 0.08)
+    out["knee_tL"] = r3d.v(-0.12, 0.06, ZW + 0.55)
+    out["knee_tR"] = r3d.v(0.12, 0.06, ZW + 0.57)
+    kneel = dict(out)                     # ajoelhado direito, cabeça levantada para a lua
+    kneel["pel"] = r3d.v(0.0, 0.52, ZW + 0.62)
+    kneel["lean"] = -0.04
+    kneel["head"] = -0.45
+    kneel["handL"] = r3d.v(-0.22, 0.28, ZW + 0.66)
+    kneel["handR"] = r3d.v(0.22, 0.28, ZW + 0.68)
+    kneel["footL"] = r3d.v(-0.12, 0.10, ZW + 0.12)
+    kneel["footR"] = r3d.v(0.12, 0.10, ZW + 0.14)
+    kneel["knee_tL"] = r3d.v(-0.12, 0.06, ZW + 0.62)
+    kneel["knee_tR"] = r3d.v(0.12, 0.06, ZW + 0.64)
+    return hang, pull, sag, elbow, chest, knee, out, kneel
+
+
+def mantle(t, cp_end):
+    """Fim com esforço: agarra a borda, puxa a tremer, a direita escorrega, volta a agarrar, cotovelo, peito,
+    joelho, sai de gatas e ajoelha-se ao luar."""
+    tA = T_MANTLE
+    cpA = climb_pose(TR.s_at(tA), YC0 + slip_off(tA), zw)
+    hang, pull, sag, elbow, chest, knee, out, kneel = _end_keys()
     m1 = dict(cpA)
     m1["handR"] = HANDR0
     m1["pel"] = cpA["pel"] + r3d.v(0, 0.30, 0.04)
-    if t < tB:
-        k = ease((t - tA) / (tB - tA))
-        out = r3d.blend(cpA, m1, k)
-        out["handR"] = r3d.lerp(cpA["handR"], HANDR0, k) + r3d.v(0, 0.20 * math.sin(k * math.pi), -0.15 * math.sin(k * math.pi))
-        return out
-    k = (t - tB) / (DUR - tB)
-    k = 1 - (1 - k) ** 2
-    return r3d.blend(m1, P, k)
+
+    def reach(a, b, side, k, lift=0.18):
+        o = r3d.blend(a, b, k)
+        o["hand" + side] = r3d.lerp(a["hand" + side], b["hand" + side], k) \
+            + r3d.v(0, lift * math.sin(k * math.pi), -0.12 * math.sin(k * math.pi))
+        return o
+    if t < E_GRAB_R:
+        pose = reach(cpA, m1, "R", ease((t - tA) / (E_GRAB_R - tA)))
+    elif t < E_GRAB_L:
+        pose = reach(m1, hang, "L", ease((t - E_GRAB_R) / (E_GRAB_L - E_GRAB_R)))
+    elif t < E_SLIP:
+        pose = r3d.blend(hang, pull, ease((t - E_GRAB_L) / (E_SLIP - E_GRAB_L)) * 0.85)
+    elif t < E_REGRAB:
+        u = (t - E_SLIP) / (E_REGRAB - E_SLIP)
+        if u < 0.35:
+            pose = r3d.blend(r3d.blend(hang, pull, 0.85), sag, ease(u / 0.35))
+        else:
+            pose = reach(sag, hang, "R", ease((u - 0.35) / 0.65), lift=0.30)
+    elif t < E_ELBOW:
+        pose = reach(hang, elbow, "R", ease((t - E_REGRAB) / (E_ELBOW - E_REGRAB)) ** 1.3, lift=0.10)
+    elif t < E_CHEST:
+        pose = reach(elbow, chest, "L", ease((t - E_ELBOW) / (E_CHEST - E_ELBOW)), lift=0.12)
+    elif t < E_KNEE:
+        pose = r3d.blend(chest, knee, ease((t - E_CHEST) / (E_KNEE - E_CHEST)))
+    elif t < E_OUT:
+        pose = r3d.blend(knee, out, ease((t - E_KNEE) / (E_OUT - E_KNEE)))
+    elif t < E_KNEEL:
+        pose = r3d.blend(out, kneel, ease((t - E_OUT) / (E_KNEEL - E_OUT)))
+    else:
+        br = math.sin((t - E_KNEEL) * 2 * math.pi / 1.1)
+        pose = dict(kneel)
+        pose["pel"] = kneel["pel"] + r3d.v(0, 0.012 * br, 0)
+        pose["lean"] = kneel["lean"] + 0.04 * br
+        pose["head"] = kneel["head"] - 0.05 * br
+        # punho erguido para o céu, devagar
+        k = ease((t - E_KNEEL - 0.1) / 0.55)
+        pose["handR"] = r3d.lerp(kneel["handR"], r3d.v(0.16, 1.92, ZW + 0.70), k)
+        pose["lean"] -= 0.06 * k
+        pose["head"] -= 0.25 * k
+    # tremer com o esforço
+    k = strain(t)
+    if k > 0:
+        j = 0.012 * k
+        pose["pel"] = pose["pel"] + r3d.v(j * math.sin(t * 61), j * math.sin(t * 47 + 1), 0)
+        for sd, ph in (("L", 0.0), ("R", 2.0)):
+            pose["hand" + sd] = pose["hand" + sd] + r3d.v(0.004 * k * math.sin(t * 73 + ph), 0, 0)
+    return pose
+
+
+def effort_marks(ctx, cam, t, J):
+    """Marcas de esforço (3 traços curtos à volta da cabeça) e gotas de suor quando faz força."""
+    k = strain(t)
+    if k <= 0.02:
+        return
+    hc = J["head"]
+    if cam.depth(hc) < 0.3:
+        return
+    cx, cy = cam.px(hc)
+    r = r3d.HEAD_R * cam.scale(hc)
+    ctx.save()
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for i, ang in enumerate((-2.4, -1.57, -0.75)):
+        wob = 0.10 * math.sin(t * 30 + i)
+        a = ang + wob
+        r0, r1 = r * 1.35, r * (1.75 + 0.1 * math.sin(t * 25 + i))
+        ctx.move_to(cx + math.cos(a) * r0, cy + math.sin(a) * r0)
+        ctx.line_to(cx + math.cos(a) * r1, cy + math.sin(a) * r1)
+        ctx.set_line_width(max(2.0, r * 0.14))
+        ctx.set_source_rgba(1, 1, 1, 0.9 * k)
+        ctx.stroke()
+    # gota de suor
+    u = (t * 1.7) % 1.0
+    sx, sy = cx + r * 1.1, cy - r * 0.2 + u * r * 1.2
+    ctx.move_to(sx, sy - r * 0.22)
+    ctx.curve_to(sx + r * 0.16, sy, sx + r * 0.12, sy + r * 0.16, sx, sy + r * 0.16)
+    ctx.curve_to(sx - r * 0.12, sy + r * 0.16, sx - r * 0.16, sy, sx, sy - r * 0.22)
+    ctx.set_source_rgba(0.75, 0.88, 1.0, 0.85 * k * (1 - u))
+    ctx.fill()
+    ctx.restore()
+
+
+def end_crumbs(ctx, cam, t, lightc):
+    """Migalhas quando a mão direita escorrega do rebordo e quando o cotovelo/joelho batem na borda."""
+    rnd = random.Random(88)
+    for (t0, n, src) in ((E_SLIP, 26, HANDR0), (E_REGRAB, 10, HANDR0), (E_ELBOW, 10, _lip(0.16, 0.05)),
+                         (E_KNEE, 12, _lip(-0.13, 0.03))):
+        for i in range(n):
+            ts = t0 + rnd.uniform(0, 0.25)
+            age = t - ts
+            if age < 0 or age > 1.1:
+                continue
+            p = src + r3d.v(rnd.uniform(-0.08, 0.08), 0, rnd.uniform(-0.12, -0.02)) \
+                + r3d.v(rnd.uniform(-0.2, 0.2), rnd.uniform(-0.1, 0.3), rnd.uniform(-0.4, -0.05)) * age \
+                + r3d.v(0, -4.9 * age * age, 0)
+            if cam.depth(p) < 0.15:
+                continue
+            sx, sy = cam.px(p)
+            rr = max(1.3, rnd.uniform(0.005, 0.016) * cam.scale(p))
+            al = 0.95 * (1 - age / 1.1)
+            ctx.arc(sx, sy, rr, 0, 2 * math.pi)
+            ctx.set_source_rgba(0.42, 0.38, 0.34, al)
+            ctx.fill_preserve()
+            ctx.set_source_rgba(0, 0, 0, 0.6 * al)
+            ctx.set_line_width(0.8)
+            ctx.stroke()
+        puff(ctx, cam, src + r3d.v(0, 0, -0.02), t - t0, lightc + 0.25, size=0.05, n=7, seed=int(t0 * 10))
 
 
 # ---------------------------------------------------------------- câmara
@@ -624,20 +812,33 @@ def camera_at(t):
             pos, (yaw, pitch) = pl, _ang(pl, tl)
         roll = 0.02 * math.sin(t * 1.3)
     else:
-        # sobe por cima da borda até à vista do frame 0 e fica a vê-lo sair (aproxima devagar)
-        k = ease((t - (T_MANTLE - 0.10)) / (DUR - (T_MANTLE - 0.10)))
+        # fim: de lado à altura da borda para se ver o esforço; quando ele sai, sobe e fica a vê-lo ajoelhado
         pl, tl = cam_low(t, yc)
-        c0p, c0a = CAM0[0], _ang(*CAM0)
-        pos, yaw, pitch = _mixcam(pl, _ang(pl, tl), c0p, c0a, k)
-        roll = 0.02 * math.sin(t * 1.3) * (1 - k)
-        fov = FOV + (FOV0 - FOV) * k
-    # tremor do impacto no fundo e solavanco curto quando volta a agarrar no escorregão
-    for (t0, amp, dur) in ((T_IMPACT, 0.10, 0.55), (T_SLIP[1], 0.035, 0.30), (T_PUNCH[1], 0.03, 0.25)):
-        u = t - t0
-        if 0 <= u < dur:
-            e = amp * (1 - u / dur) ** 2
-            pos = pos + r3d.v(e * math.sin(u * 71), e * math.sin(u * 53 + 1) - 0.5 * e, 0)
-    for f in [T_FALL0]:               # solavanco seco quando larga a parede
+        SRp, SRt = r3d.v(-0.25, -0.10, -1.15), r3d.v(0.02, -0.35, ZW - 0.05)
+        SIDEp, SIDEt = r3d.v(3.30, 1.05, ZW + 0.25), r3d.v(0.0, 0.62, ZW + 0.55)
+        if t < 20.05:
+            k = ease((t - (T_MANTLE - 0.10)) / (20.05 - (T_MANTLE - 0.10)))
+            pos, yaw, pitch = _mixcam(pl, _ang(pl, tl), SRp, _ang(SRp, SRt), k)
+            fov = FOV + (60.0 - FOV) * k
+            roll = 0.02 * math.sin(t * 1.3) * (1 - k)
+        elif t < E_KNEE:
+            k = ease((t - 20.05) / (E_KNEE - 20.05))
+            p1 = SRp + r3d.v(0.05, 0.25, 0.35) * k
+            t1 = SRt + r3d.v(0, 0.35 * k, 0.10 * k)
+            pos, (yaw, pitch) = p1, _ang(p1, t1)
+            fov = 60.0 - 8.0 * k
+        elif t < E_KNEEL:
+            k = ease((t - E_KNEE) / (E_KNEEL - E_KNEE))
+            p1 = SRp + r3d.v(0.05, 0.25, 0.35)
+            t1 = SRt + r3d.v(0, 0.35, 0.10)
+            pos, yaw, pitch = _mixcam(p1, _ang(p1, t1), SIDEp, _ang(SIDEp, SIDEt), k)
+            fov = 52.0 + (50.0 - 52.0) * k
+        else:
+            k = ease((t - E_KNEEL) / (DUR - E_KNEEL))
+            pos = SIDEp + r3d.v(-0.45, -0.08, 0.05) * k
+            yaw, pitch = _ang(pos, SIDEt + r3d.v(0, 0.05 * k, 0))
+            fov = 50.0 - 4.0 * k
+    for f in [T_FALL0, E_SLIP, E_REGRAB, E_ELBOW]:   # solavancos secos
         u = t - f
         if 0 <= u < 0.22:
             e = 0.025 * (1 - u / 0.22) ** 2
@@ -1240,12 +1441,16 @@ def render_frame(t, fi=0, light=None):
     global HAND_COL
     HAND_COL = tuple(fc)
     # mão desenhada nos grandes planos da borda (início e fim)
-    if t < T_EDGE + 1.2 or t > T_MANTLE + 0.2:
+    if t < T_EDGE + 1.2 or T_MANTLE + 0.2 < t < E_KNEEL - 0.2:
         cu = 0.0 if t < T_EDGE else min(1.0, (t - T_EDGE) / 0.2)
         if t > T_MANTLE:
-            cu = 0.0
+            cu = 0.35
         draw_hand(ctx, cam, J, "R", r3d.v(0.0, -0.10, 1.0), curl=cu)
-        draw_hand(ctx, cam, J, "L", r3d.v(0.0, 1.0, 0.15), curl=0.3)
+        if t > T_MANTLE:
+            if t < E_KNEEL - 0.2:
+                draw_hand(ctx, cam, J, "L", r3d.v(0.0, -0.10, 1.0), curl=cu)
+        else:
+            draw_hand(ctx, cam, J, "L", r3d.v(0.0, 1.0, 0.15), curl=0.3)
     for lo in LEDGE_OBJS:
         if lo.L["tb"] <= t < T_RESTORE and not _chunks_behind(lo, cam, t, dfig):
             lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
@@ -1256,6 +1461,9 @@ def render_frame(t, fi=0, light=None):
             pz = pose_at(tc)["hand" + side]
             puff(ctx, cam, pz, t - tc, flc, seed=int(tc * 100))
     slip_pebbles(ctx, cam, t, flc)
+    if t > T_MANTLE:
+        end_crumbs(ctx, cam, t, flc)
+        effort_marks(ctx, cam, t, J)
     if 0 <= t - T_PUNCH[1] < 0.6:
         puff(ctx, cam, r3d.v(-0.40, FLOOR + 0.05, ZW - 0.62), t - T_PUNCH[1], flc + 0.3, size=0.14, n=9, seed=12)
     vignette(ctx, 0.50 if t < DROP else 0.42)
@@ -1573,7 +1781,18 @@ def build_sfx(path):
     sc_ts = [0.0, 0.3, T_EDGE, T_EDGE + 0.3, T_CREEP, T_FALL0 - 0.1, T_FALL0 + 0.05]
     sc_lv = [0.25, 0.45, 0.6, 0.35, 0.5, 1.0, 0.0]
     mix.add(sfx.scrape(T_FALL0 + 0.1, sc_ts, sc_lv, seed=12), 0.0, gain_db=-20)
-    mix.add(sfx.scrape(DUR - 19.6, [0, 0.25, DUR - 19.6], [0, 0.35, 0.25], seed=12)[: int((DUR - 19.6) * SR)], 19.6, gain_db=-20)
+    # fim: mãos no rebordo, escorregão, cotovelo, joelho, sair para o chão
+    for te_, g_ in ((E_GRAB_R, -15), (E_GRAB_L, -16), (E_REGRAB, -12)):
+        mix.add(grab_sfx(seed=int(te_ * 100)), te_ - 0.01, gain_db=g_)
+    mix.add(sfx.scrape(0.5, [0, 0.08, 0.35, 0.5], [0, 1, 0.5, 0], seed=21), E_SLIP, gain_db=-17)
+    mix.add(crack_sfx(seed=92) * 0.6, E_SLIP, gain_db=-21)
+    n4 = int(2.0 * SR)
+    t4 = np.arange(n4) / SR
+    sw = (np.sin(2 * np.pi * 110 * t4) + 0.5 * np.sin(2 * np.pi * 165 * t4) + 0.25 * np.sin(2 * np.pi * 220 * t4))
+    sw *= np.clip(t4 / 0.5, 0, 1) * np.exp(-t4 / 1.4)
+    mix.add(sw.astype(np.float32) / 1.75, E_KNEEL + 0.1, gain_db=-24)      # punho no ar: um acorde grave e suave
+    for te_ in (E_ELBOW, E_KNEE, E_OUT):
+        mix.add(sfx.thud(0.35, 95, seed=int(te_ * 10)), te_, gain_db=-18)
     for tb_ in np.arange(0.05, T_FALL0, 0.43):
         mix.add(sfx.heartbeat(), float(tb_), gain_db=-21)
     mix.add(crack_sfx(seed=91) * 0.7, T_EDGE, gain_db=-20)
@@ -1634,10 +1853,10 @@ def encode(name, audio=None, music=False):
         cmd += ["-ss", f"{MUSIC_START:.3f}", "-i", MUSIC]
         if audio:
             cmd += ["-i", audio, "-filter_complex",
-                    "[1:a]volume=0.9,atrim=0:20.4,afade=t=out:st=20.3:d=0.1[m];[2:a]volume=0.8[s];"
+                    f"[1:a]volume=0.9,atrim=0:{DUR},afade=t=out:st={DUR - 0.1}:d=0.1[m];[2:a]volume=0.8[s];"
                     "[m][s]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
         else:
-            cmd += ["-map", "0:v", "-map", "1:a", "-af", "atrim=0:20.4,afade=t=out:st=20.3:d=0.1"]
+            cmd += ["-map", "0:v", "-map", "1:a", "-af", f"atrim=0:{DUR},afade=t=out:st={DUR - 0.1}:d=0.1"]
     elif audio:
         cmd += ["-i", audio, "-map", "0:v", "-map", "1:a"]
     cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]
