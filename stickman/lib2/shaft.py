@@ -196,6 +196,8 @@ class Shaft:
         shade = rgb * (diff * ao)[..., None]
         self.wall_h = height
         self.wall = [_blur_v(shade, b).astype(np.float16) for b in self.BLURS]
+        from scipy.ndimage import gaussian_filter
+        self.wall_soft = gaussian_filter(shade, sigma=(1.6, 1.6, 0), mode=("nearest", "wrap", "nearest")).astype(np.float16)
 
     def _make_floor(self):
         n = 512
@@ -225,7 +227,10 @@ class Shaft:
         g = (np.roll(h, 1, 0) - h) * 6 + (np.roll(h, 1, 1) - h) * 2
         alb = 0.15 + 0.04 * a + 0.025 * b
         sh = np.clip(0.85 + 3.0 * g, 0.25, 1.6)
-        self.ground = (np.stack([alb * 1.03, alb * 0.95, alb * 0.86], -1) * sh[..., None]).astype(np.float32)
+        g = (np.stack([alb * 1.03, alb * 0.95, alb * 0.86], -1) * sh[..., None]).astype(np.float32)
+        from scipy.ndimage import gaussian_filter
+        gs = gaussian_filter(g, sigma=(2.0, 2.0, 0), mode="wrap")
+        self.ground = (gs * 0.65 + gs.mean((0, 1)) * 0.35).astype(np.float32)   # terra mais lisa (lê-se de perto)
         self.gppm = n / 9.0
 
     # -- luz
@@ -238,7 +243,7 @@ class Shaft:
         return ic[..., None] * COLD + iw[..., None] * WARM * 1.25 + amb
 
     # -- render
-    def render(self, cam, w=540, h=960, vblur=0.0, warm=0.0, reach=1.5, cold=1.0, sky=None, gold=0.0):
+    def render(self, cam, w=540, h=960, vblur=0.0, warm=0.0, reach=1.5, cold=1.0, sky=None, gold=0.0, soft=0.0):
         """Imagem (h, w, 3) float32 linear-ish 0..1 das paredes/fundo/chão/céu. vblur em metros."""
         D = cam.rays(w, h)
         o = cam.pos.astype(np.float32)
@@ -292,6 +297,8 @@ class Shaft:
             col = _bilinear(self.wall[i0], u[m], v[m])
             if fr > 0.01 and i1 != i0:
                 col = col * (1 - fr) + _bilinear(self.wall[i1], u[m], v[m]) * fr
+            if soft > 0.01:                  # grandes planos: rocha suavizada (sem mosaico de texels ampliados)
+                col = col * (1 - soft) + _bilinear(self.wall_soft, u[m], v[m]) * soft
             # grão fino em coordenadas do mundo (1 texel = 2 mm): esconde a ampliação nos grandes planos
             du = (u[m] / self.tw * 2 * math.pi * self.R * 500).astype(np.int64) % 256
             dv = (hy[m] * 500).astype(np.int64) % 256
