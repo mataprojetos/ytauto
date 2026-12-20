@@ -410,6 +410,13 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (`slide_y`, a queda livre continua com a mesma velocidade). Nos grandes planos a rocha usa `wall_soft` (sem
   mosaico de texels) e o chão de fora é mais liso. Fim: chega à borda, a mão agarra o rebordo e a câmara volta ao
   mesmo grande plano (= frame 0). 20,4 s, drop 13,0 s, Stakillaz aos 7,97 s.
+  **v6 (pedido do dono: final com esforço a sério e ele a SAIR do poço; escolheu acabar cá fora, SEM loop)**:
+  `mantle` em momentos nas batidas (`E_GRAB_R` 19,50 → mão esquerda 19,97 → puxa a tremer → a direita escorrega
+  20,43 com migalhas → volta a bater 20,89 → cotovelo 21,36 → peito por cima 21,82 → joelho 22,29 → de gatas cá
+  fora 22,75 → ajoelhado, punho erguido para o céu), `strain`/`effort_marks` (tremer, 3 traços de esforço e gota de
+  suor), `end_crumbs`, solavancos de câmara. Câmara: por trás do outro lado do poço (~2,5 m) durante a luta, depois
+  sai para um plano DE LADO no chão (ajoelhado de frente e com o boneco sem cara parecia cabisbaixo/pernas
+  penduradas; o punho no ar lê-se como vitória). 24,4 s, corte seco 0,5 s depois do punho no topo.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
