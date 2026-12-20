@@ -2,13 +2,15 @@
 
 Vídeo final (só efeitos, sem música): `out/022_rockbottom_v7.mp4` · mudo: `out/022_rockbottom_v7_mudo.mp4` ·
 pré-visualização com música: `out/022_rockbottom_v7_preview_musica.mp4` (24,4 s; acaba cá fora, sem loop).
+Capa: `out/022_thumb.jpg` (vista de cima do poço, "DON'T / LET GO") · versão sem texto: `out/022_thumb_clean.jpg`
+(código: `videos/022_rockbottom_thumb.py`).
 
 ## Título (96 caracteres)
 Rock bottom isn't the end. It's the only floor solid enough to push off from. 🧗 #mindset #shorts
 
 ## Descrição
 Fingers on the edge. Slipping.
-EXCUSES broke the moment YOU leaned on it.
+EXCUSES broke the moment he leaned on it.
 COMFORT cracked under the weight.
 TOMORROW never held anyone.
 At the bottom, in the dark, the moon came out.
