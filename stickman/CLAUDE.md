@@ -393,6 +393,15 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   camadas de ramos descaídos e árvores secas em silhueta, nevoeiro pela distância, névoa rasteira, árvore seca
   com ramos POR CIMA da boca que se vêem do fundo contra a lua); grão fino de rocha em coordenadas do mundo.
   A "luz" do fundo é a lua a sair de trás de uma nuvem; as palavras HOPE…FAITH continuam douradas (contraste).
+  **v4 (pedido do dono)**: (1) **zooms seguidos no gancho confundem**: agora um só plano (segue-o a cair para
+  dentro, plano médio dele pendurado com aproximação lenta e só um pequeno solavanco de zoom em cada fibra, sem mudar
+  de ângulo). (2) **Subida mais lenta e ao ritmo**: SEMPRE um lance por batida (`climb.configure(0.45)` = lances
+  maiores, mãos até ~0,35 m abaixo do ombro no fim do puxão), o escorregão congela exatamente 1 batida para os
+  agarrões continuarem na batida, e **cada agarrão é uma pedra com um estado de espírito** (HOPE, BELIEF, COURAGE,
+  PRIDE, FOCUS, DRIVE | escorregão | ANGER no regresso do baixo, HUNGER, FIRE, WILL, FAITH, RESOLVE), que se acende
+  na batida; palavras do mesmo lado afastadas ≥0,44 m na vertical; as ainda por agarrar quase apagadas.
+  (3) Bug: a árvore por cima da boca via-se lá do fundo como um "caule" à frente da lua: `Forest._overhang` não
+  desenha com a câmara dentro do poço. Texto em 3D: saltar quando a transformação degenera (senão erro do freetype).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
