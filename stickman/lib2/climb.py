@@ -20,6 +20,16 @@ FOOT_OFF = 0.08
 PEL_WALL = 0.30            # distância da bacia à parede
 
 
+def configure(step=0.32):
+    """Tamanho do lance (m). Lances maiores = menos lances para a mesma altura (subida mais calma): as mãos
+    passam a ir de ~0,35 m abaixo do ombro (fim do puxão) a 0,55 m acima, e os pés vão mais alto."""
+    global CLIMB_STEP, HAND_OFF, FOOT_OFF
+    CLIMB_STEP = step
+    hi = 0.50 if step <= 0.32 else 0.55
+    HAND_OFF = hi + step + 0.47
+    FOOT_OFF = 0.08 if step <= 0.32 else step - 0.10
+
+
 def ease(u):
     u = max(0.0, min(1.0, u))
     return u * u * (3 - 2 * u)

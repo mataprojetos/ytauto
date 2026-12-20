@@ -806,6 +806,8 @@ class Forest:
 
     def _overhang(self, ctx, cam, moon):
         inside = cam.pos[1] < 0
+        if inside:
+            return                           # de dentro não se desenha (o tronco por cima da lua parecia um erro)
         ctx.save()
         ctx.set_line_cap(cairo.LINE_CAP_ROUND)
         segs = sorted(self.over, key=lambda s_: -cam.depth((s_[0] + s_[1]) / 2))

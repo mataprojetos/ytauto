@@ -22,7 +22,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 from lib2 import labels, r3d  # noqa: E402
 from lib2 import shaft as S  # noqa: E402
-from lib2.climb import (CLIMB_STEP, climb_pose, ease, smooth, spring_track)  # noqa: E402
+from lib2 import climb as CL  # noqa: E402
+from lib2.climb import (climb_pose, ease, smooth, spring_track)  # noqa: E402
+CL.configure(0.45)
 
 W, H, FPS, DUR = 1080, 1920, 30, 23.0
 NF = int(DUR * FPS)
@@ -51,16 +53,16 @@ def zw(x):
 # ---------------------------------------------------------------- tempos
 T_FALL0 = beat(-21)                       # 3,02: a raiz parte
 LEDGES = [  # nome, x do centro, y do tampo, agarra, parte (batida), cor dessaturada
-    dict(name="EXCUSES", x=0.30, y=-2.95, tg=4.20, tb=beat(-18), col=(0.74, 0.50, 0.46), seed=1, side="R"),
-    dict(name="COMFORT", x=-0.30, y=-5.15, tg=5.62, tb=beat(-15), col=(0.56, 0.64, 0.74), seed=2, side="L"),
-    dict(name="TOMORROW", x=0.30, y=-7.35, tg=7.02, tb=beat(-12), col=(0.74, 0.68, 0.50), seed=3, side="R"),
+    dict(name="EXCUSES", x=0.30, y=-2.45, tg=4.20, tb=beat(-18), col=(0.74, 0.50, 0.46), seed=1, side="R"),
+    dict(name="COMFORT", x=-0.30, y=-3.95, tg=5.62, tb=beat(-15), col=(0.56, 0.64, 0.74), seed=2, side="L"),
+    dict(name="TOMORROW", x=0.30, y=-5.35, tg=7.02, tb=beat(-12), col=(0.74, 0.68, 0.50), seed=3, side="R"),
 ]
 T_IMPACT = beat(-9)                       # 5,82
 T_STAR = beat(-5)                         # 7,68: acende-se a luz quente lá em cima
 T_HEAD = (11.15, 12.05)                     # levanta a cabeça
 T_CROUCH = (12.45, 12.92)
 T_LEAP = (12.92, 13.22)
-T_SLIP = (beat(7) - 0.04, beat(8))        # 13,21 .. 13,71: escorrega
+T_SLIP = (beat(7) - 0.05, beat(8) - 0.05)   # congela exatamente 1 batida: os agarrões continuam na batida        # 13,21 .. 13,71: escorrega
 T_MANTLE = 19.35                          # começa a agarrar a borda
 T_RESTORE = 19.70                         # saliências repostas fora do quadro (câmara a olhar para cima) p/ o loop
 T_PUNCH = (9.45, 9.76, 10.15)              # murro no chão: levanta, bate, volta ao joelho
@@ -389,8 +391,7 @@ class Track:
                 elif t < T_SLIP[1]:
                     r = 0.0
                 else:
-                    k = min(1.0, (t - T_SLIP[1]) / 1.6)
-                    r = (1.0 + 1.25 * ease(k)) / BEAT
+                    r = 1.0 / BEAT          # sempre um lance por batida: cada mão aterra na batida
                 acc += r * dt
             s[i] = acc
         self.s = s
@@ -410,8 +411,8 @@ def setup():
     s_end = TR.s_at(T_MANTLE)
     slip = 0.55
     # bacia da subida: y = FLOOR + 1.05 + STEP*(s-1) - slip  ->  -2.25 em T_MANTLE
-    FLOOR = -2.25 - 1.05 - CLIMB_STEP * (s_end - 1.0) + slip
-    YC0 = FLOOR + 1.05 - CLIMB_STEP * 1.0
+    FLOOR = -2.25 - 1.05 - CL.CLIMB_STEP * (s_end - 1.0) + slip
+    YC0 = FLOOR + 1.05 - CL.CLIMB_STEP * 1.0
     TR = Track()
 
 
@@ -686,33 +687,32 @@ def camera_at(t):
 HOOK_KEYS = [
     (0.00, CAM0[0], CAM0[1], 76.0),
     (0.45, r3d.v(0.0, 0.95, -0.55), r3d.v(0.05, -0.55, ZW - 0.15), 64.0),   # cai para dentro: segue-o
-    # murros em planos médios apertados: mão na raiz em cima, ele inteiro, o vazio por baixo
-    (beat(-26), r3d.v(0.55, 0.40, -1.15), r3d.v(0.07, -0.85, ZW - 0.15), 46.0),
-    (beat(-25), r3d.v(-0.20, 1.00, 0.00), r3d.v(0.05, -1.60, ZW - 0.30), 58.0),   # de cima: pendurado no vazio
-    (beat(-24), r3d.v(-0.60, 0.05, -1.15), r3d.v(0.09, -0.75, ZW - 0.10), 44.0),   # fibra: mais perto, outro lado
-    (beat(-23) + 0.06, r3d.v(0.35, -1.2, ZW - 1.1), r3d.v(0.0, -8.0, ZW - 1.3), 64.0),  # o escuro lá em baixo
-    (beat(-22) + 0.08, r3d.v(0.45, 0.10, -1.20), r3d.v(0.08, -0.70, ZW - 0.12), 40.0),  # última fibra
+    (beat(-26), r3d.v(0.45, 0.45, -1.15), r3d.v(0.06, -0.95, ZW - 0.15), 54.0),   # um só plano de suspense
 ]
 
 
 def cam_hook(t):
+    """Gancho: segue-o a cair para dentro, um único plano médio dele pendurado (aproxima devagar até a raiz
+    partir) e um solavanco pequeno de zoom em cada fibra que rebenta (sem mudar de ângulo)."""
     i = max(j for j, k in enumerate(HOOK_KEYS) if k[0] <= t)
     t0, p1, g1, f1 = HOOK_KEYS[i]
-    dur = 0.13 if i >= 2 else (0.45 if i == 1 else 0.0)
-    if i > 0 and t - t0 < dur:
-        _, p0_, g0_, f0_ = HOOK_KEYS[i - 1]
-        k = 1 - (1 - (t - t0) / dur) ** 3
-        pos, tgt, fov = r3d.lerp(p0_, p1, k), r3d.lerp(g0_, g1, k), f0_ + (f1 - f0_) * k
-    else:
+    if i == 0:
         pos, tgt, fov = p1, g1, f1
-    # deriva lenta (aproximação) dentro de cada plano: aumenta a tensão
-    if i >= 2:
-        fov *= 1 - 0.10 * min(1.0, (t - t0) / 0.5)
-    if i == 1:                          # acompanha-o a cair até à raiz
-        pos, tgt = r3d.lerp(CAM0[0], p1, ease(t / 0.55)), r3d.lerp(CAM0[1], g1, ease(t / 0.55))
-        fov = 76.0 + (64.0 - 76.0) * ease(t / 0.55)
+    elif i == 1:
+        k = ease(t / 0.55)
+        pos, tgt, fov = r3d.lerp(CAM0[0], p1, k), r3d.lerp(CAM0[1], g1, k), 76.0 + (64.0 - 76.0) * k
+    else:
+        k = 1 - (1 - min(1.0, (t - t0) / 0.30)) ** 3
+        _, p0_, g0_, f0_ = HOOK_KEYS[1]
+        pos, tgt = r3d.lerp(p0_, p1, k), r3d.lerp(g0_, g1, k)
+        push = ease((t - t0) / (T_FALL0 - t0))
+        fov = f0_ + (f1 - f0_) * k - 14.0 * push
+        for f in FIBERS:
+            u = t - f
+            if 0 <= u < 0.35:
+                fov -= 4.0 * math.exp(-u / 0.08) * (1 - u / 0.35)
     yaw, pitch = _ang(pos, tgt)
-    return pos, yaw, pitch, fov, 0.03 * math.sin(t * 2.3) * (i >= 2)
+    return pos, yaw, pitch, fov, 0.02 * math.sin(t * 2.3) * (i >= 2)
 
 
 FOV = 76.0
@@ -964,9 +964,14 @@ class Ledge:
         C = X(self.P(0.0, self.DEP * 0.45, 0.002))
         Tx = X(self.P(0.1, self.DEP * 0.45, 0.002)) - C
         Ny = X(self.P(0.0, self.DEP * 0.45 + 0.1, 0.002)) - C
+        if min(cam.depth(C), cam.depth(C + Tx * 5), cam.depth(C - Tx * 5)) < 0.3:
+            return
         p0_ = np.array(cam.px(C))
         px_ = np.array(cam.px(C + Tx)) - p0_
         py_ = np.array(cam.px(C + Ny)) - p0_
+        det = px_[0] * py_[1] - px_[1] * py_[0]
+        if abs(det) < 4.0 or max(abs(px_).max(), abs(py_).max()) > 2000:
+            return                       # pedaço de perfil ou colado à câmara: a transformação degenera
         ctx.save()
         # recorte pelo tampo projetado
         ctx.new_path()
@@ -1336,16 +1341,33 @@ def compute_grabs():
 MIND_HOLDS = []
 
 
+MIND_WORDS_PRE = ["HOPE", "BELIEF", "COURAGE", "PRIDE", "FOCUS", "DRIVE", "CALM"]
+MIND_WORDS_POST = ["ANGER", "HUNGER", "FIRE", "WILL", "FAITH", "RESOLVE", "STRENGTH"]
+
+
 def _minds():
-    """Para cada estado de espírito, o agarrão real mais perto do tempo pedido: presa = posição da mão."""
+    """Cada agarrão da subida (na batida) cai numa pedra com um estado de espírito; ANGER é o agarrão forte
+    logo a seguir ao escorregão (regresso do baixo)."""
     global MIND_HOLDS
     MIND_HOLDS = []
-    for name, tw in MINDS:
-        tc, side = min(GRABS, key=lambda g: abs(g[0] - tw) + (0 if g[0] < T_MANTLE else 9))
+    grabs = sorted(g for g in GRABS if DROP + 0.2 < g[0] < T_MANTLE)
+    pre = [g for g in grabs if g[0] < T_SLIP[0]]
+    post = [g for g in grabs if g[0] >= T_SLIP[1] - 0.02]
+    words = MIND_WORDS_PRE[:len(pre)]
+    for (tc, side), name in list(zip(pre, words)) + list(zip(post, MIND_WORDS_POST)):
         hand = pose_at(tc)["hand" + side]
         sg = 1 if side == "R" else -1
+        wy = float(hand[1] + 0.02)
+        same = sorted(m["wy"] for m in MIND_HOLDS if m["side"] == side)
+        if any(abs(wy - e) < 0.44 for e in same):     # depois do escorregão: não pisar as palavras de baixo
+            below = [e for e in same if e <= wy + 0.44]
+            above = [e for e in same if e > wy + 0.44]
+            lo = max(below) if below else wy - 1.0
+            wy = (lo + min(above)) / 2 if above else lo + 0.46
+            wy = max(wy, lo + 0.44)
         MIND_HOLDS.append(dict(name=name, t=tc, side=side, hand=hand, sg=sg,
-                               wx=float(np.clip(hand[0] + sg * 0.40, -0.75, 0.62)), wy=float(hand[1] + 0.02)))
+                               wx=float(np.clip(hand[0] + sg * 0.40, -0.75, 0.62)), wy=wy))
+    print("presas:", [(m["name"], round(m["t"], 2)) for m in MIND_HOLDS], file=sys.stderr)
 
 
 def _wall_text(ctx, cam, s, wx, wy, size, stretch, fill, stroke=None, lw=0.0, scale=1.0):
@@ -1355,9 +1377,14 @@ def _wall_text(ctx, cam, s, wx, wy, size, stretch, fill, stroke=None, lw=0.0, sc
     C = SH.wall_point(ang, wy, inset=0.012)
     if cam.depth(C) < 0.3:
         return
+    if min(cam.depth(C + tng * 0.4), cam.depth(C - tng * 0.4)) < 0.3:
+        return
     p0_ = np.array(cam.px(C))
     px_ = np.array(cam.px(C + tng * 0.1)) - p0_
     py_ = np.array(cam.px(C - up * 0.1 * stretch)) - p0_
+    det = px_[0] * py_[1] - px_[1] * py_[0]
+    if abs(det) < 4.0 or max(abs(px_).max(), abs(py_).max()) > 2000 or not (-3000 < p0_[0] < 4000 and -3000 < p0_[1] < 5000):
+        return                           # quase de perfil ou fora do ecrã: a transformação degenera
     ctx.save()
     ctx.transform(cairo.Matrix(px_[0], px_[1], py_[0], py_[1], p0_[0], p0_[1]))
     ctx.scale(scale, scale)
@@ -1414,7 +1441,7 @@ def draw_minds(ctx, cam, t, lightc, pul):
         ctx.restore()
         # nome
         if lit <= 0:
-            a = float(np.clip(0.35 + 0.25 * lightc.mean(), 0, 0.6))
+            a = float(np.clip(0.15 + 0.10 * lightc.mean(), 0, 0.28))
             _wall_text(ctx, cam, m["name"], m["wx"], m["wy"], 1.35, 1.7, (0.07, 0.06, 0.06, a),
                        stroke=(0.55, 0.50, 0.45, 0.25 * a), lw=0.06)
             continue
