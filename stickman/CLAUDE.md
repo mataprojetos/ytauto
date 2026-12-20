@@ -371,6 +371,15 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   acompanha logo (senão não se vê). Loop: as saliências voltam inteiras numa janela em que a câmara olha para cima
   e nenhuma está no quadro (`T_RESTORE`), e desfoque/pulsação vão a zero nos últimos 0,4 s; verificar com
   `render_frame(20.0)` ≈ `render_frame(0)`. Stakillaz a começar aos 10,97 s. Render 4 processos ~4 min.
+  **v2 (pedido do dono, 20/12/2026: "falta alguma coisa")**: subida com **presas de estados de espírito, uma
+  palavra só** (HOPE, ANGER no agarrão depois do escorregão, FOCUS, HUNGER, FAITH): calhau por baixo da mão no
+  agarrão real mais perto de cada tempo (`MINDS`/`_minds`), nome pintado na parede ao lado (`_wall_text`, esticado
+  1,7x na vertical porque a câmara olha para cima), escuro antes e dourado aceso com brilho depois, fica aceso por
+  baixo dele. Gancho: no frame 0 uma mão já escorrega da borda e caem migalhas (`rim_crumbs`, contínuo através
+  do loop). Emoção: murro no chão no fundo antes de a luz se acender (`punch_floor`). **Cá em cima não pode
+  ficar vazio**: `Shaft.sky` com sol baixo, nuvens em faixas e duas cordilheiras em silhueta; chão de fora com
+  coroa escura; `shaft.RimProps` = pedras em contraluz, tufos de erva seca e uma árvore seca; frame 0 com um
+  pouco de céu à vista. O dono não confirmou o "momento de vitória" antes do corte (não feito).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

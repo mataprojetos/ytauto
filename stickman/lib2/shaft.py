@@ -214,7 +214,7 @@ class Shaft:
         alb = 0.15 + 0.04 * a + 0.025 * b
         sh = np.clip(0.85 + 3.0 * g, 0.25, 1.6)
         self.ground = (np.stack([alb * 1.03, alb * 0.95, alb * 0.86], -1) * sh[..., None]).astype(np.float32)
-        self.gppm = n / 6.0
+        self.gppm = n / 9.0
 
     # -- luz
     def light(self, y, warm=0.0, reach=1.5, cold=1.0):
@@ -304,10 +304,12 @@ class Shaft:
         gm = kind == 3
         if gm.any():
             q = P[gm]
-            iu = (q[:, 0] * self.gppm).astype(np.int64) % self.ground.shape[1]
-            iv = (q[:, 2] * self.gppm).astype(np.int64) % self.ground.shape[0]
-            col = self.ground[iv, iu]
+            gh = self.ground.shape[0]
+            col = _bilinear(self.ground, q[:, 0] * self.gppm, (q[:, 2] * self.gppm) % (gh - 1))
             rr = np.hypot(q[:, 0], q[:, 2])
+            # terra batida mais escura numa coroa à volta da boca + manchas grandes
+            ring = 1 - 0.35 * np.exp(-((rr - R - 0.9) / 0.9) ** 2)
+            col = col * ring[:, None] * (0.85 + 0.3 * np.sin(q[:, 0] * 0.35 + 1) * np.sin(q[:, 2] * 0.27))[:, None]
             edge = np.exp(-(rr - R) / 0.06)[:, None] * 0.9
             lit = COLD * 0.45 * cold + WARM * 1.10 * max(warm, 0.0) + 0.02
             fade = np.exp(-dist[gm] / 30.0)[:, None]
@@ -323,18 +325,52 @@ class Shaft:
         self.last_kind, self.last_dist, self.last_P = kind, dist, P
         return out
 
+    SUN_AZ, SUN_EL = 0.22, 0.075          # sol baixo, por trás da parede de +z (ligeiramente à direita)
+
+    def _ridge(self, az, amp, base, seed, scale):
+        """Altura (elevação) de uma cordilheira em função do azimute (soma de senos, periódica)."""
+        rnd = np.random.default_rng(seed)
+        h = np.zeros_like(az)
+        for k in range(1, 9):
+            f = k * scale
+            h += rnd.uniform(0.3, 1.0) / k ** 1.1 * np.sin(az * f + rnd.uniform(0, 6.3))
+        return base + amp * (h * 0.5 + 0.5)
+
     def sky(self, d, warm, cold, gold=0.0):
-        """Céu visto pela boca: cinzento-azulado frio; com `gold` passa a dourado de fim de tarde."""
+        """Céu: cinzento-azulado frio que passa a dourado de fim de tarde com `gold`; sol baixo, nuvens em
+        faixas e duas cordilheiras em silhueta (a de trás mais clara, na bruma)."""
         el = np.clip(d[:, 1], -0.2, 1.0)
+        az = np.arctan2(d[:, 0], d[:, 2])
         top = np.array((0.50, 0.55, 0.62), np.float32)
         hor = np.array((1.00, 0.70, 0.42), np.float32)
         k = np.clip(el / 0.6, 0, 1)[:, None] ** 0.6
         base = hor * (1 - k) + top * k
-        gtop = np.array((1.00, 0.74, 0.42), np.float32)
-        ghor = np.array((1.00, 0.60, 0.30), np.float32)
+        gtop = np.array((0.62, 0.52, 0.50), np.float32)
+        ghor = np.array((1.00, 0.62, 0.30), np.float32)
         gb = ghor * (1 - k) + gtop * k
-        base = base * (1 - gold) + gb * gold
-        return base * (0.42 + 0.35 * gold)
+        col = base * (1 - gold) + gb * gold
+        # sol (disco + halo largo)
+        da = np.arccos(np.clip(np.cos(el) * np.cos(self.SUN_EL) * np.cos(az - self.SUN_AZ)
+                               + np.sin(el) * np.sin(self.SUN_EL), -1, 1))
+        sun = (np.exp(-(da / 0.020) ** 2) * 2.5 + np.exp(-da / 0.10) * 0.55 + np.exp(-da / 0.45) * 0.25)
+        col = col + np.array((1.0, 0.80, 0.52), np.float32) * (sun * (0.35 + 0.65 * gold))[:, None]
+        # nuvens: faixas finas, mais densas perto do horizonte, iluminadas por baixo
+        u = az * 3.0
+        vv = 1.0 / np.maximum(el + 0.06, 0.02)
+        n = (np.sin(u * 1.7 + vv * 0.9) * 0.5 + np.sin(u * 3.1 - vv * 0.45 + 1.3) * 0.3
+             + np.sin(u * 7.3 + vv * 1.7 + 0.4) * 0.2)
+        cl = np.clip((n - 0.25) * 2.2, 0, 1) * np.clip((el - 0.03) / 0.05, 0, 1) * np.clip(1 - (el - 0.15) / 0.5, 0, 1)
+        ccol = np.array((1.0, 0.72, 0.50), np.float32) * (0.75 + 0.6 * gold) + np.array((0.2, 0.15, 0.2), np.float32)
+        col = col * (1 - 0.55 * cl[:, None]) + ccol * 0.55 * cl[:, None]
+        # cordilheiras
+        far = self._ridge(az, 0.050, 0.010, 41, 3.0)
+        near = self._ridge(az, 0.032, -0.004, 42, 5.0)
+        hz = np.array((0.95, 0.62, 0.40), np.float32)
+        mfar = el < far
+        col[mfar] = col[mfar] * 0.35 + hz * 0.38
+        mnear = el < near
+        col[mnear] = np.array((0.30, 0.17, 0.12), np.float32) * (0.6 + 0.4 * gold)
+        return col * (0.42 + 0.35 * gold)
 
     # -- utilidades de posição
     def wall_point(self, ang, y, inset=0.0):
@@ -379,3 +415,150 @@ def surface_from(img, W=1080, H=1920):
     buf[:, :W, 3] = 255
     surf.mark_dirty()
     return surf
+
+
+# ---------------------------------------------------------------- à volta da boca (cá em cima)
+class RimProps:
+    """Pedras, tufos de erva seca e uma árvore seca à volta da boca do poço, em contraluz do sol baixo
+    (corpo escuro quente + aresta dourada do lado do sol). Só se desenham com a câmara acima da borda."""
+
+    def __init__(self, R, seed=5, avoid_x=0.75):
+        rnd = random.Random(seed)
+        self.R = R
+        self.rocks, self.tufts = [], []
+        tries = 0
+        while len(self.rocks) < 26 and tries < 2000:
+            tries += 1
+            a = rnd.uniform(0, 2 * math.pi)
+            r = R + rnd.uniform(0.35, 7.5) ** 1.0
+            x, z = r * math.cos(a), r * math.sin(a)
+            size = rnd.uniform(0.10, 0.45) * (1 + 0.15 * (r - R))
+            if abs(x) < avoid_x + size and z > 0 and r < R + 1.6:
+                continue                     # não tapar o boneco nem as mãos na borda
+            self.rocks.append(dict(x=x, z=z, s=size, sd=rnd.random() * 100, n=rnd.randint(7, 11)))
+        tries = 0
+        while len(self.tufts) < 70 and tries < 3000:
+            tries += 1
+            a = rnd.uniform(0, 2 * math.pi)
+            r = R + rnd.uniform(0.15, 4.0) ** 1.3 * 0.6
+            x, z = r * math.cos(a), r * math.sin(a)
+            if abs(x) < avoid_x and z > 0 and r < R + 1.0:
+                continue
+            self.tufts.append(dict(x=x, z=z, h=rnd.uniform(0.14, 0.34), sd=rnd.random() * 100,
+                                   k=rnd.randint(5, 9)))
+        self.tree = (3.6, 7.2)
+
+    def draw(self, ctx, cam, t, gold=1.0):
+        a = float(np.clip((cam.pos[1] + 0.25) / 0.45, 0, 1))
+        if a <= 0.01:
+            return
+        items = [(cam.depth(np.array((r["x"], 0.0, r["z"]))), "rock", r) for r in self.rocks]
+        items += [(cam.depth(np.array((u["x"], 0.0, u["z"]))), "tuft", u) for u in self.tufts]
+        items.append((cam.depth(np.array((self.tree[0], 0.0, self.tree[1]))), "tree", None))
+        items.sort(key=lambda it: -it[0])
+        rim = (1.0, 0.78, 0.45)
+        for d, kind, o in items:
+            if d < 0.3:
+                continue
+            if kind == "rock":
+                self._rock(ctx, cam, o, a, rim, gold)
+            elif kind == "tuft":
+                self._tuft(ctx, cam, o, a, rim, t)
+            else:
+                self._tree(ctx, cam, a, rim)
+
+    def _rock(self, ctx, cam, o, a, rim, gold):
+        rnd = random.Random(o["sd"])
+        c = np.array((o["x"], o["s"] * 0.15, o["z"]))
+        cx, cy = cam.px(c)
+        sc = cam.scale(c) * o["s"]
+        if not (-sc - 50 < cx < cam.W + sc + 50 and -sc - 50 < cy < cam.H + sc + 50):
+            return
+        pts = []
+        n = o["n"]
+        for i in range(n):
+            th = 2 * math.pi * i / n
+            rr = sc * rnd.uniform(0.75, 1.1)
+            y = math.sin(th) * rr * 0.95
+            if y < 0:
+                y *= 0.25                     # base achatada (assente no chão)
+            pts.append((cx + math.cos(th) * rr * 1.15, cy - y))
+        ctx.new_path()
+        ctx.move_to(*pts[0])
+        for p in pts[1:]:
+            ctx.line_to(*p)
+        ctx.close_path()
+        g = cairo.LinearGradient(cx, cy - sc * 0.7, cx, cy + sc * 0.4)
+        g.add_color_stop_rgba(0, 0.52, 0.38, 0.27, a)
+        g.add_color_stop_rgba(1, 0.17, 0.12, 0.09, a)
+        ctx.set_source(g)
+        ctx.fill_preserve()
+        ctx.set_line_width(max(1.0, sc * 0.05))
+        ctx.set_source_rgba(0.03, 0.02, 0.02, 0.8 * a)
+        ctx.stroke()
+        # aresta de cima apanha o sol (contraluz)
+        top = [p for p in pts if p[1] < cy - sc * 0.1]
+        if len(top) >= 2:
+            top.sort(key=lambda p: p[0])
+            ctx.move_to(*top[0])
+            for p in top[1:]:
+                ctx.line_to(*p)
+            ctx.set_line_width(max(1.2, sc * 0.07))
+            ctx.set_source_rgba(*rim, 0.55 * a * (0.5 + 0.5 * gold))
+            ctx.stroke()
+        # sombra no chão
+        ctx.save()
+        ctx.translate(cx, cy + sc * 0.28)
+        ctx.scale(1.0, 0.25)
+        gg = cairo.RadialGradient(0, 0, 0, 0, 0, sc * 1.6)
+        gg.add_color_stop_rgba(0, 0, 0, 0, 0.35 * a)
+        gg.add_color_stop_rgba(1, 0, 0, 0, 0)
+        ctx.set_source(gg)
+        ctx.arc(0, 0, sc * 1.6, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+
+    def _tuft(self, ctx, cam, o, a, rim, t):
+        rnd = random.Random(o["sd"])
+        b = np.array((o["x"], 0.0, o["z"]))
+        bx, by = cam.px(b)
+        sc = cam.scale(b)
+        if not (-80 < bx < cam.W + 80 and -80 < by < cam.H + 80):
+            return
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for i in range(o["k"]):
+            lean = rnd.uniform(-0.5, 0.5) + 0.08 * math.sin(t * 1.6 + o["sd"] + i)
+            h = o["h"] * rnd.uniform(0.6, 1.0) * sc
+            x0 = bx + rnd.uniform(-0.04, 0.04) * sc
+            ex, ey = x0 + math.sin(lean) * h, by - math.cos(lean) * h
+            ctx.move_to(x0, by)
+            ctx.curve_to(x0, by - h * 0.5, ex - math.sin(lean) * h * 0.2, ey + h * 0.2, ex, ey)
+            ctx.set_line_width(max(0.8, 0.012 * sc))
+            ctx.set_source_rgba(0.20, 0.13, 0.08, 0.95 * a)
+            ctx.stroke_preserve()
+            ctx.set_line_width(max(0.5, 0.005 * sc))
+            ctx.set_source_rgba(*rim, 0.45 * a)
+            ctx.stroke()
+
+    def _tree(self, ctx, cam, a, rim):
+        """Árvore seca em silhueta (ramos por recursão determinística)."""
+        x, z = self.tree
+        b = np.array((x, 0.0, z))
+        if cam.depth(b) < 0.5:
+            return
+        rnd = random.Random(9)
+        sc = cam.scale(b)
+        bx, by = cam.px(b)
+
+        def branch(px, py, ang, ln, w, lvl):
+            ex, ey = px + math.sin(ang) * ln, py - math.cos(ang) * ln
+            ctx.move_to(px, py)
+            ctx.line_to(ex, ey)
+            ctx.set_line_width(max(0.8, w))
+            ctx.stroke()
+            if lvl < 5:
+                for dd in (-1, 1):
+                    branch(ex, ey, ang + dd * rnd.uniform(0.25, 0.6), ln * rnd.uniform(0.62, 0.78), w * 0.62, lvl + 1)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        ctx.set_source_rgba(0.12, 0.07, 0.05, a)
+        branch(bx, by, 0.08, 0.9 * sc, 0.09 * sc, 0)

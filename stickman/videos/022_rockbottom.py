@@ -62,6 +62,9 @@ T_LEAP = (9.92, 10.22)
 T_SLIP = (beat(7) - 0.04, beat(8))        # 13,21 .. 13,71: escorrega
 T_MANTLE = 18.95                          # começa a agarrar a borda
 T_RESTORE = 19.30                         # saliências repostas fora do quadro (câmara a olhar para cima) p/ o loop
+T_PUNCH = (6.45, 6.76, 7.15)              # murro no chão: levanta, bate, volta ao joelho
+MINDS = [  # presas da subida: estados de espírito (uma palavra), acendem-se quando ele as agarra
+    ("HOPE", 10.45), ("ANGER", 13.75), ("FOCUS", 15.35), ("HUNGER", 16.85), ("FAITH", 18.25)]
 FLOOR = -11.9                             # recalculado em setup()
 
 
@@ -70,7 +73,7 @@ def p0():
     """Pendurado na borda (frame 0 = último frame)."""
     pel = r3d.v(0.0, -0.97, ZW - 0.22)
     return dict(pel=pel, yaw=0.0, lean=0.16, roll=0.0, head=-0.30,
-                handL=r3d.v(-0.25, 0.045, ZW + 0.07), handR=r3d.v(0.25, 0.045, ZW + 0.07),
+                handL=r3d.v(-0.27, 0.005, ZW - 0.015), handR=r3d.v(0.25, 0.045, ZW + 0.07),
                 footL=r3d.v(-0.14, -1.80, zw(0.14) - 0.10), footR=r3d.v(0.15, -1.74, zw(0.15) - 0.10),
                 knee_tL=None, knee_tR=None)
 
@@ -138,6 +141,32 @@ def curl_pose(y_floor, head_up=0.0, breath=0.0):
     pose["handL"] = r3d.v(0.07, y_floor + 0.42 - 0.10 * head_up, z - 0.48)
     pose["handR"] = r3d.v(-0.07, y_floor + 0.42 - 0.10 * head_up, z - 0.50)
     return pose
+
+
+def punch_floor(pose, t, yf):
+    """Murro de raiva no chão ao lado (mão direita), antes de a luz se acender."""
+    t0, t1, t2 = T_PUNCH
+    z = pose["pel"][2]
+    knee = pose["handR"]
+    up = r3d.v(-0.34, yf + 0.78, z - 0.22)
+    hit = r3d.v(-0.40, yf + 0.05, z - 0.30)
+    out = dict(pose)
+    if t < t1:
+        u = (t - t0) / (t1 - t0)
+        if u < 0.65:
+            out["handR"] = r3d.lerp(knee, up, ease(u / 0.65))
+        else:
+            out["handR"] = r3d.lerp(up, hit, ((u - 0.65) / 0.35) ** 2)
+        out["lean"] = pose["lean"] - 0.15 * math.sin(math.pi * min(1, u / 0.65))
+        out["roll"] = 0.12 * ease(u)
+    else:
+        u = (t - t1) / (t2 - t1)
+        k = ease(max(0.0, (u - 0.45) / 0.55))
+        out["handR"] = r3d.lerp(hit, knee, k)
+        out["lean"] = pose["lean"] + 0.12 * (1 - k)
+        out["head"] = pose["head"] + 0.15 * (1 - k)
+        out["roll"] = 0.12 * (1 - k)
+    return out
 
 
 def crouch_pose(y_floor, k):
@@ -293,7 +322,10 @@ def pose_at(t):
     if t < T_CROUCH[0]:
         hu = ease((t - T_HEAD[0]) / (T_HEAD[1] - T_HEAD[0]))
         br = math.sin((t - T_IMPACT) * 2 * math.pi / 2.2) * (1 - 0.6 * hu)
-        return curl_pose(yf, head_up=hu, breath=br)
+        pose = curl_pose(yf, head_up=hu, breath=br)
+        if T_PUNCH[0] <= t < T_PUNCH[2]:
+            return punch_floor(pose, t, yf)
+        return pose
     if t < T_LEAP[0]:
         k = ease((t - T_CROUCH[0]) / (T_CROUCH[1] - T_CROUCH[0]))
         return r3d.blend(curl_pose(yf, head_up=1.0), crouch_pose(yf, k), k)
@@ -346,7 +378,7 @@ def mantle(t, cp_end):
 
 
 # ---------------------------------------------------------------- câmara
-CAM0 = (r3d.v(0.0, 1.25, -0.95), r3d.v(0.0, -0.95, ZW))     # frame 0 / último: do outro lado da boca
+CAM0 = (r3d.v(0.0, 1.25, -0.95), r3d.v(0.0, -0.38, ZW))     # frame 0 / último: do outro lado da boca
 
 
 def cam_fall(t, yc):
@@ -442,7 +474,7 @@ def camera_at(t):
         pos, yaw, pitch = _mixcam(pl, _ang(pl, tl), CAM0[0], _ang(*CAM0), k)
         roll = 0.02 * math.sin(t * 1.3) * (1 - k)
     # tremor do impacto no fundo e solavanco curto quando volta a agarrar no escorregão
-    for (t0, amp, dur) in ((T_IMPACT, 0.10, 0.55), (T_SLIP[1], 0.035, 0.30)):
+    for (t0, amp, dur) in ((T_IMPACT, 0.10, 0.55), (T_SLIP[1], 0.035, 0.30), (T_PUNCH[1], 0.03, 0.25)):
         u = t - t0
         if 0 <= u < dur:
             e = amp * (1 - u / dur) ** 2
@@ -927,6 +959,7 @@ def vignette(ctx, a=0.55):
 
 # ---------------------------------------------------------------- frame
 SH = None
+PROPS = None
 LEDGE_OBJS = []
 SYNC = None
 
@@ -936,6 +969,8 @@ def init_world():
     setup()
     SH = S.Shaft(R=R, depth=-FLOOR, seed=22)
     LEDGE_OBJS = [Ledge(L) for L in LEDGES]
+    global PROPS
+    PROPS = S.RimProps(R, seed=5)
     TR.cam_y = cam_y
     _cam_y_track()
     from lib.beats import BeatSync
@@ -973,6 +1008,7 @@ def render_frame(t, fi=0, light=None):
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
     draw_star(ctx, cam, t, star * (1 + 0.6 * gold), pul)
+    PROPS.draw(ctx, cam, t, gold)
     motes(ctx, cam, t, 0.55 if t > T_IMPACT else 0.3, (warm_eff, reach))
     # saliências (por profundidade) e pedaços
     for lo in sorted(LEDGE_OBJS, key=lambda o: -cam.depth(o.O)):
@@ -981,6 +1017,8 @@ def render_frame(t, fi=0, light=None):
     pool = 0.0 if t < T_STAR else ease((t - T_STAR - 0.25) / 0.9) * (1 - ease((t - 10.6) / 1.5))
     pose = pose_at(t)
     J = r3d.solve(pose)
+    draw_minds(ctx, cam, t, SH.light(J["chest"][1], warm=warm_eff, reach=reach, cold=cold), pul)
+    rim_crumbs(ctx, cam, t)
     fc, flc = fig_color(J["chest"][1], warm_eff, reach, star, cold)
     if pool > 0.01:
         fc = np.clip(fc + pool * np.array((0.30, 0.18, 0.02)), 0, 0.975)
@@ -1004,6 +1042,8 @@ def render_frame(t, fi=0, light=None):
             pz = pose_at(tc)["hand" + side]
             puff(ctx, cam, pz, t - tc, flc, seed=int(tc * 100))
     slip_pebbles(ctx, cam, t, flc)
+    if 0 <= t - T_PUNCH[1] < 0.6:
+        puff(ctx, cam, r3d.v(-0.40, FLOOR + 0.05, ZW - 0.62), t - T_PUNCH[1], flc + 0.3, size=0.14, n=9, seed=12)
     vignette(ctx, 0.50 if t < DROP else 0.42)
     # nome
     ht = r3d.head_top(J)
@@ -1042,12 +1082,148 @@ def compute_grabs():
     return out
 
 
+
+# ---------------------------------------------------------------- presas da subida (estados de espírito)
+MIND_HOLDS = []
+
+
+def _minds():
+    """Para cada estado de espírito, o agarrão real mais perto do tempo pedido: presa = posição da mão."""
+    global MIND_HOLDS
+    MIND_HOLDS = []
+    for name, tw in MINDS:
+        tc, side = min(GRABS, key=lambda g: abs(g[0] - tw) + (0 if g[0] < T_MANTLE else 9))
+        hand = pose_at(tc)["hand" + side]
+        sg = 1 if side == "R" else -1
+        MIND_HOLDS.append(dict(name=name, t=tc, side=side, hand=hand, sg=sg,
+                               wx=float(np.clip(hand[0] + sg * 0.40, -0.75, 0.62)), wy=float(hand[1] + 0.02)))
+
+
+def _wall_text(ctx, cam, s, wx, wy, size, stretch, fill, stroke=None, lw=0.0, scale=1.0):
+    """Texto pintado na parede (plano tangente em x = wx), centrado em (wx, wy). Unidade local = 0,1 m."""
+    ang = math.acos(max(-1.0, min(1.0, wx / R)))
+    n, tng, up = SH.wall_frame(ang)
+    C = SH.wall_point(ang, wy, inset=0.012)
+    if cam.depth(C) < 0.3:
+        return
+    p0_ = np.array(cam.px(C))
+    px_ = np.array(cam.px(C + tng * 0.1)) - p0_
+    py_ = np.array(cam.px(C - up * 0.1 * stretch)) - p0_
+    ctx.save()
+    ctx.transform(cairo.Matrix(px_[0], px_[1], py_[0], py_[1], p0_[0], p0_[1]))
+    ctx.scale(scale, scale)
+    fo = cairo.FontOptions()
+    fo.set_hint_style(cairo.HINT_STYLE_NONE)
+    fo.set_hint_metrics(cairo.HINT_METRICS_OFF)
+    ctx.set_font_options(fo)
+    ctx.select_font_face(labels.FONT, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    ctx.set_font_size(size)
+    sp = size * 0.16
+    wid = sum(ctx.text_extents(ch).x_advance + sp for ch in s) - sp
+    xx = -wid / 2
+    ctx.new_path()
+    for ch in s:
+        ctx.move_to(xx, size * 0.36)
+        ctx.text_path(ch)
+        xx += ctx.text_extents(ch).x_advance + sp
+    if stroke is not None:
+        ctx.set_source_rgba(*stroke)
+        ctx.set_line_width(lw)
+        ctx.stroke_preserve()
+    ctx.set_source_rgba(*fill)
+    ctx.fill()
+    ctx.restore()
+
+
+def draw_minds(ctx, cam, t, lightc, pul):
+    """Presas (calhau saliente) e o nome pintado ao lado: escuro/gravado antes, dourado aceso depois."""
+    if t < DROP - 0.5 or t >= T_RESTORE:
+        return
+    for m in MIND_HOLDS:
+        u = t - m["t"]
+        h = m["hand"]
+        if cam.depth(h) < 0.3:
+            continue
+        lit = 0.0 if u < 0 else min(1.0, u / 0.12)
+        # presa: calhau a sair da parede por baixo da mão
+        kp = r3d.v(h[0], h[1] - 0.03, zw(h[0]) - 0.06)
+        sx, sy = cam.px(kp)
+        rr = 0.085 * cam.scale(kp)
+        ctx.save()
+        ctx.translate(sx, sy)
+        ctx.scale(1.25, 0.8)
+        g = cairo.RadialGradient(-rr * 0.2, -rr * 0.3, rr * 0.1, 0, 0, rr)
+        base = np.clip(lightc * 0.45 + 0.08, 0, 1)
+        g.add_color_stop_rgb(0, *np.clip(base * 1.5, 0, 1))
+        g.add_color_stop_rgb(1, *(base * 0.6))
+        ctx.arc(0, 0, rr, 0, 2 * math.pi)
+        ctx.set_source(g)
+        ctx.fill_preserve()
+        ctx.set_line_width(max(1.0, rr * 0.12))
+        ctx.set_source_rgba(*((1.0, 0.75, 0.35) if lit > 0 else (0.02, 0.02, 0.02)), 0.9)
+        ctx.stroke()
+        ctx.restore()
+        # nome
+        if lit <= 0:
+            a = float(np.clip(0.35 + 0.25 * lightc.mean(), 0, 0.6))
+            _wall_text(ctx, cam, m["name"], m["wx"], m["wy"], 1.35, 1.7, (0.07, 0.06, 0.06, a),
+                       stroke=(0.55, 0.50, 0.45, 0.25 * a), lw=0.06)
+            continue
+        pop = 1.0 + 0.22 * math.sin(math.pi * min(1.0, u / 0.28)) * (1 if u < 0.28 else 0)
+        glow_k = (1.0 + 1.2 * math.exp(-u / 0.25)) * (1 + 0.15 * pul)
+        ang = math.acos(max(-1.0, min(1.0, m["wx"] / R)))
+        C = SH.wall_point(ang, m["wy"], inset=0.02)
+        cx, cy = cam.px(C)
+        gr = 0.55 * cam.scale(C) * glow_k
+        ctx.save()
+        ctx.set_operator(cairo.OPERATOR_ADD)
+        gg = cairo.RadialGradient(cx, cy, 0, cx, cy, gr)
+        gg.add_color_stop_rgba(0, 1.0, 0.70, 0.30, 0.30 * lit)
+        gg.add_color_stop_rgba(1, 1.0, 0.60, 0.20, 0.0)
+        ctx.set_source(gg)
+        ctx.arc(cx, cy, gr, 0, 2 * math.pi)
+        ctx.fill()
+        ctx.restore()
+        _wall_text(ctx, cam, m["name"], m["wx"], m["wy"], 1.35, 1.7, (1.0, 0.80, 0.40, lit),
+                   stroke=(0.25, 0.10, 0.02, 0.85 * lit), lw=0.16, scale=pop)
+
+
+def rim_crumbs(ctx, cam, t):
+    """Migalhas a soltarem-se da mão que escorrega na borda (19,55 s -> 0,6 s, contínuo através do loop)."""
+    tau = (t - 19.55) % DUR
+    if tau > 1.6:
+        return
+    src = p0()["handL"] + r3d.v(0.0, -0.01, 0.0)
+    rnd = random.Random(55)
+    for i in range(26):
+        ts = rnd.uniform(0.0, 1.05)
+        age = tau - ts
+        if age < 0 or age > 1.1:
+            continue
+        p = src + r3d.v(rnd.uniform(-0.07, 0.07), 0, rnd.uniform(-0.05, 0.0)) \
+            + r3d.v(rnd.uniform(-0.15, 0.15), rnd.uniform(-0.3, 0.1), rnd.uniform(-0.35, -0.05)) * age \
+            + r3d.v(0, -4.9 * age * age, 0)
+        if cam.depth(p) < 0.2:
+            continue
+        sx, sy = cam.px(p)
+        rr = max(1.4, rnd.uniform(0.010, 0.026) * cam.scale(p))
+        ctx.arc(sx, sy, rr, 0, 2 * math.pi)
+        ctx.set_source_rgba(0.55, 0.42, 0.30, 0.95 * (1 - age / 1.1))
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0, 0, 0, 0.6 * (1 - age / 1.1))
+        ctx.set_line_width(1.0)
+        ctx.stroke()
+    if tau < 0.9:
+        puff(ctx, cam, src, tau * 0.6, np.array((1.4, 1.1, 0.8)), size=0.05, n=5, seed=8)
+
+
 # ---------------------------------------------------------------- render
 def _render_range(args):
     i0, i1 = args
     init_world()
     global GRABS
     GRABS = compute_grabs()
+    _minds()
     os.makedirs(TMP, exist_ok=True)
     for i in range(i0, i1):
         surf = render_frame(i / FPS, i)
@@ -1059,6 +1235,7 @@ def keys(times, path):
     init_world()
     global GRABS
     GRABS = compute_grabs()
+    _minds()
     from PIL import Image
     ims = []
     for t in times:
@@ -1126,6 +1303,14 @@ def build_sfx(path):
     # mãos na rocha na subida
     for (tc, side) in GRABS:
         mix.add(grab_sfx(seed=int(tc * 1000)), tc - 0.01, gain_db=-24, pan=0.2 if side == "R" else -0.2)
+    # murro no chão
+    mix.add(sfx.thud(0.4, 75, seed=21), T_PUNCH[1], gain_db=-17)
+    # presas que se acendem: um "acender" quente e muito baixo
+    for m in MIND_HOLDS:
+        n3 = int(0.7 * SR)
+        t3 = np.arange(n3) / SR
+        tone = (np.sin(2 * np.pi * 330 * t3) + 0.4 * np.sin(2 * np.pi * 495 * t3)) * np.clip(t3 / 0.01, 0, 1) * np.exp(-t3 / 0.22)
+        mix.add(tone.astype(np.float32) / 1.4, m["t"], gain_db=-31)
     # salto para a parede e escorregão (raspar curto)
     mix.add(sfx.thud(0.3, 110, seed=3), T_LEAP[1] - 0.02, gain_db=-21)
     sc = sfx.scrape(0.6, [0, 0.1, 0.45, 0.6], [0, 1, 0.6, 0], seed=4)
@@ -1210,6 +1395,7 @@ def main():
     init_world()
     global GRABS
     GRABS = compute_grabs()
+    _minds()
     wav = os.path.join(TMP, "sfx.wav")
     build_sfx(wav)
     v = os.environ.get("RB_VER", "v1")

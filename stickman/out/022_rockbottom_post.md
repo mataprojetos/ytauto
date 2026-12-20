@@ -1,7 +1,7 @@
 # Stickman #022 · Rock Bottom: texto para publicar
 
-Vídeo final (só efeitos, sem música): `out/022_rockbottom_v1.mp4` · mudo: `out/022_rockbottom_v1_mudo.mp4` ·
-pré-visualização com música: `out/022_rockbottom_v1_preview_musica.mp4` (20,0 s, loop: o último frame é o primeiro).
+Vídeo final (só efeitos, sem música): `out/022_rockbottom_v2.mp4` · mudo: `out/022_rockbottom_v2_mudo.mp4` ·
+pré-visualização com música: `out/022_rockbottom_v2_preview_musica.mp4` (20,0 s, loop: o último frame é o primeiro).
 
 ## Título (96 caracteres)
 Rock bottom isn't the end. It's the only floor solid enough to push off from. 🧗 #mindset #shorts
@@ -11,7 +11,8 @@ EXCUSES broke the moment YOU leaned on it.
 COMFORT cracked under the weight.
 TOMORROW never held anyone.
 At the bottom, in the dark, one small light switched on.
-Only one way out: up, with your own hands.
+The way up was HOPE, ANGER, FOCUS, HUNGER, FAITH.
+Nobody hands you those. You grab them yourself.
 Which ledge are you still holding on to? 👇
 
 #rockbottom #mindset #selfimprovement #discipline #motivation #neverquit #stickman
