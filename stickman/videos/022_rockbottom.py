@@ -253,43 +253,116 @@ def slide_pose(t):
     return out
 
 
-# --- mão desenhada (só nos grandes planos): palma + 4 dedos + polegar, traço do boneco
-def draw_hand(ctx, cam, J, side, fwd, curl=0.0, lw=0.016):
-    """Mão 3D chapada no pulso J['hand'+side]: dedos para `fwd`, dobrados para baixo `curl` (0..1)."""
+# --- mão desenhada (sempre, nas duas mãos): luva de cartoon com um só contorno e traços entre os dedos
+def hand_parts(J, side, fwd, curl):
+    """Partes 3D da mão (cápsulas) + linhas entre os dedos. fwd = para onde apontam os dedos; curl 0..1 (1 = punho)."""
     w = J["hand" + side]
-    sc = cam.scale(w)
-    if 0.045 * sc < 10 or cam.depth(w) < 0.15:
-        return
     f = r3d.norm(np.asarray(fwd, float))
     up = r3d.v(0, 1, 0)
-    rgt = r3d.norm(np.cross(up, f)) if abs(f[1]) < 0.95 else r3d.v(1, 0, 0)
-    dn = r3d.norm(np.cross(f, rgt))
+    rgt = r3d.norm(np.cross(up, f)) if abs(f[1]) < 0.9 else r3d.norm(np.cross(r3d.v(0, 0, 1), f))
+    dn = r3d.norm(np.cross(f, rgt))                 # costas da mão para cima, palma para baixo
     sg = 1 if side == "R" else -1
-    palm = w + f * 0.065
-    parts = [(w, 0.050, palm, 0.062)]
-    for i, off in enumerate((-0.054, -0.018, 0.018, 0.054)):
-        base = palm + f * 0.045 + rgt * off
-        ln = (0.075, 0.087, 0.082, 0.066)[i]
-        mid = base + f * ln * (1 - 0.5 * curl) - dn * ln * 0.6 * curl
-        tip = mid + f * ln * 0.7 * (1 - curl) - dn * ln * 0.8 * curl
-        parts.append((base, 0.020, mid, 0.019))
-        parts.append((mid, 0.019, tip, 0.017))
-    tb = w + f * 0.03 - rgt * 0.065 * sg
-    parts.append((tb, 0.022, tb + f * 0.065 - rgt * 0.03 * sg - dn * 0.03, 0.019))
-    parts.sort(key=lambda pp: -cam.depth((pp[0] + pp[2]) / 2))
+    c = min(1.0, max(0.0, curl))
+    if c >= 0.85:                                    # punho fechado: bola + nós dos dedos + polegar por cima
+        ctr = w + f * 0.065
+        parts = [(w, 0.046, ctr, 0.078)]
+        seps = []
+        for i, off in enumerate((-0.036, -0.012, 0.012, 0.036)):
+            k = ctr + f * 0.055 + rgt * off * 1.25 + dn * 0.015
+            parts.append((k - f * 0.012, 0.025, k + dn * 0.022, 0.024))
+            if i < 3:
+                m = ctr + f * 0.052 + rgt * (off + 0.012) + dn * 0.006
+                seps.append((m - dn * 0.012, m + dn * 0.020))
+        tb = w + f * 0.040 - rgt * 0.065 * sg
+        parts.append((tb, 0.026, ctr + f * 0.035 + rgt * 0.012 * sg - dn * 0.040, 0.022))
+        return parts, seps
+    palm = w + f * 0.045
+    parts = [(w, 0.040, palm, 0.050), (palm - rgt * 0.022, 0.044, palm + rgt * 0.022, 0.044)]
+    seps = []
+    offs = (-0.042, -0.014, 0.014, 0.042)
+    lens = (0.088, 0.102, 0.096, 0.076)
+    for i, (off, ln) in enumerate(zip(offs, lens)):
+        base = palm + f * 0.035 + rgt * off * (1 - 0.25 * c)
+        spread = rgt * off * 0.9 * (1 - c)
+        mid = base + f * ln * 0.55 * (1 - 0.45 * c) + dn * ln * 0.55 * c + spread * 0.5
+        tip = mid + f * ln * 0.45 * (1 - 1.1 * c) + dn * ln * 0.50 * c + spread * 0.5
+        parts.append((base, 0.0175, mid, 0.0165))
+        parts.append((mid, 0.0165, tip, 0.014))
+        if i < 3:
+            nb = palm + f * 0.035 + rgt * (off + 0.014) * (1 - 0.25 * c)
+            seps.append((nb - f * 0.012, nb + f * 0.012 * (1 - c) + dn * 0.012 * c))
+    tb = w + f * 0.030 - rgt * 0.050 * sg
+    tm = tb + f * 0.030 - rgt * 0.022 * sg + dn * 0.012
+    tt = tm + f * 0.026 * (1 - 0.6 * c) + rgt * 0.010 * sg * c + dn * 0.02 * c
+    parts.append((tb, 0.020, tm, 0.018))
+    parts.append((tm, 0.018, tt, 0.015))
+    return parts, seps
+
+
+def draw_hand(ctx, cam, J, side, fwd, curl=0.0, lw=0.016, col=None):
+    """Luva chapada: contorno preto de toda a mão primeiro, depois o branco por cima (um só contorno exterior),
+    e traços finos a separar os dedos. Escala com a perspetiva; muito pequena não se desenha."""
+    w = J["hand" + side]
+    if cam.depth(w) < 0.15 or 0.05 * cam.scale(w) < 2.5:
+        return
+    parts, seps = hand_parts(J, side, fwd, curl)
     from lib2.rig import capsule
     ww = lw * cam.scale(J["chest"])
+    col = HAND_COL if col is None else col
+    ctx.save()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    ctx.new_path()
     for a, ra, b, rb in parts:
-        pa, pb = cam.px(a), cam.px(b)
-        sa, sb = ra * cam.scale(a), rb * cam.scale(b)
-        ctx.new_path()
-        capsule(ctx, pa, sa + ww, pb, sb + ww)
-        ctx.set_source_rgb(0.02, 0.02, 0.025)
-        ctx.fill()
-        ctx.new_path()
-        capsule(ctx, pa, sa, pb, sb)
-        ctx.set_source_rgb(*HAND_COL)
-        ctx.fill()
+        capsule(ctx, cam.px(a), ra * cam.scale(a) + ww, cam.px(b), rb * cam.scale(b) + ww)
+    ctx.set_source_rgb(0.02, 0.02, 0.025)
+    ctx.fill()
+    ctx.new_path()
+    for a, ra, b, rb in parts:
+        capsule(ctx, cam.px(a), ra * cam.scale(a), cam.px(b), rb * cam.scale(b))
+    g_a, g_b = cam.px(parts[0][0]), cam.px(parts[-1][2])
+    gr = cairo.LinearGradient(g_a[0], g_a[1], g_b[0], g_b[1])
+    gr.add_color_stop_rgb(0, *col)
+    gr.add_color_stop_rgb(1, *(np.array(col) * 0.93))
+    ctx.set_source(gr)
+    ctx.fill()
+    sc = cam.scale(w)
+    if 0.05 * sc > 9:
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for a, b in seps:
+            ctx.move_to(*cam.px(a))
+            ctx.line_to(*cam.px(b))
+        ctx.set_line_width(max(1.0, ww * 0.55))
+        ctx.set_source_rgba(0.02, 0.02, 0.025, 0.85)
+        ctx.stroke()
+    ctx.restore()
+
+
+def hand_spec(t, J, side):
+    """(direção dos dedos, curl) consoante o que a mão está a fazer."""
+    h, e = J["hand" + side], J["elb" + side]
+    fa = r3d.norm(h - e)
+    rxz = math.hypot(h[0], h[2])
+    # punho no ar no fim
+    if side == "R" and t > E_KNEEL + 0.1:
+        return fa, min(1.0, (t - E_KNEEL - 0.1) / 0.3)
+    # início: a direita no rebordo (arrasta, depois dobra-se na aresta e arranha a parede)
+    if t < T_FALL0 + 0.2:
+        if side == "R":
+            if t < T_EDGE:
+                return r3d.v(0.0, -0.10, 1.0), 0.0
+            k = min(1.0, (t - T_EDGE) / 0.2)
+            return r3d.norm(r3d.v(0.0, -0.10, 1.0) * (1 - k) + r3d.v(0.0, 1.0, 0.35) * k), 0.25 + 0.35 * k
+        return r3d.v(0.0, 1.0, 0.30), 0.45
+    # em cima do rebordo / no chão cá fora
+    if h[1] > -0.06 and rxz > R - 0.06:
+        hz = r3d.v(fa[0], 0.0, fa[2])
+        fw = r3d.norm(hz) if np.linalg.norm(hz) > 0.2 and h[1] > 0.12 else r3d.v(0.0, -0.10, 1.0)
+        return fw, (0.35 if h[1] < 0.12 and rxz < R + 0.5 else 0.15)
+    # agarrado à parede (subida, saliências)
+    if h[1] < 0 and R - rxz < 0.14:
+        out = r3d.v(h[0] / max(rxz, 1e-6), 0.0, h[2] / max(rxz, 1e-6))
+        return r3d.norm(r3d.v(0, 1, 0) + out * 0.45), 0.55
+    return fa, 0.25
 
 
 HAND_COL = (0.95, 0.96, 0.97)
@@ -1437,20 +1510,20 @@ def render_frame(t, fi=0, light=None):
         lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
         lo.draw_chunks(ctx, cam, t, lc) if lo.L["tb"] <= t < T_RESTORE and _chunks_behind(lo, cam, t, dfig) else None
     far_side = "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
-    r3d.draw_figure(ctx, cam, J, white=tuple(fc), far=tuple(fc * 0.88), lw=0.020, far_side=far_side)
     global HAND_COL
-    HAND_COL = tuple(fc)
-    # mão desenhada nos grandes planos da borda (início e fim)
-    if t < T_EDGE + 1.2 or T_MANTLE + 0.2 < t < E_KNEEL - 0.2:
-        cu = 0.0 if t < T_EDGE else min(1.0, (t - T_EDGE) / 0.2)
-        if t > T_MANTLE:
-            cu = 0.35
-        draw_hand(ctx, cam, J, "R", r3d.v(0.0, -0.10, 1.0), curl=cu)
-        if t > T_MANTLE:
-            if t < E_KNEEL - 0.2:
-                draw_hand(ctx, cam, J, "L", r3d.v(0.0, -0.10, 1.0), curl=cu)
-        else:
-            draw_hand(ctx, cam, J, "L", r3d.v(0.0, 1.0, 0.15), curl=0.3)
+    dch = cam.depth(J["chest"])
+    hands = []
+    for sd in ("L", "R"):
+        fw, cu = hand_spec(t, J, sd)
+        col = tuple(fc * 0.88) if sd == far_side else tuple(fc)
+        hands.append((cam.depth(J["hand" + sd]) > dch + 0.08, sd, fw, cu, col))
+    for behind, sd, fw, cu, col in hands:          # mãos por trás do tronco: antes do boneco
+        if behind:
+            draw_hand(ctx, cam, J, sd, fw, cu, col=col)
+    r3d.draw_figure(ctx, cam, J, white=tuple(fc), far=tuple(fc * 0.88), lw=0.020, far_side=far_side)
+    for behind, sd, fw, cu, col in hands:
+        if not behind:
+            draw_hand(ctx, cam, J, sd, fw, cu, col=col)
     for lo in LEDGE_OBJS:
         if lo.L["tb"] <= t < T_RESTORE and not _chunks_behind(lo, cam, t, dfig):
             lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
@@ -1468,13 +1541,7 @@ def render_frame(t, fi=0, light=None):
         puff(ctx, cam, r3d.v(-0.40, FLOOR + 0.05, ZW - 0.62), t - T_PUNCH[1], flc + 0.3, size=0.14, n=9, seed=12)
     vignette(ctx, 0.50 if t < DROP else 0.42)
     # nome
-    ht = r3d.head_top(J)
-    if cam.depth(ht) > 0.3:
-        sx, sy = cam.px(ht)
-        ty = sy - 26
-        a = float(np.clip((H * 0.80 - ty) / 60.0, 0, 1)) * float(np.clip((ty - 90) / 60.0, 0, 1))
-        if -100 < sx < W + 100 and a > 0.01:
-            labels.tag(ctx, "YOU", sx, ty, labels.WHITE, size=38, spacing=38 * 0.16, a=a)
+    # (sem nome por cima do boneco: pedido do dono, v7)
     return surf
 
 

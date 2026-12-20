@@ -417,6 +417,12 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   suor), `end_crumbs`, solavancos de câmara. Câmara: por trás do outro lado do poço (~2,5 m) durante a luta, depois
   sai para um plano DE LADO no chão (ajoelhado de frente e com o boneco sem cara parecia cabisbaixo/pernas
   penduradas; o punho no ar lê-se como vitória). 24,4 s, corte seco 0,5 s depois do punho no topo.
+  **v7 (pedido do dono)**: **sem o nome "YOU" por cima do boneco** (imagem limpa). **Mãos sempre desenhadas**
+  (antes só nos grandes planos: a mão "aparecia e desaparecia"): `draw_hand`/`hand_parts` = luva de cartoon com UM
+  só contorno (primeiro o preto de todas as partes, depois o branco por cima), palma pequena, 4 dedos longos e
+  afunilados abertos quando espalmados, traços finos entre os dedos, polegar; punho fechado = bola com nós dos dedos;
+  `hand_spec` escolhe direção/curvatura (rebordo/chão, agarrada à parede, solta, punho). Mão por trás do tronco
+  desenha-se antes do boneco, à frente depois.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**

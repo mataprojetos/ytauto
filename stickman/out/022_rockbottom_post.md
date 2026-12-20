@@ -1,7 +1,7 @@
 # Stickman #022 · Rock Bottom: texto para publicar
 
-Vídeo final (só efeitos, sem música): `out/022_rockbottom_v6.mp4` · mudo: `out/022_rockbottom_v6_mudo.mp4` ·
-pré-visualização com música: `out/022_rockbottom_v6_preview_musica.mp4` (24,4 s; acaba cá fora, sem loop).
+Vídeo final (só efeitos, sem música): `out/022_rockbottom_v7.mp4` · mudo: `out/022_rockbottom_v7_mudo.mp4` ·
+pré-visualização com música: `out/022_rockbottom_v7_preview_musica.mp4` (24,4 s; acaba cá fora, sem loop).
 
 ## Título (96 caracteres)
 Rock bottom isn't the end. It's the only floor solid enough to push off from. 🧗 #mindset #shorts
