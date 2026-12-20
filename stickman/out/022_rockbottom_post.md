@@ -1,13 +1,13 @@
 # Stickman #022 · Rock Bottom: texto para publicar
 
-Vídeo final (só efeitos, sem música): `out/022_rockbottom_v4.mp4` · mudo: `out/022_rockbottom_v4_mudo.mp4` ·
-pré-visualização com música: `out/022_rockbottom_v4_preview_musica.mp4` (23,0 s, loop: o último frame é o primeiro).
+Vídeo final (só efeitos, sem música): `out/022_rockbottom_v5.mp4` · mudo: `out/022_rockbottom_v5_mudo.mp4` ·
+pré-visualização com música: `out/022_rockbottom_v5_preview_musica.mp4` (20,4 s, loop: o último frame é o primeiro).
 
 ## Título (96 caracteres)
 Rock bottom isn't the end. It's the only floor solid enough to push off from. 🧗 #mindset #shorts
 
 ## Descrição
-One step back in the dark woods. One root. One hand.
+Fingers on the edge. Slipping.
 EXCUSES broke the moment YOU leaned on it.
 COMFORT cracked under the weight.
 TOMORROW never held anyone.

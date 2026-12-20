@@ -26,7 +26,7 @@ from lib2 import climb as CL  # noqa: E402
 from lib2.climb import (climb_pose, ease, smooth, spring_track)  # noqa: E402
 CL.configure(0.45)
 
-W, H, FPS, DUR = 1080, 1920, 30, 23.0
+W, H, FPS, DUR = 1080, 1920, 30, 20.4
 NF = int(DUR * FPS)
 OUT = os.path.join(ROOT, "out")
 TMP = os.environ.get("RB_TMP", "/tmp/rb022")
@@ -51,11 +51,11 @@ def zw(x):
 
 
 # ---------------------------------------------------------------- tempos
-T_FALL0 = beat(-21)                       # 3,02: a raiz parte
+T_FALL0 = beat(-21)                       # 3,02: solta-se de vez (queda livre)
 LEDGES = [  # nome, x do centro, y do tampo, agarra, parte (batida), cor dessaturada
-    dict(name="EXCUSES", x=0.30, y=-2.45, tg=4.20, tb=beat(-18), col=(0.74, 0.50, 0.46), seed=1, side="R"),
-    dict(name="COMFORT", x=-0.30, y=-3.95, tg=5.62, tb=beat(-15), col=(0.56, 0.64, 0.74), seed=2, side="L"),
-    dict(name="TOMORROW", x=0.30, y=-5.35, tg=7.02, tb=beat(-12), col=(0.74, 0.68, 0.50), seed=3, side="R"),
+    dict(name="EXCUSES", x=0.30, y=-3.10, tg=4.20, tb=beat(-18), col=(0.74, 0.50, 0.46), seed=1, side="R"),
+    dict(name="COMFORT", x=-0.30, y=-4.30, tg=5.62, tb=beat(-15), col=(0.56, 0.64, 0.74), seed=2, side="L"),
+    dict(name="TOMORROW", x=0.30, y=-5.50, tg=7.02, tb=beat(-12), col=(0.74, 0.68, 0.50), seed=3, side="R"),
 ]
 T_IMPACT = beat(-9)                       # 5,82
 T_STAR = beat(-5)                         # 7,68: acende-se a luz quente lá em cima
@@ -185,158 +185,161 @@ def crouch_pose(y_floor, k):
 
 
 
-# ---------------------------------------------------------------- gancho: tropeça e fica pendurado por uma raiz
-T_CATCH = 0.55                            # agarra a raiz
-FIBERS = [beat(-26), beat(-24), beat(-23)]   # 0,70 / 1,63 / 2,09 s: fibras da raiz a rebentar (a última em T_FALL0)
-T_TRIP = 22.75                            # no fim: o calcanhar prende na raiz
-GRIP0 = r3d.v(0.10, -0.40, ZW - 0.07)     # onde a mão agarra a raiz
-WEAK_Y = -0.16                            # ponto fraco da raiz (entre a borda e a mão)
+# ---------------------------------------------------------------- gancho: a mão a escorregar da borda
+T_EDGE = 0.95                             # os dedos chegam à aresta e passam por cima
+T_CREEP = 1.95                            # até aqui o corpo desce devagarinho; depois acelera
+Y_SLIDE0 = -1.05                          # bacia pendurado na borda (frame 0)
+Y_SLIDE1 = -1.95                          # bacia quando a queda livre começa (T_FALL0)
+HANDR0 = r3d.v(0.22, 0.045, ZW + 0.11)    # mão direita em cima do rebordo (dedos para a floresta)
+HANDL0 = r3d.v(-0.26, -0.28, ZW - 0.06)   # mão esquerda já na face da parede, a escorregar
 
 
-def root_drop(t):
-    """Quanto a raiz já cedeu (m) com as fibras a rebentar."""
-    return 0.045 * sum(1 for f in FIBERS if t >= f) + 0.02 * ease((t - T_CATCH) / 0.25)
+def p_start():
+    """Frame 0 (= último): pendurado, a mão direita em cima do rebordo, a esquerda na parede."""
+    pel = r3d.v(0.05, Y_SLIDE0, ZW - 0.24)
+    return dict(pel=pel, yaw=0.0, lean=0.14, roll=-0.05, head=-0.35, knee_tL=None, knee_tR=None,
+                handR=HANDR0, handL=HANDL0,
+                footL=r3d.v(-0.14, Y_SLIDE0 - 0.80, zw(0.14) - 0.10), footR=r3d.v(0.15, Y_SLIDE0 - 0.72, zw(0.15) - 0.10))
 
 
-def hang_root_pose(t):
-    """Pendurado por uma mão (direita) na raiz, a outra a arranhar a borda, pés a raspar, a balançar."""
-    u = t - T_CATCH
-    dr = root_drop(t)
-    grip = GRIP0 + r3d.v(0, -dr, 0)
-    jolt = sum(0.05 * math.exp(-(t - f) / 0.12) * (t >= f) for f in FIBERS)
-    sw = 0.16 * math.exp(-u * 0.9) * math.sin(u * 5.2) + 0.03 * math.sin(u * 2.3)
-    pel = r3d.v(0.05 + sw, grip[1] - 1.02 - jolt, ZW - 0.32 + 0.05 * math.sin(u * 3.1))
-    sc = 0.5 + 0.5 * math.sin(u * 7.0)            # a mão esquerda tenta agarrar a borda e escorrega
-    pose = dict(pel=pel, yaw=0.0, lean=0.08, roll=-0.12 + 0.6 * sw, head=-0.55, knee_tL=None, knee_tR=None)
-    pose["handR"] = grip
-    pose["handL"] = r3d.v(-0.30, -0.06 - 0.30 * sc, ZW - 0.06 - 0.04 * sc)
-    kick = math.sin(u * 9.0)
-    pose["footL"] = r3d.v(-0.15, pel[1] - 0.80 + 0.10 * kick, zw(0.15) - 0.12 - 0.06 * max(0, kick))
-    pose["footR"] = r3d.v(0.16, pel[1] - 0.72 - 0.10 * kick, zw(0.16) - 0.12 - 0.06 * max(0, -kick))
-    return pose
+def slide_y(t):
+    """Bacia a deslizar: quase parada enquanto a mão escorrega no rebordo, devagarinho pela parede, depois acelera."""
+    if t < T_EDGE:
+        return Y_SLIDE0 - 0.05 * ease(t / T_EDGE)
+    y1 = Y_SLIDE0 - 0.05
+    if t < T_CREEP:
+        return y1 - 0.14 * ((t - T_EDGE) / (T_CREEP - T_EDGE)) ** 1.3
+    y2 = y1 - 0.14
+    T = T_FALL0 - T_CREEP
+    v0 = 0.14 * 1.3 / (T_CREEP - T_EDGE)
+    u = t - T_CREEP
+    c = (y2 - Y_SLIDE1 - v0 * T) / (T * T)
+    return y2 - v0 * u - c * u * u
 
 
-def stand_pose(lean=0.12, breath=0.0, z=None):
-    z = ZW + 0.50 if z is None else z
-    pel = r3d.v(0.0, 0.93 - 0.02 * breath, z)
-    pose = dict(pel=pel, yaw=0.0, lean=lean + 0.03 * breath, roll=0.0, head=0.15, knee_tL=None, knee_tR=None)
-    pose["footL"] = r3d.v(-0.12, 0.07, z + 0.02)
-    pose["footR"] = r3d.v(0.12, 0.07, z + 0.02)
-    pose["handL"] = r3d.v(-0.24, 0.32, z + 0.06)
-    pose["handR"] = r3d.v(0.24, 0.32, z + 0.06)
-    return pose
+def slide_v(t, dt=1e-3):
+    return (slide_y(t + dt) - slide_y(t - dt)) / (2 * dt)
 
 
-def teeter_pose(k):
-    """A cair para trás para o poço (k 0 = calcanhar preso, 1 = já por cima da borda)."""
-    z = ZW + 0.30 - 0.45 * k
-    pel = r3d.v(0.0, 0.86 - 0.75 * k * k, z)
-    pose = dict(pel=pel, yaw=0.0, lean=-0.30 - 0.70 * k, roll=0.10 * math.sin(k * 6), head=0.35,
-                knee_tL=None, knee_tR=None)
-    pose["footL"] = r3d.v(-0.12, 0.07 + 0.5 * k * k, ZW + 0.42 + 0.1 * k)
-    pose["footR"] = r3d.v(0.10, 0.16 + 0.6 * k, ZW + 0.12 + 0.3 * k)
-    w = k * 9.0
-    pose["handL"] = r3d.v(-0.45, 1.55 - 0.9 * k + 0.12 * math.sin(w), z + 0.25 * math.cos(w))
-    pose["handR"] = r3d.v(0.45, 1.50 - 0.9 * k + 0.12 * math.sin(w + 2), z + 0.25 * math.cos(w + 2))
-    return pose
+def hand_r_slide(t):
+    """Mão direita: arrasta-se pelo rebordo até à aresta, os dedos dobram-se por cima da aresta, depois desce pela
+    face da parede a arranhar, com o corpo."""
+    if t < T_EDGE:
+        k = (t / T_EDGE) ** 1.8
+        return HANDR0 + r3d.v(0.0, 0.0, -0.10 * k)
+    edge = HANDR0 + r3d.v(0.0, 0.0, -0.10)
+    if t < T_EDGE + 0.25:
+        k = ease((t - T_EDGE) / 0.25)
+        return edge + r3d.v(0.0, -0.10 * k, -0.06 * k)
+    y = slide_y(t) - slide_y(T_EDGE + 0.25)
+    return edge + r3d.v(0.01 * math.sin(t * 11), -0.10 + y, -0.06)
 
 
-def stagger_pose(tau):
-    """tau = (t - T_TRIP) mod DUR: 0 calcanhar prende -> 0,25 (= frame 0) a cair para trás -> 0,80 agarra a raiz."""
-    if tau < 0.25:
-        k = ease(tau / 0.25)
-        a = step_back_pose(1.0)
-        return r3d.blend(a, teeter_pose(0.0), k)
-    if tau < 0.62:
-        return teeter_pose(((tau - 0.25) / 0.37) ** 1.4)
-    k = ease((tau - 0.62) / 0.18)
-    out = r3d.blend(teeter_pose(1.0), hang_root_pose(T_CATCH), k)
-    out["handR"] = r3d.lerp(teeter_pose(1.0)["handR"], GRIP0, min(1.0, k * 1.3))
+def slide_pose(t):
+    """De 0 a T_FALL0: pendurado na borda, a mão a escorregar, o corpo a deslizar encostado à parede."""
+    P = p_start()
+    y = slide_y(t)
+    dy = y - Y_SLIDE0
+    out = dict(P)
+    out["pel"] = P["pel"] + r3d.v(0.02 * math.sin(t * 3.1), dy, 0.0)
+    out["handR"] = hand_r_slide(t)
+    sc = 0.5 + 0.5 * math.sin(t * 8.0)               # a mão esquerda arranha e perde apoio
+    out["handL"] = HANDL0 + r3d.v(0.02 * math.sin(t * 13), dy - 0.06 * sc * min(1, t), -0.03 * sc)
+    kick = math.sin(t * 9.0) * min(1.0, t / 1.2)
+    out["footL"] = P["footL"] + r3d.v(0, dy + 0.08 * kick, -0.05 * max(0, kick))
+    out["footR"] = P["footR"] + r3d.v(0, dy - 0.08 * kick, -0.05 * max(0, -kick))
+    out["head"] = -0.35 + 0.25 * ease((t - T_CREEP) / 0.8)    # olha para baixo quando começa a cair a sério
+    out["lean"] = 0.14 + 0.06 * ease((t - T_CREEP) / 0.8)
     return out
 
 
-def step_back_pose(k):
-    a = stand_pose(lean=0.05)
-    out = dict(a)
-    out["footR"] = r3d.lerp(a["footR"], r3d.v(0.10, 0.07, ZW + 0.13), ease(k)) + r3d.v(0, 0.10 * math.sin(math.pi * k), 0)
-    out["pel"] = a["pel"] + r3d.v(0, 0, -0.14 * ease(k))
-    return out
+# --- mão desenhada (só nos grandes planos): palma + 4 dedos + polegar, traço do boneco
+def draw_hand(ctx, cam, J, side, fwd, curl=0.0, lw=0.016):
+    """Mão 3D chapada no pulso J['hand'+side]: dedos para `fwd`, dobrados para baixo `curl` (0..1)."""
+    w = J["hand" + side]
+    sc = cam.scale(w)
+    if 0.045 * sc < 10 or cam.depth(w) < 0.15:
+        return
+    f = r3d.norm(np.asarray(fwd, float))
+    up = r3d.v(0, 1, 0)
+    rgt = r3d.norm(np.cross(up, f)) if abs(f[1]) < 0.95 else r3d.v(1, 0, 0)
+    dn = r3d.norm(np.cross(f, rgt))
+    sg = 1 if side == "R" else -1
+    palm = w + f * 0.065
+    parts = [(w, 0.050, palm, 0.062)]
+    for i, off in enumerate((-0.054, -0.018, 0.018, 0.054)):
+        base = palm + f * 0.045 + rgt * off
+        ln = (0.075, 0.087, 0.082, 0.066)[i]
+        mid = base + f * ln * (1 - 0.5 * curl) - dn * ln * 0.6 * curl
+        tip = mid + f * ln * 0.7 * (1 - curl) - dn * ln * 0.8 * curl
+        parts.append((base, 0.020, mid, 0.019))
+        parts.append((mid, 0.019, tip, 0.017))
+    tb = w + f * 0.03 - rgt * 0.065 * sg
+    parts.append((tb, 0.022, tb + f * 0.065 - rgt * 0.03 * sg - dn * 0.03, 0.019))
+    parts.sort(key=lambda pp: -cam.depth((pp[0] + pp[2]) / 2))
+    from lib2.rig import capsule
+    ww = lw * cam.scale(J["chest"])
+    for a, ra, b, rb in parts:
+        pa, pb = cam.px(a), cam.px(b)
+        sa, sb = ra * cam.scale(a), rb * cam.scale(b)
+        ctx.new_path()
+        capsule(ctx, pa, sa + ww, pb, sb + ww)
+        ctx.set_source_rgb(0.02, 0.02, 0.025)
+        ctx.fill()
+        ctx.new_path()
+        capsule(ctx, pa, sa, pb, sb)
+        ctx.set_source_rgb(*HAND_COL)
+        ctx.fill()
 
 
-def hook_pose(t):
-    if t < T_CATCH:
-        return stagger_pose(t + 0.25)
-    return hang_root_pose(t)
+HAND_COL = (0.95, 0.96, 0.97)
 
 
-def draw_root(ctx, cam, t, lightc):
-    """Raiz que sai do chão, passa por cima da borda e desce pela parede; fibras a rebentar; parte em T_FALL0
-    (o pedaço de baixo vai na mão dele). Reposta inteira em T_RESTORE (fora do quadro) para o loop."""
-    intact = t < T_FALL0 or t >= T_RESTORE
-    dr = root_drop(t) if (T_CATCH <= t < T_FALL0) else 0.0
-    ground = [r3d.v(0.55, 0.02, ZW + 1.6), r3d.v(0.40, 0.05, ZW + 1.0), r3d.v(0.18, 0.06, ZW + 0.45),
-              r3d.v(0.11, 0.05, ZW + 0.12), r3d.v(0.10, 0.02, ZW + 0.00)]
-    grip = GRIP0 + r3d.v(0, -dr, 0)
-    weak = r3d.v(0.10, WEAK_Y - dr * 0.4, ZW - 0.03)
-    lower = [weak, grip, grip + r3d.v(0.02, -0.22, 0.01)]
-    lum = float(np.clip(lightc.mean(), 0, 1.5))
-    col = np.array((0.30, 0.20, 0.13)) * (0.55 + 0.45 * lum)
-
-    def line(pts, w0, w1):
-        pts = [p for p in pts if cam.depth(p) > 0.2]
-        if len(pts) < 2:
-            return
-        for i in range(len(pts) - 1):
-            a, b = pts[i], pts[i + 1]
-            w = (w0 + (w1 - w0) * i / max(1, len(pts) - 2)) * cam.scale((a + b) / 2)
-            ctx.move_to(*cam.px(a))
-            ctx.line_to(*cam.px(b))
-            ctx.set_line_width(max(1.5, w + 3))
-            ctx.set_source_rgb(0.01, 0.01, 0.01)
-            ctx.stroke()
-            ctx.move_to(*cam.px(a))
-            ctx.line_to(*cam.px(b))
-            ctx.set_line_width(max(1.0, w))
-            ctx.set_source_rgb(*col)
-            ctx.stroke()
-    ctx.save()
-    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
-    line(ground + [weak + r3d.v(0, 0.06, 0)], 0.045, 0.030)
-    # fibras no ponto fraco: 4 fios; rebentam um a um
-    nf = 4 - sum(1 for f in FIBERS if t >= f) if T_CATCH <= t < T_FALL0 else (4 if intact else 0)
-    for i in range(4):
-        off = (i - 1.5) * 0.008
-        a_ = weak + r3d.v(off, 0.06, 0)
-        b_ = weak + r3d.v(off, 0.0, 0)
-        if i < nf:
-            line([a_, b_], 0.006, 0.006)
-        elif intact or t < T_FALL0 + 0.6:
-            # ponta solta enrolada
-            line([a_, a_ + r3d.v(off * 3, -0.025, -0.02)], 0.005, 0.003)
-    if intact:
-        line(lower, 0.030, 0.018)
-    elif t < T_FALL0 + 1.2:
-        # pedaço partido na mão dele
-        J = r3d.solve(pose_at(t))
-        h = J["handR"]
-        line([h + r3d.v(0, 0.22, 0.0), h, h + r3d.v(0.03, -0.2, 0)], 0.026, 0.016)
-    ctx.restore()
-    # migalhas de terra a cair do ponto fraco enquanto está pendurado
-    if T_CATCH <= t < T_FALL0 + 0.8:
-        rnd = random.Random(77)
-        for i in range(30):
-            ts = rnd.uniform(T_CATCH, T_FALL0)
-            age = t - ts
-            if age < 0 or age > 0.9:
+def slide_fx(ctx, cam, t, lightc):
+    """Marcas dos dedos na pedra (4 riscos que se alongam), migalhas a cair e pó sob os dedos que escorregam."""
+    if t > T_FALL0 + 1.0:
+        return
+    # riscos: do ponto inicial dos dedos até onde estão agora (rebordo e depois face da parede)
+    ts = np.linspace(0.0, min(t, T_FALL0 - 0.05), 24)
+    if len(ts) >= 2 and t > 0.05:
+        for off in (-0.054, -0.018, 0.018, 0.054):
+            pts = [hand_r_slide(u) + r3d.v(off, 0.0, 0.0) + r3d.v(0, -0.035, 0.15 if u < T_EDGE else 0.0)
+                   for u in ts]
+            pts = [p + r3d.v(0, 0.0, 0.0) for p in pts if cam.depth(p) > 0.2]
+            if len(pts) < 2:
                 continue
-            p = weak + r3d.v(rnd.uniform(-0.05, 0.05), -4.9 * age * age, rnd.uniform(-0.05, 0.0) - 0.1 * age)
-            if cam.depth(p) < 0.2:
-                continue
-            sx, sy = cam.px(p)
-            rr = max(1.3, rnd.uniform(0.006, 0.016) * cam.scale(p))
-            ctx.arc(sx, sy, rr, 0, 2 * math.pi)
-            ctx.set_source_rgba(*np.clip(col * 1.3, 0, 1), 0.9 * (1 - age / 0.9))
-            ctx.fill()
+            ctx.new_path()
+            ctx.move_to(*cam.px(pts[0]))
+            for p in pts[1:]:
+                ctx.line_to(*cam.px(p))
+            ctx.set_line_width(max(1.0, 0.007 * cam.scale(pts[-1])))
+            ctx.set_source_rgba(0.03, 0.03, 0.04, 0.75)
+            ctx.stroke()
+    # migalhas e pó a sair de debaixo dos dedos
+    rnd = random.Random(42)
+    for i in range(60):
+        t0 = rnd.uniform(0.0, T_FALL0)
+        age = t - t0
+        if age < 0 or age > 1.2:
+            continue
+        src = hand_r_slide(t0) + r3d.v(rnd.uniform(-0.05, 0.05), -0.01, 0.06 if t0 < T_EDGE else -0.02)
+        v0 = r3d.v(rnd.uniform(-0.25, 0.25), rnd.uniform(-0.1, 0.35), rnd.uniform(-0.45, -0.05))
+        p = src + v0 * age + r3d.v(0, -4.9 * age * age, 0)
+        if cam.depth(p) < 0.15:
+            continue
+        sx, sy = cam.px(p)
+        rr = max(1.3, rnd.uniform(0.004, 0.014) * cam.scale(p))
+        al = 0.95 * (1 - age / 1.2)
+        ctx.arc(sx, sy, rr, 0, 2 * math.pi)
+        ctx.set_source_rgba(0.42, 0.38, 0.34, al)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0, 0, 0, 0.6 * al)
+        ctx.set_line_width(0.8)
+        ctx.stroke()
+    for k in range(6):
+        tp = 0.15 + k * 0.45
+        if tp < T_FALL0:
+            puff(ctx, cam, hand_r_slide(tp) + r3d.v(0, 0, 0.03), t - tp, lightc + 0.25, size=0.035, n=6, seed=60 + k)
 
 
 # ---------------------------------------------------------------- trajetória (simulação determinística)
@@ -352,7 +355,7 @@ class Track:
 
     # queda: segmentos de aceleração constante entre agarrões
     def _fall(self):
-        y_rim = hang_root_pose(T_FALL0)["pel"][1]
+        y_rim = Y_SLIDE1
         segs = []
         y_from, t_from = y_rim, T_FALL0
         for L in LEDGES:
@@ -366,7 +369,7 @@ class Track:
     def fall_y(self, t):
         """y da bacia na queda (antes do impacto). Ressalto curto em cada agarrão."""
         if t < T_FALL0:
-            return hook_pose(t)["pel"][1]
+            return slide_y(t)
         for i, (ta, tb, ya, yb) in enumerate(self.segs):
             if t <= tb:
                 if t < ta:   # pendurado (entre agarrar e partir)
@@ -375,8 +378,8 @@ class Track:
                     return ya - 0.16 * math.sin(min(u / 0.16, 1) * math.pi) * math.exp(-u * 3)
                 T = tb - ta
                 u = (t - ta) / T
-                y0 = ya
-                return y0 + (yb - y0) * u * u
+                v0 = slide_v(T_FALL0) * T if i == 0 else 0.0   # a queda continua a velocidade do deslize
+                return ya + v0 * u + (yb - ya - v0) * u * u
         return FLOOR + 0.58
 
     def _climb(self):
@@ -427,16 +430,15 @@ def slip_off(t):
 # ---------------------------------------------------------------- pose em t
 def pose_at(t):
     if t < T_FALL0:
-        return hook_pose(t)
-    if t < T_FALL0 + 0.30:              # a raiz parte: começa a cair (ainda com o pedaço na mão)
-        k = ease((t - T_FALL0) / 0.30)
-        a = hang_root_pose(T_FALL0)
+        return slide_pose(t)
+    if t < T_FALL0 + 0.35:              # larga a parede: começa a cair
+        k = ease((t - T_FALL0) / 0.35)
+        a = slide_pose(T_FALL0)
         y = TR.fall_y(t)
+        dy = y - a["pel"][1]
+        a = {kk: (vv + r3d.v(0, dy, 0) if kk in ("pel", "handL", "handR", "footL", "footR") else vv) for kk, vv in a.items()}
         out = r3d.blend(a, fall_pose(t, y), k)
         out["pel"] = r3d.v(out["pel"][0], y, out["pel"][2])
-        for sd in ("L", "R", ):
-            out["foot" + sd] = out["foot" + sd] + r3d.v(0, y - a["pel"][1], 0) * (1 - k)
-        out["handR"] = a["handR"] + r3d.v(0, y - a["pel"][1], 0) * (1 - k) + (out["handR"] - a["handR"]) * k
         return out
     if t < T_IMPACT:
         y = TR.fall_y(t)
@@ -505,63 +507,26 @@ def _slip_phase(t):
 
 
 def mantle(t, cp_end):
-    """Fim: agarra a borda, iça-se, sai para o chão, põe-se de pé de costas para o poço, recua um passo, o
-    calcanhar prende na raiz e começa a cair para trás (= frame 0)."""
-    tA, tB, tC, tD, tE, tF = T_MANTLE, 19.65, 19.95, 20.55, 21.10, 21.75
+    """Fim: a mão direita chega ao rebordo, a esquerda agarra-se à parede, fica pendurado na borda (= frame 0)."""
+    tA, tB = T_MANTLE, 19.65
     cpA = climb_pose(TR.s_at(tA), YC0 + slip_off(tA), zw)
-    P = p0()
-    P["handL"] = r3d.v(-0.25, 0.045, ZW + 0.07)
+    P = p_start()
     m1 = dict(cpA)
-    m1["handR"] = P["handR"]
+    m1["handR"] = HANDR0
     m1["pel"] = cpA["pel"] + r3d.v(0, 0.30, 0.04)
-    # peito por cima da borda
-    m3 = dict(P)
-    m3["pel"] = r3d.v(0.0, -0.30, ZW + 0.02)
-    m3["lean"] = 0.95
-    m3["head"] = 0.2
-    m3["handL"] = r3d.v(-0.28, 0.03, ZW + 0.32)
-    m3["handR"] = r3d.v(0.28, 0.03, ZW + 0.34)
-    m3["footL"] = r3d.v(-0.14, -1.05, zw(0.14) - 0.10)
-    m3["footR"] = r3d.v(0.15, -0.90, zw(0.15) - 0.10)
-    # joelho em cima, de gatas na borda
-    m4 = dict(m3)
-    m4["pel"] = r3d.v(0.0, 0.42, ZW + 0.18)
-    m4["lean"] = 1.05
-    m4["handL"] = r3d.v(-0.26, 0.03, ZW + 0.78)
-    m4["handR"] = r3d.v(0.26, 0.03, ZW + 0.80)
-    m4["footL"] = r3d.v(-0.13, 0.08, ZW + 0.10)
-    m4["knee_tL"] = r3d.v(-0.13, 0.08, ZW + 0.55)
-    m4["footR"] = r3d.v(0.14, 0.06, ZW + 0.08)
-    m4["knee_tR"] = r3d.v(0.14, 0.10, ZW + 0.55)
-    st = stand_pose(lean=0.35)
     if t < tB:
         k = ease((t - tA) / (tB - tA))
         out = r3d.blend(cpA, m1, k)
-        out["handR"] = r3d.lerp(cpA["handR"], P["handR"], k) + r3d.v(0, 0.18 * math.sin(k * math.pi), -0.15 * math.sin(k * math.pi))
+        out["handR"] = r3d.lerp(cpA["handR"], HANDR0, k) + r3d.v(0, 0.20 * math.sin(k * math.pi), -0.15 * math.sin(k * math.pi))
         return out
-    if t < tC:
-        k = ease((t - tB) / (tC - tB))
-        out = r3d.blend(m1, P, k)
-        out["handL"] = r3d.lerp(m1["handL"], P["handL"], k) + r3d.v(0, 0.18 * math.sin(k * math.pi), -0.15 * math.sin(k * math.pi))
-        return out
-    if t < tD:
-        return r3d.blend(P, m3, ease((t - tC) / (tD - tC)))
-    if t < tE:
-        return r3d.blend(m3, m4, ease((t - tD) / (tE - tD)))
-    if t < tF:
-        return r3d.blend(m4, st, ease((t - tE) / (tF - tE)))
-    if t < 22.35:                      # de pé, a recuperar o fôlego (curvado, depois endireita-se)
-        k = ease((t - tF) / 0.6)
-        br = math.sin((t - tF) * 2 * math.pi / 0.9)
-        return stand_pose(lean=0.35 - 0.25 * k, breath=br)
-    if t < T_TRIP:
-        return r3d.blend(stand_pose(lean=0.10), step_back_pose(ease((t - 22.35) / (T_TRIP - 22.35))),
-                         ease((t - 22.35) / 0.15))
-    return stagger_pose(t - T_TRIP)
+    k = (t - tB) / (DUR - tB)
+    k = 1 - (1 - k) ** 2
+    return r3d.blend(m1, P, k)
 
 
 # ---------------------------------------------------------------- câmara
-CAM0 = (r3d.v(0.0, 1.45, -1.05), r3d.v(0.0, 0.30, ZW + 0.35))   # frame 0: do outro lado da boca     # frame 0 / último: do outro lado da boca
+CAM0 = (r3d.v(0.40, 0.80, ZW - 0.60), r3d.v(0.21, -0.02, ZW + 0.03))   # frame 0 / último: a mão na borda, vista de cima
+FOV0 = 50.0
 
 
 def cam_fall(t, yc):
@@ -660,22 +625,19 @@ def camera_at(t):
         roll = 0.02 * math.sin(t * 1.3)
     else:
         # sobe por cima da borda até à vista do frame 0 e fica a vê-lo sair (aproxima devagar)
-        k = ease((t - (T_MANTLE - 0.10)) / (20.6 - (T_MANTLE - 0.10)))
+        k = ease((t - (T_MANTLE - 0.10)) / (DUR - (T_MANTLE - 0.10)))
         pl, tl = cam_low(t, yc)
         c0p, c0a = CAM0[0], _ang(*CAM0)
         pos, yaw, pitch = _mixcam(pl, _ang(pl, tl), c0p, c0a, k)
         roll = 0.02 * math.sin(t * 1.3) * (1 - k)
-        if t > 20.6:
-            fov = FOV + 6.0 * (1 - ease((t - 20.6) / (DUR - 20.6)))
-        else:
-            fov = FOV + 6.0 * k
+        fov = FOV + (FOV0 - FOV) * k
     # tremor do impacto no fundo e solavanco curto quando volta a agarrar no escorregão
     for (t0, amp, dur) in ((T_IMPACT, 0.10, 0.55), (T_SLIP[1], 0.035, 0.30), (T_PUNCH[1], 0.03, 0.25)):
         u = t - t0
         if 0 <= u < dur:
             e = amp * (1 - u / dur) ** 2
             pos = pos + r3d.v(e * math.sin(u * 71), e * math.sin(u * 53 + 1) - 0.5 * e, 0)
-    for f in FIBERS + [T_FALL0]:      # solavanco seco em cada fibra que rebenta
+    for f in [T_FALL0]:               # solavanco seco quando larga a parede
         u = t - f
         if 0 <= u < 0.22:
             e = 0.025 * (1 - u / 0.22) ** 2
@@ -684,35 +646,23 @@ def camera_at(t):
 
 
 # zooms do gancho: (t, posição, alvo, fov); transição em murro (rápida) e deriva lenta dentro de cada plano
-HOOK_KEYS = [
-    (0.00, CAM0[0], CAM0[1], 76.0),
-    (0.45, r3d.v(0.0, 0.95, -0.55), r3d.v(0.05, -0.55, ZW - 0.15), 64.0),   # cai para dentro: segue-o
-    (beat(-26), r3d.v(0.45, 0.45, -1.15), r3d.v(0.06, -0.95, ZW - 0.15), 54.0),   # um só plano de suspense
-]
-
-
 def cam_hook(t):
-    """Gancho: segue-o a cair para dentro, um único plano médio dele pendurado (aproxima devagar até a raiz
-    partir) e um solavanco pequeno de zoom em cada fibra que rebenta (sem mudar de ângulo)."""
-    i = max(j for j, k in enumerate(HOOK_KEYS) if k[0] <= t)
-    t0, p1, g1, f1 = HOOK_KEYS[i]
-    if i == 0:
-        pos, tgt, fov = p1, g1, f1
-    elif i == 1:
-        k = ease(t / 0.55)
-        pos, tgt, fov = r3d.lerp(CAM0[0], p1, k), r3d.lerp(CAM0[1], g1, k), 76.0 + (64.0 - 76.0) * k
-    else:
-        k = 1 - (1 - min(1.0, (t - t0) / 0.30)) ** 3
-        _, p0_, g0_, f0_ = HOOK_KEYS[1]
-        pos, tgt = r3d.lerp(p0_, p1, k), r3d.lerp(g0_, g1, k)
-        push = ease((t - t0) / (T_FALL0 - t0))
-        fov = f0_ + (f1 - f0_) * k - 14.0 * push
-        for f in FIBERS:
-            u = t - f
-            if 0 <= u < 0.35:
-                fov -= 4.0 * math.exp(-u / 0.08) * (1 - u / 0.35)
+    """Gancho: grande plano da mão no rebordo (aproxima devagar e acompanha a mão), depois abre e desce com ele
+    até à câmara da queda."""
+    hk = hand_r_slide(min(t, T_EDGE + 0.2))
+    tr = 0.5 * ease(t / (T_EDGE + 0.2))
+    tgt = r3d.lerp(CAM0[1], hk + r3d.v(0, -0.02, -0.03), tr)
+    pos = CAM0[0] + r3d.v(-0.03, -0.10, -0.06) * ease(t / (T_EDGE + 0.2))
+    fov = FOV0 - 6.0 * ease(t / (T_EDGE + 0.2))
+    if t > T_EDGE + 0.2:
+        k = ease((t - (T_EDGE + 0.2)) / 1.0)
+        pf, tf = cam_fall(t, TR.cam_y(t))
+        ya, pa = _ang(pos, tgt)
+        yb, pb = _ang(pf, tf)
+        pos2 = r3d.lerp(pos, pf, k)
+        return pos2, ya + (yb - ya) * k, pa + (pb - pa) * k, fov + (FOV - fov) * k, 0.02 * math.sin(t * 1.9) * k
     yaw, pitch = _ang(pos, tgt)
-    return pos, yaw, pitch, fov, 0.02 * math.sin(t * 2.3) * (i >= 2)
+    return pos, yaw, pitch, fov, 0.0
 
 
 FOV = 76.0
@@ -1256,7 +1206,8 @@ def render_frame(t, fi=0, light=None):
     c1, c2 = camera_at(max(0.0, t - 1 / 60)), camera_at(min(DUR, t + 1 / 60))
     vy = abs(c2.pos[1] - c1.pos[1]) * 30.0
     vblur = min(0.34 if t < 19.0 else 0.12, vy * 0.045) * (1 - ease((t - 20.0) / 0.4))
-    img = SH.render(cam, w=W // 2, h=H // 2, vblur=vblur, warm=warm_eff, reach=reach, cold=cold, gold=gold)
+    img = SH.render(cam, w=W // 2, h=H // 2, vblur=vblur, warm=warm_eff, reach=reach, cold=cold, gold=gold,
+                    soft=max(1 - ease((t - 1.0) / 0.6), ease((t - 19.7) / 0.5)))
     surf = S.surface_from(img, W, H)
     ctx = cairo.Context(surf)
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
@@ -1272,7 +1223,7 @@ def render_frame(t, fi=0, light=None):
     pose = pose_at(t)
     J = r3d.solve(pose)
     draw_minds(ctx, cam, t, SH.light(J["chest"][1], warm=warm_eff, reach=reach, cold=cold), pul)
-    draw_root(ctx, cam, t, SH.light(0.0, warm=warm_eff, reach=reach, cold=cold))
+    slide_fx(ctx, cam, t, SH.light(0.0, warm=warm_eff, reach=reach, cold=cold))
     fc, flc = fig_color(J["chest"][1], warm_eff, reach, star, cold)
     if pool > 0.01:
         fc = np.clip(fc + pool * np.array((0.10, 0.15, 0.30)), 0, 0.975)
@@ -1286,6 +1237,15 @@ def render_frame(t, fi=0, light=None):
         lo.draw_chunks(ctx, cam, t, lc) if lo.L["tb"] <= t < T_RESTORE and _chunks_behind(lo, cam, t, dfig) else None
     far_side = "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
     r3d.draw_figure(ctx, cam, J, white=tuple(fc), far=tuple(fc * 0.88), lw=0.020, far_side=far_side)
+    global HAND_COL
+    HAND_COL = tuple(fc)
+    # mão desenhada nos grandes planos da borda (início e fim)
+    if t < T_EDGE + 1.2 or t > T_MANTLE + 0.2:
+        cu = 0.0 if t < T_EDGE else min(1.0, (t - T_EDGE) / 0.2)
+        if t > T_MANTLE:
+            cu = 0.0
+        draw_hand(ctx, cam, J, "R", r3d.v(0.0, -0.10, 1.0), curl=cu)
+        draw_hand(ctx, cam, J, "L", r3d.v(0.0, 1.0, 0.15), curl=0.3)
     for lo in LEDGE_OBJS:
         if lo.L["tb"] <= t < T_RESTORE and not _chunks_behind(lo, cam, t, dfig):
             lc = SH.light(lo.L["y"], warm=warm_eff, reach=reach, cold=cold)
@@ -1590,7 +1550,7 @@ def build_sfx(path):
     # --- gancho e noite lá fora ---
     def outside(tt_):
         """1 cá fora (gancho e fim), 0 dentro do poço; igual em 0 e em DUR (loop)."""
-        return np.clip(1 - (tt_ - 3.0) / 1.0, 0, 1) * (tt_ < 10) + np.clip((tt_ - 19.6) / 1.0, 0, 1) * (tt_ >= 10)
+        return np.clip(1 - (tt_ - 1.5) / 1.0, 0, 1) * (tt_ < 10) + np.clip((tt_ - 19.4) / 1.0, 0, 1) * (tt_ >= 10)
     amb_env = outside(tt).astype(np.float32)
     # vento nas árvores: ruído grave/médio lento
     tw = sfx._band(rng.standard_normal(n).astype(np.float32), 120, 900, 2)
@@ -1609,16 +1569,14 @@ def build_sfx(path):
             tc_ = np.arange(L) / SR
             cr[i0:i0 + L] += (np.sin(2 * np.pi * 4300 * tc_) * np.sin(np.pi * tc_ / 0.03)).astype(np.float32)
     mix.add(cr * amb_env * 0.5, 0.0, gain_db=-38, pan=0.3)
-    # coração acelerado enquanto está pendurado na raiz
-    for tb_ in np.arange(T_CATCH + 0.1, T_FALL0, 0.43):
-        mix.add(sfx.heartbeat(), float(tb_), gain_db=-19)
-    # fibras a rebentar e a raiz a partir
-    for f in FIBERS:
-        mix.add(crack_sfx(seed=int(f * 100)) * 0.6, f, gain_db=-20)
-    mix.add(crack_sfx(seed=91), T_FALL0, gain_db=-12)
-    # tropeção no fim (calcanhar na raiz) e o agarrão à raiz no início (continua através do loop)
-    mix.add(sfx.thud(0.3, 120, seed=31), T_TRIP, gain_db=-22)
-    mix.add(grab_sfx(seed=33), T_CATCH, gain_db=-15)
+    # dedos a escorregar na pedra: raspar contínuo que cresce com a velocidade; coração acelerado
+    sc_ts = [0.0, 0.3, T_EDGE, T_EDGE + 0.3, T_CREEP, T_FALL0 - 0.1, T_FALL0 + 0.05]
+    sc_lv = [0.25, 0.45, 0.6, 0.35, 0.5, 1.0, 0.0]
+    mix.add(sfx.scrape(T_FALL0 + 0.1, sc_ts, sc_lv, seed=12), 0.0, gain_db=-20)
+    mix.add(sfx.scrape(DUR - 19.6, [0, 0.25, DUR - 19.6], [0, 0.35, 0.25], seed=12)[: int((DUR - 19.6) * SR)], 19.6, gain_db=-20)
+    for tb_ in np.arange(0.05, T_FALL0, 0.43):
+        mix.add(sfx.heartbeat(), float(tb_), gain_db=-21)
+    mix.add(crack_sfx(seed=91) * 0.7, T_EDGE, gain_db=-20)
     # salto para a parede e escorregão (raspar curto)
     mix.add(sfx.thud(0.3, 110, seed=3), T_LEAP[1] - 0.02, gain_db=-21)
     sc = sfx.scrape(0.6, [0, 0.1, 0.45, 0.6], [0, 1, 0.6, 0], seed=4)
@@ -1676,10 +1634,10 @@ def encode(name, audio=None, music=False):
         cmd += ["-ss", f"{MUSIC_START:.3f}", "-i", MUSIC]
         if audio:
             cmd += ["-i", audio, "-filter_complex",
-                    "[1:a]volume=0.9,atrim=0:23,afade=t=out:st=22.9:d=0.1[m];[2:a]volume=0.8[s];"
+                    "[1:a]volume=0.9,atrim=0:20.4,afade=t=out:st=20.3:d=0.1[m];[2:a]volume=0.8[s];"
                     "[m][s]amix=inputs=2:normalize=0[a]", "-map", "0:v", "-map", "[a]"]
         else:
-            cmd += ["-map", "0:v", "-map", "1:a", "-af", "atrim=0:23,afade=t=out:st=22.9:d=0.1"]
+            cmd += ["-map", "0:v", "-map", "1:a", "-af", "atrim=0:20.4,afade=t=out:st=20.3:d=0.1"]
     elif audio:
         cmd += ["-i", audio, "-map", "0:v", "-map", "1:a"]
     cmd += ["-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p", "-movflags", "+faststart"]

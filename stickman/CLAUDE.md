@@ -402,6 +402,14 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   na batida; palavras do mesmo lado afastadas ≥0,44 m na vertical; as ainda por agarrar quase apagadas.
   (3) Bug: a árvore por cima da boca via-se lá do fundo como um "caule" à frente da lua: `Forest._overhang` não
   desenha com a câmara dentro do poço. Texto em 3D: saltar quando a transformação degenera (senão erro do freetype).
+  **v5 (pedido do dono: "o início parece mal feito")**: sai o tropeção/raiz. Abre num **grande plano da mão no
+  rebordo, vista de cima** (a câmara tem de ver os dedos: de lado/à altura da mão ficam escondidos atrás do pulso),
+  mão desenhada a sério só nos grandes planos (`draw_hand`: palma + 4 dedos + polegar, ~1,6x o tamanho "real"
+  para combinar com os tubos grossos do boneco), dedos a arrastar até à aresta e a dobrar-se por cima, **4 riscos
+  na pedra** que se alongam, migalhas e pó (`slide_fx`); depois o corpo **desliza pela parede devagarinho e acelera**
+  (`slide_y`, a queda livre continua com a mesma velocidade). Nos grandes planos a rocha usa `wall_soft` (sem
+  mosaico de texels) e o chão de fora é mais liso. Fim: chega à borda, a mão agarra o rebordo e a câmara volta ao
+  mesmo grande plano (= frame 0). 20,4 s, drop 13,0 s, Stakillaz aos 7,97 s.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
