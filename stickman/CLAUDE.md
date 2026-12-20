@@ -380,6 +380,19 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   ficar vazio**: `Shaft.sky` com sol baixo, nuvens em faixas e duas cordilheiras em silhueta; chão de fora com
   coroa escura; `shaft.RimProps` = pedras em contraluz, tufos de erva seca e uma árvore seca; frame 0 com um
   pouco de céu à vista. O dono não confirmou o "momento de vitória" antes do corte (não feito).
+  **v3 (pedido do dono, 20/12/2026)**: exterior **à noite, floresta escura e aterradora (só ambiente)** e
+  **gancho de suspense com zooms**. 23 s, loop, drop aos 13,0 s (Stakillaz aos 7,97 s). Gancho 0–3,02 s: de pé na
+  borda, de costas para o poço, o calcanhar prende numa raiz (frame 0 = a cair para trás), cai para dentro e fica
+  pendurado por uma mão na raiz que se desfia (`draw_root`: 4 fibras que rebentam nas batidas, migalhas de terra),
+  coração acelerado, zooms em murro (`HOOK_KEYS`/`cam_hook`: transição 0,13 s + aproximação lenta). Lição: os
+  grandes planos da mão NÃO funcionam (de costas a mão fica tapada, os tubos do boneco e a textura da rocha ficam
+  feios ao perto): usar planos médios apertados com a câmara encostada à parede oposta (≥2,4 m dele). Fim: sai do
+  poço, fica de pé de costas a recuperar o fôlego, recua um passo e tropeça na mesma raiz (= frame 0).
+  `shaft.set_night()`: luz do céu azul-escura e a luz "quente" passa a luar prateado; `Shaft.sky_night` (estrelas,
+  lua alta, nuvens com aresta prateada, floresta em bico no horizonte, névoa); `shaft.Forest` (pinheiros com
+  camadas de ramos descaídos e árvores secas em silhueta, nevoeiro pela distância, névoa rasteira, árvore seca
+  com ramos POR CIMA da boca que se vêem do fundo contra a lua); grão fino de rocha em coordenadas do mundo.
+  A "luz" do fundo é a lua a sair de trás de uma nuvem; as palavras HOPE…FAITH continuam douradas (contraste).
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
