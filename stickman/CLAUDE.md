@@ -351,6 +351,36 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   Entrega: final só com efeitos mínimos (motor da escada rolante que abranda e pancada ao parar, passos leves,
   queda, acorde quente na luz final), versão muda e pré-visualização com a X-COOL. Render 4 processos ~1 min.
 
+- **#022 rock bottom (`videos/022_rockbottom.py`, 19/12/2026)**: YOU cai num **poço vertical** (câmara colada, um
+  só plano, 20 s, loop perfeito), parte 3 saliências com nome (EXCUSES, COMFORT, TOMORROW: laje com o nome pintado no
+  tampo, estala e parte-se em 3 pedaços que caem com o texto), bate no fundo (tremor + pó), encolhe-se de costas para a
+  parede; a luz quente acende-se lá em cima (7,68 s, panorâmica para cima e de volta a ele), levanta a cabeça, no drop
+  (10,0 s) salta para a parede e trepa, escorrega meio corpo no mini-break (13,2–13,7 s), sobe cada vez mais depressa
+  (1 → 2 lances por batida) com as paredes a passarem de frias a douradas, agarra a borda e iça-se.
+  Peças novas reutilizáveis:
+  - `lib2/shaft.py`: `Cam` (yaw/pitch/roll, mesma interface da `r3d.Camera`, `rays` para ray-casting), `Shaft` =
+    poço cilíndrico em numpy a meia resolução (textura de rocha Voronoi + fendas + estratos, sombreado pela luz de
+    cima, níveis de **desfoque vertical** pré-calculados para o arrasto de velocidade, fundo com calhaus, chão de fora
+    e céu pela boca), `light(y, warm, reach, cold)` (fria cai com a profundidade, quente com alcance `reach` a partir da
+    borda), `wall_point/wall_frame`, `surface_from` (gama por tabela + dithering + aumento 2x). ~0,45 s/frame.
+  - `lib2/climb.py`: `climb_pose(s, y0, wall_z, slip)` = trepar uma parede vertical com os bonecos 3D do `r3d`
+    (puxar na 1.ª metade de cada lance, mão + pé oposto na 2.ª; mãos sempre ao alcance; joelhos para a frente e um pouco
+    abertos), `spring_track` (câmara que se atrasa nas quedas e alcança).
+  Lições: câmara da subida do lado OPOSTO do poço, por baixo (~1,9 m), a olhar para cima: vê-se ele contra a parede
+  e a boca lá em cima (de baixo, a direito, parece uma estrela-do-mar e fica pequeno). No escorregão a câmara não o
+  acompanha logo (senão não se vê). Loop: as saliências voltam inteiras numa janela em que a câmara olha para cima
+  e nenhuma está no quadro (`T_RESTORE`), e desfoque/pulsação vão a zero nos últimos 0,4 s; verificar com
+  `render_frame(20.0)` ≈ `render_frame(0)`. Stakillaz a começar aos 10,97 s. Render 4 processos ~4 min.
+  **v2 (pedido do dono, 20/12/2026: "falta alguma coisa")**: subida com **presas de estados de espírito, uma
+  palavra só** (HOPE, ANGER no agarrão depois do escorregão, FOCUS, HUNGER, FAITH): calhau por baixo da mão no
+  agarrão real mais perto de cada tempo (`MINDS`/`_minds`), nome pintado na parede ao lado (`_wall_text`, esticado
+  1,7x na vertical porque a câmara olha para cima), escuro antes e dourado aceso com brilho depois, fica aceso por
+  baixo dele. Gancho: no frame 0 uma mão já escorrega da borda e caem migalhas (`rim_crumbs`, contínuo através
+  do loop). Emoção: murro no chão no fundo antes de a luz se acender (`punch_floor`). **Cá em cima não pode
+  ficar vazio**: `Shaft.sky` com sol baixo, nuvens em faixas e duas cordilheiras em silhueta; chão de fora com
+  coroa escura; `shaft.RimProps` = pedras em contraluz, tufos de erva seca e uma árvore seca; frame 0 com um
+  pouco de céu à vista. O dono não confirmou o "momento de vitória" antes do corte (não feito).
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
