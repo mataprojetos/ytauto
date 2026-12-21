@@ -424,7 +424,8 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   `hand_spec` escolhe direção/curvatura (rebordo/chão, agarrada à parede, solta, punho). Mão por trás do tronco
   desenha-se antes do boneco, à frente depois.
 
-- **#023 o reflexo (`videos/023_reflexo.py`, 21/12/2026, TESTE)**: plano lateral a um lago, ecrã dividido pela
+- **#023 o reflexo (`videos/023_reflexo.py`, 21/12/2026, TESTE) — REJEITADO pelo dono ("não gostei nada desta
+  ideia"): não repetir este conceito (lago/reflexo, vidas divergentes no mesmo ecrã)**: plano lateral a um lago, ecrã dividido pela
   linha da água (y ~900): em cima o mundo real, em baixo o reflexo, que é OUTRO render (outro boneco, outros objetos,
   outra luz) virado ao contrário. Imagem limpa (sem texto, sem marca, sem nomes). X-COOL no 0: gancho 1,02 s (o
   reflexo atrasa-se e vira a cabeça), divergências nas batidas (ele corre / reflexo pára; sofá aparece; peso / 
