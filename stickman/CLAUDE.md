@@ -424,6 +424,27 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   `hand_spec` escolhe direção/curvatura (rebordo/chão, agarrada à parede, solta, punho). Mão por trás do tronco
   desenha-se antes do boneco, à frente depois.
 
+- **#023 o reflexo (`videos/023_reflexo.py`, 21/12/2026, TESTE)**: plano lateral a um lago, ecrã dividido pela
+  linha da água (y ~900): em cima o mundo real, em baixo o reflexo, que é OUTRO render (outro boneco, outros objetos,
+  outra luz) virado ao contrário. Imagem limpa (sem texto, sem marca, sem nomes). X-COOL no 0: gancho 1,02 s (o
+  reflexo atrasa-se e vira a cabeça), divergências nas batidas (ele corre / reflexo pára; sofá aparece; peso / 
+  despertador e snooze; livro / telemóvel que lhe ilumina a cara), céu de cima a clarear e o de baixo a escurecer,
+  ele sobe a encosta, vira-se e olha para a água, na pausa a mão do reflexo sai da água até ao tornozelo, no drop
+  (14,70) ele dá o passo, a mão fecha no ar e cai com salpico, e o reflexo volta a copiá-lo ao sol. 20 s, loop pela
+  fase da marcha (a cor do céu no fim é mais quente que no início). Rotação de 180° no drop não feita (ele ficaria de
+  cabeça para baixo e o loop obrigava a rodar de volta). Render 4 processos.
+  Peças novas reutilizáveis:
+  - `lib2/lake.py`: `Gait` (marcha/corrida em chão plano ou encosta `ground(x)`, cadência e passada por chaves,
+    pés com arco, braços em oposição; parar com s = n + 0,5 = dois pés no chão), `stand`, `sit` (sentado/afundado
+    num sofá), `World` (céu por paleta misturável, sol, estrelas, montanhas/colinas/pinheiros em profundidade,
+    margem com perfil e face de terra, juncos), `reflect` (compõe o mundo de baixo virado pela linha da água com
+    ondulação suave, tom azulado, reflexo mais fraco perto da câmara e brilhos), `boxes` (objetos em caixas 3D:
+    sofá), `eyes` (olhos pequenos quando a cara está para a câmara), `ring` (anéis na água), `Pads` (nenúfares).
+  - `lib2/hands.py`: `hand_parts`/`draw_hand` do #022 v7 partilhados (aceitam `wrist=` e cor do contorno).
+  Lições: a altura da encosta está limitada porque o reflexo dele lá em cima tem de caber acima dos 18% de baixo
+  (`HILL` 0,42 m com câmara a 7,4 m); a câmara segue alvo + velocidade x 2/omega (fica ao centro e não arranca antes
+  dele); objetos ligados à água (a mão) fixam-se no mundo, não no ecrã.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
