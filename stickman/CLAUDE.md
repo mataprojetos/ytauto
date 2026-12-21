@@ -446,6 +446,31 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (`HILL` 0,42 m com câmara a 7,4 m); a câmara segue alvo + velocidade x 2/omega (fica ao centro e não arranca antes
   dele); objetos ligados à água (a mão) fixam-se no mundo, não no ecrã.
 
+- **#024 the herd (`videos/024_herd.py`, 21/12/2026)**: **câmara NOVA de cima** (quase zenital, ~60° para baixo,
+  um só plano contínuo). Manada de bonecos cinzentos a marchar em sincronia (1 passo por batida) numa estrada reta;
+  YOU (branco) e BRO (branco + **boné vermelho virado para trás**, `topdown.cap`) param no meio dela (0,29 s), batem
+  os punhos (2,45), saem para a erva (alguns da manada viram a cabeça, apontam e riem). Ordem (mudada para a
+  garagem que cresce ser a da desistência): porta "INVESTORS" que abre para fora e bate (7,49) → dormir à chuva
+  num cartão à porta da garagem → garagem (corte sem telhado) com portátil e lâmpada → luzes apagam-se (12,53),
+  YOU senta-se no chão, BRO estende a mão na pausa (13,4–14,4) e puxa-o no 14,4 → drop 14,69: a garagem dispara
+  até arranha-céus "OFFROAD" (logótipo no telhado e na fachada) com eles no telhado, a câmara sobe com eles e
+  recua; a estrada da manada passa a acabar na porta deles (troca escondida pelo clarão do drop). Fim: punho com
+  punho no topo (21,17) e corte seco 21,89. Imagem limpa (só rótulos em objetos). X-COOL no 0. 21,9 s, render
+  4 processos ~2 min. Entrega: final com efeitos mínimos (passos da manada num só som contínuo, porta, chuva,
+  acorde + impacto no drop), muda e pré-visualização.
+  Peça nova reutilizável `lib2/topdown.py`: `TopCam` (rumo + inclinação, funciona quase a pique, `pxs`
+  vetorizado, `rays`, recorte no plano próximo `clip`/`poly`), `ground_coords` (chão em numpy por raios a meia
+  resolução: textura de erva/estrada e mapa de luz), `Track` (marcha por chaves de posição e rumo, pés assentes,
+  mistura com pose de pé ao parar), `walk_local` + `transform` (manada em sincronia: 1 `solve` por frame copiado
+  para centenas), `draw_crowd_member` (LOD: silhueta quando pequeno), `cap`, `plane_text` (texto pintado em
+  telhados/paredes), `Box` (faces visíveis sombreadas, `in_front` para ordenar bonecos/caixas), `Rain` (riscos 3D
+  que fogem do nadir + `splashes` na camada do chão) e `light_map` (ambiente × luzes pontuais no chão: dia →
+  noite → luzes apagadas → dourado). No script: encontrões simulados antes do render (molas + repulsão, igual em
+  todos os processos), ordenação topológica caixas/bonecos (`order_draw`).
+  Lições: com câmara por trás e por cima, a parede da frente de uma casa tapa uma faixa atrás dela: pôr a ação
+  ≥1,5 m para dentro; bonecos de perfil para a câmara leem-se melhor (mão estendida, puxão); em grande plano
+  geral do prédio os dois ficam pequenos: acabar com a câmara a aproximar-se deles no telhado.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
