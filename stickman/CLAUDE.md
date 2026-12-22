@@ -474,6 +474,17 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   "fica tudo dentro do mesmo plano". Prefere **ambientes diferentes** (várias cenas/cortes, não um só plano
   contínuo) e **uma história melhor contada**, sem ficar presa a segundos predefinidos (o ritmo segue a história,
   não uma grelha de tempos imposta). Não repetir: vista de cima quase zenital, cenário de caixas cinzentas lisas.
+  **v2 (22/12/2026)**: história em **9 cenas com cortes** e um plano de cinema por cena; **ambientes escuros em
+  cinzento** (escolha do dono) e bonecos brancos desenhados DEPOIS do mapa de luz (ficam brancos sobre o escuro).
+  Abre com a imagem dos **dois caminhos** (pedido do dono): estrada larga para a direita com a manada e a cidade
+  cinzenta, trilho estreito para a esquerda até uma garagem com luz, placa EASY/HARD. Depois: garagem (noites, quadro
+  "OFFROAD" com seta, relógio a rodar, chávenas a somar) · 3 portas de vidro a bater na cara (a 3.ª com CLOSED) ·
+  paragem de autocarro à chuva e carro a salpicá-los · apagão (lâmpada estala, portátil apaga) · YOU no chão, BRO
+  entra no luar e estende a mão no quase-silêncio · drop 20,97: puxa-o e a garagem cresce até torre OFFROAD ao
+  amanhecer · mini-break: os dois caminhos outra vez, a manada vai pelo trilho até à torre deles · telhado ao
+  nascer do sol, punho com punho 32,58, corte 33,97. **Stakillaz no 0** (mudança: a história pedia mais tempo
+  antes do drop). Script em classes `Shot` (câmara, chão numpy, céu em degradê, ambiente com névoa, luzes em ecrã,
+  bonecos, primeiro plano); a v1 ficou em `videos/024_herd_v1.py`.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
