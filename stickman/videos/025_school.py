@@ -616,7 +616,7 @@ def side_chairs(ctx, cam, skip=()):
 FPS = 30
 DUR = 39.36                     # a Stakillaz acaba aos 39,36 s: corte seco no fim da faixa
 NF = int(round(DUR * FPS))
-VER = "025_school_v1"
+VER = "025_school_v2"
 MUSIC = os.path.join(ROOT, "music", "stakillaz.mp3")
 BPM = 129.2
 PER = 60 / BPM
@@ -1979,14 +1979,17 @@ S9_CAM = CamTrack([(23.6, v(0.0, 1.38, -1.05), v(0.0, 1.16, 4.0), 50.0),
                    (T_FREEZE, v(0.0, 1.38, -1.25), v(0.0, 1.16, 4.0), 50.0)])
 
 
-def shot9(t, frozen_ok=True):
+def shot9(t, frozen_ok=True, cam=None, bob=None, tint=True):
     te = min(t, T_FREEZE) if frozen_ok else t
     surf, ctx = new_surface()
-    cam = S9_CAM(te)
+    cam = cam or S9_CAM(te)
     boardroom(ctx, cam)
     side_chairs(ctx, cam, skip=((-1.05, 2.2), (1.05, 2.2)))
     S.office_chair(ctx, cam, 0.0, CHAIR_Z, PI, col=(0.10, 0.10, 0.12), back_h=1.0)
     qs = [(tr(te), o, n) for tr, o, n in S9_TRACKS]
+    if bob is not None:
+        for q, o, n in qs:
+            q["handR"] = q["handR"] + bob
     for q, o, n in qs:
         fig(ctx, cam, n, q, o, only="legs")
     table_long(ctx, cam)
@@ -1998,7 +2001,7 @@ def shot9(t, frozen_ok=True):
         fig(ctx, cam, n, q, o, only="upper")
     S.light_mul(ctx, W, H, [(540, 800, 1000, (0.15, 0.14, 0.10), 1.0)], (0.90, 0.90, 0.92))
     S.vignette(ctx, W, H, 0.35)
-    if frozen_ok and t >= T_FREEZE:
+    if tint and frozen_ok and t >= T_FREEZE:
         # imagem congelada: flash branco curto e cor um pouco lavada (como uma fotografia)
         fl = math.exp(-(t - T_FREEZE) / 0.07)
         ctx.set_source_rgba(1, 1, 1, 0.12 + 0.55 * fl)
@@ -2288,17 +2291,22 @@ def shot12(t):
 
 
 # ================================================================ S13 · 35–39,36 s · quarto de hospital
-S13_T = (35.00, 37.40)
-S13B_T = (37.40, DUR + 0.1)
+S13_T = (35.00, 37.15)
+S13B_T = (37.15, DUR + 0.1)      # aperto no hospital -> funde com o da sala de reuniões e acaba lá
 T_MASK0, T_MASK1 = 36.25, 36.60
 T_WIDE = 36.62
-T_SHAKE = 37.95
+T_SHAKE = 37.70
 HS13 = v(-0.56, 1.18, 2.15)
-INSERT = (38.20, 38.55)
+DISS = (38.00, 38.35)            # fusão hospital -> sala de reuniões (as mãos no mesmo ponto do ecrã)
+
+
+def shake_bob(t):
+    """Abanar do aperto de mão (igual nas duas cenas, para a fusão não saltar)."""
+    return v(0, 0.025 * math.sin(2 * PI * 2.2 * (t - T_SHAKE)) * bump(t, T_SHAKE, T_SHAKE + 0.1, 38.95, 39.25), 0)
 
 
 def patient_pose(t, top):
-    reach = ramp(t, 37.45, T_SHAKE)
+    reach = ramp(t, 37.20, T_SHAKE)
     q = dict(pel=v(0.0, top + 0.10, 2.55), yaw=PI - 0.35 * reach, lean=-0.62 + 0.20 * reach, roll=0.0,
              head=0.35 - 0.10 * ramp(t, 35.6, 36.0) - 0.08 * ramp(t, T_WIDE, T_WIDE + 0.15) + 0.10 * reach)
     q["head_yaw"] = -0.30 * ramp(t, 35.85, 36.25) + 0.10 * reach
@@ -2306,7 +2314,7 @@ def patient_pose(t, top):
         q["foot" + side] = v(0.11 * sg * -1, top + 0.06, 1.72)      # pernas esticadas debaixo do cobertor
         q["knee_t" + side] = v(0.11 * sg * -1, top + 0.40, 2.1)
     rest = v(-0.22, top + 0.34, 2.20)
-    bobv = v(0, 0.025 * math.sin(2 * PI * 2.2 * (t - T_SHAKE)) * bump(t, T_SHAKE, T_SHAKE + 0.1, 38.6, 38.9), 0)
+    bobv = shake_bob(t)
     q["handR"] = rest + (HS13 + v(0.012, 0, 0) - rest) * reach + bobv
     q["handL"] = v(0.10, top + 0.30, 2.10)
     return q
@@ -2315,7 +2323,7 @@ def patient_pose(t, top):
 def doctor13_pose(t):
     q = stand(-1.00, 2.75, PI / 2 + 0.35, lean=0.08, head=0.12)
     f, r = r3d.basis(q["yaw"])
-    q["lean"] = 0.08 + 0.12 * ramp(t, 37.5, T_SHAKE)
+    q["lean"] = 0.08 + 0.12 * ramp(t, 37.25, T_SHAKE)
     q["handL"] = shoulder(q, "L") + v(0, -0.55, 0) + f * 0.05
     J = D.solve(norm_pose(q))
     chin = J["head"] + J["hf"] * 0.10 + v(0, -0.08, 0) + r * 0.06
@@ -2323,13 +2331,13 @@ def doctor13_pose(t):
     side = hang(q, "R")
     k1 = ramp(t, 36.0, T_MASK0)
     k2 = ramp(t, T_MASK0, T_MASK1)
-    k3 = ramp(t, 36.95, 37.3)
+    k3 = ramp(t, 36.80, 37.10)
     hr = swing(q, "R", side, chin, k1, ctrl=0.40)
     hr = hr + (low - hr) * k2
     if k3 > 0:
         hr = swing(q, "R", low, side, k3, ctrl=0.35)
-    reach = ramp(t, 37.55, T_SHAKE)
-    bobv = v(0, 0.025 * math.sin(2 * PI * 2.2 * (t - T_SHAKE)) * bump(t, T_SHAKE, T_SHAKE + 0.1, 38.6, 38.9), 0)
+    reach = ramp(t, 37.25, T_SHAKE)
+    bobv = shake_bob(t)
     q["handR"] = hr + (HS13 - v(0.012, 0, 0) - hr) * reach + bobv
     return q, k2
 
@@ -2357,7 +2365,7 @@ def hosp_room_anim(cam, t):
     q2, mk = doctor13_pose(t)
     J = D.solve(norm_pose(q))
     J2 = D.solve(norm_pose(q2))
-    eyes = "closed" if t < 35.58 else ("wide" if t > T_WIDE and t < 37.6 else "open")
+    eyes = "closed" if t < 35.58 else ("wide" if t > T_WIDE and t < 37.35 else "open")
     look_ent = r3d.norm(r3d.norm(J2["head"] - J["head"]) + r3d.norm(cam.pos - J["head"]) * 0.8)
     fig(ctx, cam, "ent", q, ENT_GOWN, eyes=eyes, look=look_ent if t > 35.9 else None)
     S.box(ctx, cam, -0.47, 0.47, top - 0.02, top + 0.26, 1.02, 2.62, (0.62, 0.78, 0.90), lw=1.6)
@@ -2369,8 +2377,8 @@ def hosp_room_anim(cam, t):
     ctx.stroke()
     fig(ctx, cam, "ent", q, ENT_GOWN, only="arms")
     fig(ctx, cam, "doc", q2, dict(DOC_COAT_TIE, mask=mk), look=r3d.norm(J["head"] - J2["head"]))
-    if T_WIDE < t < 37.5:
-        a = ramp(t, T_WIDE, T_WIDE + 0.08) * (1 - ramp(t, 37.1, 37.4))
+    if T_WIDE < t < 37.3:
+        a = ramp(t, T_WIDE, T_WIDE + 0.08) * (1 - ramp(t, 37.0, 37.2))
         s = 0.7 + 0.3 * ramp(t, T_WIDE, T_WIDE + 0.12)
         hc = J["head"] + v(0, r3d.HEAD_R * 1.3, 0)
         x, y = cam.px(hc)
@@ -2390,9 +2398,36 @@ def hosp_room_anim(cam, t):
 
 
 S13_CAM = CamTrack([(35.0, v(-0.15, 1.55, -1.95), v(-0.40, 1.22, 2.6), 46.0),
-                    (37.4, v(-0.20, 1.50, -1.45), v(-0.42, 1.24, 2.6), 46.0)])
-S13B_CAM = CamTrack([(37.4, v(-0.45, 1.32, -0.85), v(-0.48, 1.20, 2.4), 44.0),
-                     (DUR, v(-0.45, 1.30, -0.50), v(-0.48, 1.20, 2.4), 44.0)])
+                    (37.15, v(-0.20, 1.50, -1.50), v(-0.42, 1.24, 2.6), 46.0)])
+S13B_CAM = CamTrack([(37.15, v(-0.45, 1.32, -0.85), v(-0.48, 1.20, 2.4), 44.0),
+                     (DISS[1], v(-0.45, 1.31, -0.62), v(-0.48, 1.20, 2.4), 44.0)])
+
+
+def _matched_board_cam(push=0.0):
+    """Câmara da sala de reuniões com as mãos do aperto (HS9) no MESMO ponto do ecrã e do mesmo tamanho que as do
+    hospital (HS13) no início da fusão; push (0..1) aproxima na direção das mãos. Devolve (posição, alvo, campo)."""
+    ch = S13B_CAM(DISS[0])
+    px, py = ch.px(HS13)
+    depth = ch.focal / ch.scale(HS13)
+    fwd = r3d.norm(v(0.0, 1.16, 4.0) - v(0.0, 1.38, -1.25))        # a mesma direção do plano 9
+    rgt = r3d.norm(np.cross(v(0, 1, 0), fwd))
+    up = np.cross(fwd, rgt)
+    d = depth * (1 - 0.14 * push)
+    pos = HS9 - fwd * d
+    pos = pos - rgt * ((px - W / 2) * d / ch.focal) + up * ((py - H / 2) * d / ch.focal)
+    return pos, pos + fwd * 5.0, 44.0
+
+
+_BOARD_A = _matched_board_cam(0.0)
+_BOARD_B = (v(0.0, 2.10, -1.85), v(0.0, 1.30, 4.0), 50.0)       # mais alto: o logótipo fica por cima dos dois
+
+
+def board_end_cam(t):
+    """Depois da fusão a câmara recua devagar até ver os dois inteiros com o logótipo entre eles (o final respira)."""
+    k = ramp(t, DISS[1] - 0.05, DUR - 0.10)
+    pa, ga, fa = _BOARD_A
+    pb, gb, fb = _BOARD_B
+    return S.look(lerpv(pa, pb, k), lerpv(ga, gb, k), fov=fa + (fb - fa) * k)
 
 
 def shot13(t):
@@ -2400,22 +2435,29 @@ def shot13(t):
 
 
 def shot13b(t):
-    if INSERT[0] + 0.05 <= t < INSERT[1] - 0.10:
-        return shot9(T_FREEZE + 0.3)       # a memória: o aperto de mão do plano 9, congelado
-    surf = hosp_room_anim(S13B_CAM(t), t)
-    w = bump(t, INSERT[0], INSERT[0] + 0.05, INSERT[1] - 0.10, INSERT[1])
-    if w > 0:
-        ctx = cairo.Context(surf)
-        ctx.set_source_rgba(1, 1, 1, w)
+    """Aperto de mão no hospital -> funde (0,35 s) com o aperto da sala de reuniões e o vídeo acaba lá."""
+    if t < DISS[0]:
+        return hosp_room_anim(S13B_CAM(t), t)
+    board = shot9(T_FREEZE, cam=board_end_cam(t), bob=shake_bob(t), tint=False)
+    if t >= DISS[1]:
+        return board
+    hosp = hosp_room_anim(S13B_CAM(t), t)
+    k = ramp(t, DISS[0], DISS[1])
+    ctx = cairo.Context(hosp)
+    ctx.set_source_surface(board, 0, 0)
+    ctx.paint_with_alpha(k)
+    g = 0.30 * math.sin(PI * k)                      # brilho suave a meio da fusão (memória)
+    if g > 0:
+        ctx.set_source_rgba(1, 0.98, 0.94, g)
         ctx.paint()
-    return surf
+    return hosp
 
 
 # ================================================================ montagem
 SHOTS = [(S1_T, shot1), (S2_T, shot2), (S3_T, shot3), (S3B_T, shot3b), (S4_T, shot4), (S4B_T, shot4b),
          (S5_T, shot5), (S6_T, shot6), (S7_T, shot7), (S8_T, shot8), (S9_T, shot9), (S10_T, shot10),
          (S11_T, shot11), (S12_T, shot12), (S13_T, shot13), (S13B_T, shot13b)]
-CUTS = [a for (a, b), _ in SHOTS] + [T_CUT_B, INSERT[0] + 0.05, INSERT[1] - 0.10]
+CUTS = [a for (a, b), _ in SHOTS] + [T_CUT_B, DISS[0], DISS[1]]
 
 
 def shot_at(t):
@@ -2428,7 +2470,7 @@ def shot_at(t):
 def punch(t):
     """Zoom-murro ao ritmo: quase nada antes do drop, forte no drop, médio depois; nada no congelado nem no negro."""
     if t < 0.2 or (17.0 <= t < DROP) or (T_FREEZE <= t < S10_T[0]) or (32.9 <= t < 35.55) or \
-            (INSERT[0] <= t < INSERT[1]):
+            (DISS[0] <= t < DISS[1]):
         return 1.0
     k = math.floor((t - B0) / PER)
     tb = B(k)
@@ -2545,11 +2587,12 @@ def make_sfx(path):
     tb = np.arange(bm) / SR
     beep = (np.sin(2 * np.pi * 980 * tb) * np.minimum(1, tb / 0.004) * np.minimum(1, (0.11 - tb) / 0.01)).astype(np.float32)
     tk, k = ECG_T0, 0
-    while tk < DUR:
+    while tk < DISS[0]:
         mix.add(beep, tk, gain_db=-20 if k == 0 else -26)
         tk += ECG_PER
         k += 1
-    mix.add(sfx._band(noise(0.35), 400, 5000, 2) * env(int(0.35 * SR), 0.05, 0.10), INSERT[0], gain_db=-26)
+    mix.add(sfx._band(noise(0.6), 300, 4000, 2) * np.sin(np.linspace(0, np.pi, int(0.6 * SR))).astype(np.float32),
+            DISS[0] - 0.1, gain_db=-27)
     sfx.write_wav(path, mix.render(peak_db=-3.0))
 
 
@@ -2648,7 +2691,8 @@ PLANS = [("1", 1.05, "0–2,5 s · quartos: as cartas"), ("2", 4.6, "2,5–6 s �
          ("8b", 22.2, "21,6–23,6 s · o contrato desliza, ele assina"), ("9", 24.4, "24,2–24,7 s · aperto congelado"),
          ("10", 26.8, "24,7–28 s · vestiário: bata e estetoscópio"), ("11", 29.2, "28–30,9 s · sai ao telemóvel"),
          ("11b", 33.3, "30,9–33,95 s · passadeira, faróis"), ("12", 34.4, "33,95–35 s · negro + bip"),
-         ("13", 36.8, "35–37,4 s · tira a máscara: é ele"), ("13b", 38.7, "37,4–39,36 s · o mesmo aperto do 9")]
+         ("13", 36.8, "35–37,15 s · tira a máscara: é ele"), ("13b", 37.85, "37,15–38 s · o aperto de mão no hospital"),
+         ("14", 38.9, "38–39,36 s · funde com o aperto da sala de reuniões e acaba lá")]
 
 
 def sheet(frames, cols=6):

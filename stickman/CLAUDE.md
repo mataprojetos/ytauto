@@ -528,6 +528,10 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (3) caminhos das mãos não podem atravessar mesas: chaves intermédias por cima da borda; (4) verificar alcances
   (braço 0,57 m) antes de animar: aperto de mão por cima de uma mesa larga e mãos na mesa a partir de uma cadeira
   afastada não chegam.
+  **v2 (pedido do dono)**: o final já não volta ao hospital depois de um flash: o aperto de mão do hospital **funde**
+  (0,35 s) com o da sala de reuniões e **acaba lá** (~1 s, câmara a recuar e a subir até o logótipo ficar por cima).
+  Fusão "de correspondência": a câmara de chegada é calculada para pôr as mãos no mesmo pixel e com a mesma escala
+  (`_matched_board_cam`) e o abanar das mãos é a mesma função nas duas cenas (`shake_bob`).
   Lições: em 9:16 a câmara de um plano geral numa sala tem de estar por trás/acima do personagem a olhar ao longo
   da sala (de lado ele sai do quadro); reflexo no vidro (`mirror_z`) resolve "de costas mas com a gravata à vista".
 

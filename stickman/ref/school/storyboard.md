@@ -83,3 +83,10 @@ próprio vídeo, por isso coincide sempre com ele. Diferenças em relação aos 
   de 0,2 s do plano 9 congelado (38,25–38,45 s).
 Verificação do movimento (`--check`): maior deslocamento de uma articulação entre frames seguidos ~0,2 m e só em
 gestos rápidos verdadeiros (salto, barretes, cadeira a rodar); nenhum pé longe do alvo (>3,5 cm).
+
+## v2 (22/12/2026, pedido do dono: "o corte está muito rápido, pode acabar na sala de reuniões")
+O flash de 0,2 s do plano 9 saiu. Agora: revelação da máscara 35–37,15 s · aperto de mão no hospital 37,15–38,0 s
+(contacto aos 37,70) · **fusão de 0,35 s** (38,0–38,35) com o aperto da sala de reuniões, com as mãos no MESMO ponto
+do ecrã e do mesmo tamanho (câmara calculada a partir da do hospital) e o abanar das mãos em sincronia nas duas cenas
+· **acaba na sala de reuniões** (~1 s): a câmara recua e sobe devagar até os dois ficarem inteiros com o logótipo
+MERIDIAN HOSPITAL por cima; corte seco no fim da faixa (39,36 s). Os bips do monitor param na fusão.
