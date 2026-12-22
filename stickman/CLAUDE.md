@@ -565,6 +565,21 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   sair da multidão de sprites em TODOS os frames, senão aparece cinzento; (4) bonecos colados à câmara escondem-se
   com `skip` por profundidade.
 
+  **v2 (22/12/2026) — o dono rejeitou a v1 ("que raio de vídeos são estes? QUERO UMA CÓPIA IGUAL")**: quando o dono
+  pede um vídeo "igual" a uma referência, é CÓPIA PLANO A PLANO: mesmos tempos ao segundo, mesmos ângulos e distâncias
+  de câmara, mesmas ações e cenários (ex.: o degrau da referência tem ~1,25 m, a queda é no chão, a cadeia é feita de
+  pares e degraus), sem inventar história nem mudar o ritmo; só se troca a marca deles (aqui: sem @SimplyWordless e sem o
+  balão-logótipo, o avião de papel fica a planar). Método: (1) tirar a referência a 4 fps em folhas e escrever o mapa
+  de momentos; (2) para cada plano, comparar lado a lado com o recorte que o telemóvel mostra (o centro 888 px de
+  largura do nosso 1080, porque o ecrã do telemóvel é mais estreito que 9:16) — ferramenta `cmp.py` (nós | ref. no
+  mesmo segundo) — e acertar câmara (distância, altura, inclinação, campo) até o tamanho e a posição das personagens
+  coincidirem; (3) só depois render. No script v2: `Seg` (mini-cena com câmara, atores com `PoseTrack`, degraus,
+  multidão à volta a vaguear em 8 grupos de rumo, vendas soltas e no chão), poses `ps_stand/ps_kneel/ps_lunge/
+  ps_squat/ps_lie_reach`, `free_pair` (receita de um libertador a tirar a venda a uma vítima de pé/agachada/de joelhos)
+  e o bloco visto de cima com o triângulo branco (`BLOCK_TW`). Lição: na referência as câmaras estão LONGE e altas
+  (teleobjetiva ~30°, a olhar um pouco para baixo, a multidão a encher o fundo); as nossas primeiras tentativas
+  estavam sempre perto e baixas demais.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo

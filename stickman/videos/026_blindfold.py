@@ -35,7 +35,7 @@ PI = math.pi
 FPS = 30
 DUR = 60.0
 NF = int(round(DUR * FPS))
-VER = "026_blindfold_v1"
+VER = "026_blindfold_v2"
 MUSIC = os.path.join(ROOT, "music", "x_cool_ultra_slowed.mp3")
 DROP = 21.595
 PER = 60 / 112.35
@@ -74,7 +74,7 @@ def horizon_y(cam):
     return cam.px(cam.pos + f * 1e4)[1]
 
 
-def sky(ctx, cam, t, glow=0.0, col_top=(0.06, 0.06, 0.08), col_hor=(0.150, 0.152, 0.185)):
+def sky(ctx, cam, t, glow=0.0, col_top=(0.055, 0.055, 0.07), col_hor=(0.105, 0.105, 0.13)):
     hy = horizon_y(cam)
     g = cairo.LinearGradient(0, hy - 1300, 0, hy + 40)
     g.add_color_stop_rgb(0, *col_top)
@@ -84,8 +84,8 @@ def sky(ctx, cam, t, glow=0.0, col_top=(0.06, 0.06, 0.08), col_hor=(0.150, 0.152
 
 
 _RNG = np.random.default_rng(26)
-SKY_BLD = [(_RNG.uniform(-300, 300), _RNG.uniform(60, 160), _RNG.uniform(6, 22), _RNG.uniform(10, 60),
-            _RNG.uniform(5, 14)) for _ in range(260)]
+SKY_BLD = [(_RNG.uniform(-420, 420), _RNG.uniform(150, 260), _RNG.uniform(8, 26), _RNG.uniform(5, 30),
+            _RNG.uniform(6, 16)) for _ in range(170)]
 
 
 def skyline(ctx, cam, a=1.0):
@@ -100,8 +100,8 @@ def skyline(ctx, cam, a=1.0):
             blds.append((dep, x, zz, w, h, d))
     blds.sort(key=lambda b: -b[0])
     for dep, x, z, w, h, d in blds:
-        k = clamp((dep - 40) / 160)
-        col = mix((0.125, 0.125, 0.155), (0.085, 0.085, 0.11), 1 - k)
+        k = clamp((dep - 150) / 120)
+        col = mix((0.135, 0.135, 0.17), (0.175, 0.175, 0.215), k)
         # caixa vista pela câmara: só a silhueta (face projetada de um paralelepípedo)
         pts = [v(x - w / 2, 0, z - d / 2), v(x + w / 2, 0, z - d / 2), v(x + w / 2, 0, z + d / 2), v(x - w / 2, 0, z + d / 2)]
         P = [cam.px(p) for p in pts] + [cam.px(p + v(0, h, 0)) for p in pts]
@@ -120,7 +120,7 @@ def skyline(ctx, cam, a=1.0):
     hy = horizon_y(cam)
     g = cairo.LinearGradient(0, hy - 260, 0, hy + 30)
     g.add_color_stop_rgba(0, *FOG, 0.0)
-    g.add_color_stop_rgba(1, *FOG, 0.85 * a)
+    g.add_color_stop_rgba(1, *FOG, 0.35 * a)
     ctx.rectangle(0, hy - 260, W, 300)
     ctx.set_source(g)
     ctx.fill()
@@ -312,13 +312,13 @@ def idle(x, z, yaw, t, ph=0.0, head=0.10):
 
 
 # ================================================================ PLANO 1 (0 – 6,4 s): a fábrica das vendas
-S1_T = (0.0, 6.40)
-RANKS = [-3.0, -1.5, 0.0, 1.5, 3.0, 4.5]
-STEP_Z = 0.80
+S1_T = (0.0, 6.20)
+RANKS = [round(-6.3 + 0.9 * i, 2) for i in range(15)]   # filas lado a lado (0,0 = a do herói)
+STEP_Z = 0.70
 NJ = 70
 Y_UP = 3.05                    # garra recolhida (fundo da garra)
 RAIL_Y = 3.55
-T_P = 0.70                     # a garra do protagonista começa a descer
+T_P = 1.00                     # a garra do protagonista começa a descer (venda nos olhos ~3,6 s, como na ref.)
 BAND_Y = 0.925 + r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95 + r3d.HEAD_R * 1.05 * math.sin(math.radians(4))
 
 
@@ -326,7 +326,7 @@ def station_t0(k, j):
     """Início da descida da garra da estação (fila k, lugar j): onda do fundo para a frente."""
     if RANKS[k] == 0.0 and j == 0:
         return T_P
-    return T_P - 0.55 * j - 0.35 * abs(RANKS[k]) + 0.4
+    return T_P - 2.40 * j - 0.55 * abs(RANKS[k]) + 0.05 * (j % 3)
 
 
 def claw_state(t, t0):
@@ -385,28 +385,41 @@ def s1_cam(t):
 
 
 CAM1 = A.CamTrack([
-    (0.00, v(0.62, 1.35, -4.60), v(0.02, 1.85, 5.0), 54.0),
-    (0.70, v(0.58, 1.30, -4.10), v(0.00, 1.95, 4.0), 53.0),
-    (2.70, v(0.60, 1.20, -3.00), v(0.05, 2.15, 2.0), 52.0),
-    (3.40, v(0.50, 1.50, -2.40), v(0.00, 1.55, 0.6), 46.0),
-    (4.40, v(0.52, 1.50, -2.50), v(0.00, 1.50, 0.6), 47.0),
-    (5.30, v(0.65, 2.00, -3.60), v(0.05, 1.45, 3.0), 50.0),
-    (6.40, v(0.85, 2.90, -5.60), v(0.10, 1.20, 6.0), 52.0),
+    (0.00, v(-0.55, 1.70, -12.5), v(0.75, 1.25, 4.0), 30.0),
+    (0.30, v(-0.55, 1.70, -12.1), v(0.75, 1.25, 4.0), 30.0),
+    (0.55, v(0.75, 1.62, -2.60), v(0.45, 1.35, 4.0), 40.0),
+    (1.85, v(0.75, 1.62, -2.80), v(0.45, 1.35, 4.0), 40.0),
+    (2.10, v(-0.30, 1.65, -9.00), v(0.55, 1.40, 4.0), 30.0),
+    (2.95, v(-0.25, 1.62, -8.00), v(0.45, 1.45, 3.0), 30.0),
+    (3.40, v(0.10, 1.15, -3.40), v(0.00, 1.62, 1.0), 36.0),
+    (3.95, v(0.10, 1.18, -3.55), v(0.00, 1.58, 1.0), 36.0),
+    (4.65, v(0.05, 1.55, -6.60), v(0.10, 1.30, 2.0), 32.0),
+    (5.40, v(0.00, 1.75, -12.0), v(0.20, 1.15, 4.0), 30.0),
+    (6.20, v(0.00, 1.80, -13.8), v(0.20, 1.10, 5.0), 30.0),
 ])
 
 
 def s1_hero_pose(t):
-    p = idle(0.0, 0.0, LEFT, t, 0.0, head=0.10)
-    # sente a venda: mão direita à têmpora e volta (3,9 – 5,0 s)
-    k = ramp(t, 3.85, 4.25) * (1 - ramp(t, 4.75, 5.15))
+    """De perfil para a esquerda; vira-se para a câmara quando a garra chega (2,5–3,1 s); mão à venda 3,8–4,5 s."""
+    turn = ease(ramp(t, 2.45, 3.10))
+    yaw = LEFT + (-PI - LEFT) * turn
+    p = idle(0.0, 0.0, yaw, t, 0.0, head=0.10 - 0.35 * ramp(t, 2.2, 2.7) * (1 - ramp(t, 3.3, 3.7)))
+    f, r = r3d.basis(yaw)
+    up = v(0, 1, 0)
+    c = p["pel"] + v(0, r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95, 0)
+    # braços dobrados à frente do peito ao ver a garra (como na ref. 2,9 s)
+    kb = ramp(t, 2.55, 2.95) * (1 - ramp(t, 3.45, 3.75))
+    if kb > 0:
+        sl, sr = A.shoulder(p, "L"), A.shoulder(p, "R")
+        p["handL"] = A.lerpv(A.hang(p, "L"), sl + f * 0.28 - up * 0.10 - r * 0.02, kb)
+        p["handR"] = A.lerpv(A.hang(p, "R"), sr + f * 0.30 - up * 0.02 + r * 0.02, kb)
+    # sente a venda: mão direita à venda (3,8–4,5) e volta
+    k = ramp(t, 3.80, 4.15) * (1 - ramp(t, 4.45, 4.85))
     if k > 0:
-        f, r = r3d.basis(LEFT)
-        c = p["pel"] + v(0, r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95, 0)
-        tgt = c - r * 0.17 + f * 0.05 + v(0, 0.02, 0)        # lado esquerdo da cabeça (virado para a câmara)
-        rest = A.norm_pose(p)["handL"]
-        p["handL"] = A.swing(p, "L", rest, tgt, k, ctrl=0.30)
-        p["head"] = 0.10 + 0.12 * k
-        p["head_yaw"] = -0.25 * k
+        tgt = c + r * 0.17 + f * 0.06 + up * 0.03
+        rest = A.norm_pose(p)["handR"]
+        p["handR"] = A.swing(p, "R", rest, tgt, k, ctrl=0.30)
+        p["head"] = 0.10 + 0.10 * k
     return p
 
 
@@ -434,26 +447,30 @@ def shot1(t):
     extra = []
     # carris por cima (atrás de tudo o que está por baixo, desenhados primeiro)
     for x in RANKS:
-        rail(ctx, cam, x, t)
+        if abs(x) < 2.0:
+            rail(ctx, cam, x, t)
     # lâmpadas vermelhas (estações): brilham quando a garra está em baixo
     lamps = []
     for k, x in enumerate(RANKS):
+        if x != -0.9:
+            continue
         for j in range(0, 40):
             z = j * STEP_Z
-            t0 = station_t0(k, j)
-            u = t - t0
+            u = t - station_t0(2, j)
             act = ramp(u, 0.0, 0.3) * (1 - ramp(u, 3.0, 3.6))
-            lamps.append((x - 0.22, z, act))
+            lamps.append((x + 0.35, z, act))
     for (lx, lz, act) in sorted(lamps, key=lambda q: -cam.depth(v(q[0], RAIL_Y, q[1]))):
         p = v(lx, RAIL_Y - 0.02, lz)
         if cam.depth(p) < 0.3:
             continue
         on = 0.35 + 0.65 * act + 0.15 * beat_pulse(t)
-        sphere(ctx, cam, p, 0.10, mix((0.35, 0.05, 0.07), (1.0, 0.16, 0.16), on), lit=on)
-        glow3d(ctx, cam, p, 0.45 + 0.4 * act, 0.15 + 0.6 * act)
+        sphere(ctx, cam, p, 0.17, mix((0.45, 0.05, 0.07), (1.0, 0.16, 0.16), on), lit=on)
+        glow3d(ctx, cam, p, 0.60 + 0.4 * act, 0.30 + 0.6 * act)
     # garras recolhidas de quem já tem venda (carril)
     for k, x in enumerate(RANKS):
-        for j in range(0, 28):
+        if abs(x) > 1.0:
+            continue
+        for j in range(0, 14):
             z = j * STEP_Z
             t0 = station_t0(k, j)
             if any(a[0] == k and a[1] == j for a in active):
@@ -494,7 +511,7 @@ def shot1(t):
             def ah():
                 if held:
                     BF.draw_ring(c, cam, cen, v(0, 1, 0), rr, ref=hc, part="front")
-            person(c, cam, J, white=1.0 if hero else 0.0, band=band, t=t, fog=fog, after_head=ah)
+            person(c, cam, J, white=1.0 if hero else 0.0, band=band, t=t, fog=0.0 if hero else fog, after_head=ah)
             draw_fingers(c, cam, tips, True, cen)
         extra.append((dep, draw_station))
     cr.draw(ctx, t, full_px=260, extra=extra)
@@ -505,7 +522,7 @@ def shot1(t):
 
 # ================================================================ a manada (marcha em sincronia, 1 passo por batida)
 STRIDE = 0.62
-T_MARCH = 6.40                  # começa a marchar no corte para o plano 2
+T_MARCH = 6.20                  # começa a marchar no corte para o plano 2
 T_HALT = None                   # calculado: pára (dois pés assentes) quando a música cai
 GX, GZ = 0.85, 0.85             # espaçamento da grelha
 COLS = np.arange(-70, 71)
@@ -587,15 +604,16 @@ def world_pose(pl, yaw, off):
 
 
 # ================================================================ PLANO 2 (6,4 – 12,6 s): a marcha e o plano geral
-S2_T = (6.40, 12.60)
+S2_T = (6.20, 12.10)
 CAM2 = A.CamTrack([           # coordenadas relativas ao herói (que anda com a manada)
-    (6.40, v(0.45, 1.70, -2.70), v(-0.30, 1.25, 1.2), 50.0),
-    (7.70, v(0.70, 2.30, -4.20), v(-0.30, 1.05, 1.6), 50.0),
-    (8.70, v(1.50, 6.50, -11.0), v(-0.80, 0.30, 4.0), 50.0),
-    (9.60, v(1.60, 10.0, -15.5), v(-1.20, 0.00, 7.0), 50.0),
-    (10.60, v(1.20, 10.6, -16.0), v(-1.40, 0.00, 7.5), 49.0),
-    (11.50, v(0.80, 3.20, -5.80), v(-0.40, 0.90, 1.6), 49.0),
-    (12.60, v(0.45, 1.75, -2.80), v(-0.30, 1.20, 1.2), 48.0),
+    (6.20, v(0.60, 1.75, -14.0), v(0.05, 0.75, 4.0), 30.0),
+    (7.90, v(0.80, 1.95, -17.5), v(0.05, 0.75, 4.0), 30.0),
+    (8.40, v(2.50, 7.00, -21.0), v(0.00, 0.20, 6.0), 32.0),
+    (9.10, v(6.00, 26.0, -20.0), v(-1.00, 0.00, 8.0), 34.0),
+    (9.90, v(5.50, 26.5, -20.5), v(-1.20, 0.00, 8.0), 34.0),
+    (10.40, v(2.50, 7.00, -20.0), v(0.00, 0.20, 6.0), 32.0),
+    (11.10, v(0.80, 1.90, -16.0), v(0.05, 0.75, 4.0), 30.0),
+    (12.10, v(0.60, 1.75, -13.0), v(0.05, 0.80, 4.0), 30.0),
 ])
 
 
@@ -624,10 +642,28 @@ def draw_army(ctx, cam, t, extra=(), skip=None, white=None, full_px=230, hero=Tr
             if hero_cb:
                 hero_cb(c, Jh)
             else:
-                person(c, cam, Jh, white=1.0, band=band, t=t, fog=cr.fog(dep))
+                person(c, cam, Jh, white=1.0, band=band, t=t, fog=0.25 * cr.fog(dep))
         ex.append((dep, fn))
     cr.draw(ctx, t, full_px=full_px, extra=ex, skip=hero_skip)
     return cr
+
+
+def cliff(ctx, cam, z=-0.75, depth=9.0):
+    """A manada marcha num planalto: à frente dela o chão cai (face escura), como na referência."""
+    pts = [v(-400, 0.0, z), v(400, 0.0, z), v(400, -depth, z), v(-400, -depth, z)]
+    if td.poly(ctx, cam, pts):
+        a, b = cam.px(v(0, 0.0, z)), cam.px(v(0, -depth, z))
+        g = cairo.LinearGradient(0, a[1], 0, b[1])
+        g.add_color_stop_rgb(0, 0.13, 0.13, 0.16)
+        g.add_color_stop_rgb(1, 0.04, 0.04, 0.05)
+        ctx.set_source(g)
+        ctx.fill()
+    a, b = cam.px(v(-400, 0.0, z)), cam.px(v(400, 0.0, z))
+    ctx.move_to(*a)
+    ctx.line_to(*b)
+    ctx.set_source_rgba(0.6, 0.62, 0.75, 0.25)
+    ctx.set_line_width(2.0)
+    ctx.stroke()
 
 
 def shot2(t):
@@ -639,6 +675,7 @@ def shot2(t):
     sky(ctx, cam, t)
     skyline(ctx, cam)
     floor(ctx, cam, tile=1.0, reach=50)
+    cliff(ctx, cam)
     draw_army(ctx, cam, t)
     embers(ctx, t, 0.6, drift=(c[0] * 40, 0))
     vignette(ctx, 0.5)
@@ -1958,9 +1995,13 @@ def punch(t):
 
 def render_frame(t):
     CUR_T[0] = t
-    _, fn = shot_at(t)
-    surf = fn(t)
-    if DROP <= t < DROP + 0.15:
+    seg = next((sg for sg in globals().get("V2_SEGS", []) if sg.t0 <= t < sg.t1), None)
+    if seg is not None:
+        surf = draw_seg(seg, t)
+    else:
+        _, fn = shot_at(t)
+        surf = fn(t)
+    if globals().get("DROP_FLASH", True) and DROP <= t < DROP + 0.15:
         ctx = cairo.Context(surf)
         ctx.set_source_rgba(1, 1, 1, 0.42 * math.exp(-(t - DROP) / 0.05))
         ctx.paint()
@@ -2272,6 +2313,860 @@ def main():
         encode_all(a.procs, int(round(t0 * FPS)), int(round(t1 * FPS)), tag="026_blindfold_teste")
         return
     encode_all(a.procs)
+
+
+# ######################################################################################################
+# v2 — CÓPIA PLANO A PLANO DA REFERÊNCIA (pedido do dono: "uma cópia igual"). Tempos = tempos da referência.
+# ######################################################################################################
+RIGHT = PI / 2           # virado para +x (direita do ecrã com a câmara a olhar para +z)
+
+
+def _fr(yaw):
+    return r3d.basis(yaw)
+
+
+def ps_stand(x, z, yaw, head=0.05, lean=0.02, hip=0.925, stance=0.0, hands=None, head_yaw=0.0, y0=0.0):
+    p = A.stand(x, z, yaw, hip=hip + y0, head=head, lean=lean, stance=stance)
+    if y0:
+        p["footL"] = p["footL"] + v(0, y0, 0)
+        p["footR"] = p["footR"] + v(0, y0, 0)
+        p["handL"] = p["handL"] + v(0, y0, 0)
+        p["handR"] = p["handR"] + v(0, y0, 0)
+    p["head_yaw"] = head_yaw
+    if hands:
+        p.update(hands)
+    return A.norm_pose(p)
+
+
+def ps_kneel(x, z, yaw, lean=0.05, head=0.05, hands=None, y0=0.0, upright=1.0):
+    """De joelhos (os dois), canelas para trás."""
+    f, r = _fr(yaw)
+    c = v(x, y0, z)
+    kL, kR = c - r * 0.11 + v(0, 0.05, 0), c + r * 0.11 + v(0, 0.05, 0)
+    pel = c - f * 0.02 + v(0, 0.05 + 0.44 * upright + 0.30 * (1 - upright), 0) - f * 0.18 * (1 - upright)
+    p = dict(pel=pel, yaw=yaw, lean=lean, head=head, footL=kL - f * 0.42 + v(0, 0.02, 0),
+             footR=kR - f * 0.42 + v(0, 0.02, 0), knee_tL=kL, knee_tR=kR)
+    p["handL"] = A.hang(dict(pel=pel, yaw=yaw, lean=lean), "L", fwd=0.10, down=0.50)
+    p["handR"] = A.hang(dict(pel=pel, yaw=yaw, lean=lean), "R", fwd=0.10, down=0.50)
+    if hands:
+        p.update(hands)
+    return A.norm_pose(p)
+
+
+def ps_lunge(x, z, yaw, front="R", lean=0.15, head=0.05, hands=None, y0=0.0):
+    """Um joelho no chão e o outro pé à frente."""
+    f, r = _fr(yaw)
+    c = v(x, y0, z)
+    sgf = 1 if front == "R" else -1
+    ff = c + f * 0.30 + r * (0.12 * sgf) + v(0, 0.07, 0)
+    kb = c - f * 0.12 - r * (0.11 * sgf) + v(0, 0.05, 0)
+    pel = c - f * 0.08 + v(0, 0.52, 0)
+    p = dict(pel=pel, yaw=yaw, lean=lean, head=head)
+    p["foot" + front] = ff
+    p["knee_t" + front] = ff + v(0, 0.45, 0) - f * 0.02
+    other = "L" if front == "R" else "R"
+    p["foot" + other] = kb - f * 0.42 + v(0, 0.02, 0)
+    p["knee_t" + other] = kb
+    p["handL"] = A.hang(dict(pel=pel, yaw=yaw, lean=lean), "L", fwd=0.15, down=0.50)
+    p["handR"] = A.hang(dict(pel=pel, yaw=yaw, lean=lean), "R", fwd=0.15, down=0.50)
+    if hands:
+        p.update(hands)
+    return A.norm_pose(p)
+
+
+def ps_squat(x, z, yaw, lean=0.45, head=0.0, hands=None, y0=0.0, depth=1.0):
+    f, r = _fr(yaw)
+    c = v(x, y0, z)
+    pel = c - f * (0.12 * depth) + v(0, 0.925 - 0.42 * depth, 0)
+    p = dict(pel=pel, yaw=yaw, lean=lean, head=head, footL=c - r * 0.14 + v(0, 0.07, 0),
+             footR=c + r * 0.14 + v(0, 0.07, 0))
+    p["knee_tL"] = c - r * 0.18 + f * 0.35 + v(0, 0.45, 0)
+    p["knee_tR"] = c + r * 0.18 + f * 0.35 + v(0, 0.45, 0)
+    q = dict(pel=pel, yaw=yaw, lean=lean)
+    p["handL"] = A.shoulder(q, "L") + f * 0.35 - v(0, 0.25, 0)
+    p["handR"] = A.shoulder(q, "R") + f * 0.35 - v(0, 0.25, 0)
+    if hands:
+        p.update(hands)
+    return A.norm_pose(p)
+
+
+def ps_lie_reach(x_edge, z, top, yaw, reach, other=None, lift=0.0):
+    """Deitado de barriga em cima de um degrau (aresta em x_edge), virado para a aresta, uma mão a puxar `reach`."""
+    f, r = _fr(yaw)
+    pel = v(x_edge, top, z) - f * 0.78 + v(0, 0.16 + lift, 0)
+    p = dict(pel=pel, yaw=yaw, lean=1.40 - lift * 1.5, head=-0.25)
+    p["footL"] = pel - f * 0.80 - r * 0.12 + v(0, -0.08 - lift * 0.5, 0)
+    p["footR"] = pel - f * 0.78 + r * 0.14 + v(0, -0.06 - lift * 0.5, 0)
+    p["knee_tL"] = pel - f * 0.40 - r * 0.11 - v(0, 0.30, 0)
+    p["knee_tR"] = pel - f * 0.40 + r * 0.12 - v(0, 0.30, 0)
+    p["handR"] = np.asarray(reach, float)
+    p["handL"] = other if other is not None else v(x_edge, top + 0.03, z) - f * 0.12 - r * 0.30
+    return A.norm_pose(p)
+
+
+class Actor:
+    def __init__(self, name, pose, white=None, band=None):
+        self.name, self.pose = name, pose
+        self.white = white or (lambda t: 1.0)
+        self.band = band or (lambda t: None)
+
+
+class Seg:
+    """Mini-cena: câmara, atores, degraus, multidão à volta (parada/a vaguear), vendas soltas."""
+
+    def __init__(self, t0, t1, cam, actors, ledges=(), mill=None, bands=(), floor_bands=()):
+        self.t0, self.t1, self.cam, self.actors = t0, t1, cam, actors
+        self.ledges, self.mill, self.bands, self.floor_bands = ledges, mill, bands, floor_bands
+        self._mill = None
+
+    def mill_pts(self):
+        if self._mill is None and self.mill is not None:
+            m = self.mill
+            rng = np.random.default_rng(m.get("seed", 1))
+            cx, cz = m["center"]
+            n = m.get("n", 900)
+            R = m.get("radius", 22.0)
+            pts = []
+            rr = np.sqrt(rng.uniform((m.get("r0", 0.0) / R) ** 2, 1.0, n * 3)) * R
+            aa = rng.uniform(0, 2 * PI, n * 3)
+            xs, zs = cx + rr * np.cos(aa), cz + rr * np.sin(aa)
+            excl = m.get("exclude", [])
+            zmin = m.get("zmin", -1e9)
+            for x, z in zip(xs, zs):
+                if z < zmin:
+                    continue
+                if any((x - ex) ** 2 + (z - ez) ** 2 < er ** 2 for ex, ez, er in excl):
+                    continue
+                if any(lx0 - 0.4 < x < lx1 + 0.4 and lz0 - 0.4 < z < lz1 + 0.4 for lx0, lx1, lz0, lz1, _ in self.ledges):
+                    continue
+                if any((x - px) ** 2 + (z - pz) ** 2 < 0.55 ** 2 for px, pz in pts[-60:]):
+                    continue
+                pts.append((x, z))
+                if len(pts) >= n:
+                    break
+            P = np.array(pts)
+            yaw_g = rng.integers(0, 8, len(P))
+            white = np.zeros(len(P))
+            wf = m.get("white_frac", 0.0)
+            if wf > 0:
+                d = np.hypot(P[:, 0] - cx, P[:, 1] - cz)
+                white = (rng.uniform(0, 1, len(P)) < wf * np.exp(-d / m.get("white_r", 6.0))).astype(float)
+            self._mill = (P, yaw_g, white)
+        return self._mill
+
+
+MILL_YAWS = [i * PI / 4 + 0.2 for i in range(8)]
+
+
+def mill_pose_local(t, g):
+    """Cinzentos à volta: metade parados a balançar, metade a arrastar os pés (andar no sítio, devagar)."""
+    if g % 2 == 0:
+        p = A.stand(0, 0, 0.0, hip=0.925, head=0.10 + 0.05 * math.sin(t * 1.3 + g))
+        p["pel"] = p["pel"] + v(0.015 * math.sin(t * 1.7 + g), 0, 0)
+        p["head_yaw"] = 0.35 * math.sin(t * 0.9 + g * 1.7)
+        return A.norm_pose(p)
+    s = t * 1.4 + g * 0.37
+    p = td.walk_local(s, stride=0.16, hip=0.90, amp=0.12, lift=0.08)
+    p["head"] = 0.12
+    return A.norm_pose(p)
+
+
+def draw_seg(seg, t):
+    cam = seg.cam(t)
+    surf, ctx = new_surface()
+    sky(ctx, cam, t)
+    skyline(ctx, cam)
+    floor(ctx, cam, tile=1.0, reach=45)
+    ex = []
+    for (x0, x1, z0, z1, h) in seg.ledges:
+        c = v((x0 + x1) / 2, h / 2, (z0 + z1) / 2)
+        ex.append((cam.depth(c) + 0.2, lambda cc, x0=x0, x1=x1, z0=z0, z1=z1, h=h:
+                   box3d(cc, cam, x0, x1, 0.0, h, z0, z1, (0.19, 0.19, 0.23), lw=2.0)))
+    for a in seg.actors:
+        p = a.pose(t)
+        if p is None:
+            continue
+        dep = cam.depth(np.asarray(p["pel"]) + v(0, 0.40, 0))
+
+        def fn(c, a=a, p=p):
+            J = solve(p, a.name)
+            person(c, cam, J, white=a.white(t), band=a.band(t), t=t)
+        ex.append((dep, fn))
+    for fb in seg.bands:
+        st = fb.state(t)
+        if st is not None:
+            ex.append((cam.depth(st[0]), lambda c, fb=fb: BF.draw_free(c, cam, fb, t)))
+    for (x, z, ang) in seg.floor_bands:
+        fb = BF.FreeBand(-10, v(x, 0.02, z), v(0, 0, 0), seed=int(abs(x * 100 + z * 10)) % 997, g=0.0)
+        fb.t_land = 0.0
+        ex.append((cam.depth(v(x, 0, z)), lambda c, fb=fb: BF.draw_free(c, cam, fb, 50.0)))
+    cr = CR.Crowd(cam, fog_col=FOG, fog_near=3.0, fog_far=30.0, fog_max=0.93)
+    mp = seg.mill_pts()
+    if mp is not None:
+        P, yg, wh = mp
+        band = BF.Band(on=0.0, phase=0.3)
+        for g in range(8):
+            idx = np.nonzero(yg == g)[0]
+            if len(idx) == 0:
+                continue
+            J0 = D.solve(mill_pose_local(t, g))
+            offs = np.stack([P[idx, 0], np.zeros(len(idx)), P[idx, 1]], 1)
+            cr.add(J0, MILL_YAWS[g], offs, band=band, white_k=wh[idx])
+    cr.draw(ctx, t, full_px=330, extra=ex,
+            skip=lambda gi, i: cam.depth(v(cr.groups[gi]["off"][i][0], 1.0, cr.groups[gi]["off"][i][2])) < 1.2)
+    embers(ctx, t, 0.6)
+    vignette(ctx, 0.5)
+    return surf
+
+
+# ---------------------------------------------------------------- E–J (12,1 – 24,95 s): perde-se, cai, arranca a venda, sobe, puxa, liberta
+LX0, LX1, LZ0, LZ1, LH = 2.45, 3.80, -0.85, 1.40, 1.25          # degrau (como na referência, ~altura do joelho)
+
+
+def _blind_hands(p, t, k=1.0):
+    q = dict(p)
+    f, r = _fr(q["yaw"])
+    wob = 0.05 * math.sin(t * 7.0)
+    hl = A.shoulder(q, "L") + f * 0.47 + v(0, -0.06 + wob, 0) - r * 0.06
+    hr = A.shoulder(q, "R") + f * 0.49 + v(0, -0.04 - wob, 0) + r * 0.06
+    q["handL"] = A.lerpv(A.hang(q, "L"), hl, k)
+    q["handR"] = A.lerpv(A.hang(q, "R"), hr, k)
+    return q
+
+
+GRIP = A.Curve([(17.80, (4.10, 1.45, -0.05)), (17.95, (4.05, 1.58, -0.05)), (18.4, (4.00, 1.66, -0.05)),
+                (19.1, (3.98, 1.70, -0.05)), (19.9, (3.96, 1.78, -0.05)), (20.6, (3.93, 1.88, -0.05)),
+                (21.3, (3.88, 2.02, -0.05)), (21.7, (3.80, 2.12, -0.05)), (21.95, (3.70, 2.22, -0.05)),
+                (22.25, (3.60, 2.30, -0.05))])
+
+
+E_WALK = A.Walk([(12.10, -1.40, 0.10), (13.30, 0.10, 0.0)], [(12.10, RIGHT), (13.30, RIGHT)], stride=0.50,
+                t_start=12.10, t_stop=13.30, t0=11.5, t1=14.0)
+
+
+def _hero_EJ():
+    keys = []
+    w = lambda t: A.norm_pose(_blind_hands(E_WALK.pose(t, amp=0.0), t))
+    for t in np.arange(12.10, 13.30, 0.1):
+        keys.append((float(t), w(float(t))))
+    f, r = _fr(RIGHT)
+    up = v(0, 1, 0)
+    # 13,3 encontrão: vai para trás, braços no ar; 13,5–13,7 cai para a frente (direita) e fica deitado
+    keys.append((13.40, P((0.02, 0.93, 0.0), RIGHT, (0.12, 0.07, 0.10), (-0.18, 0.07, -0.10),
+                          (0.10, 1.85, 0.25), (0.45, 1.80, -0.25), lean=-0.30, head=-0.35)))
+    keys.append((13.60, P((0.35, 0.70, 0.0), RIGHT, (0.20, 0.07, 0.10), (-0.10, 0.30, -0.10),
+                          (0.95, 0.70, 0.20), (0.95, 0.65, -0.20), lean=0.90, head=-0.20)))
+    keys.append((13.80, P((0.75, 0.28, 0.0), RIGHT, (0.05, 0.30, 0.12), (-0.05, 0.75, -0.12),
+                          (1.25, 0.05, 0.20), (1.20, 0.05, -0.22), lean=1.45, head=-0.40,
+                          kL=(0.40, 0.12, 0.12), kR=(0.30, 0.60, -0.12))))
+    keys.append((14.00, P((0.80, 0.36, 0.0), RIGHT, (0.05, 0.10, 0.12), (0.00, 0.20, -0.12),
+                          (1.10, 0.05, 0.22), (1.05, 0.40, -0.15), lean=1.25, head=-0.50,
+                          kL=(0.40, 0.10, 0.12), kR=(0.40, 0.14, -0.12))))
+    keys.append((14.22, ps_lunge(0.85, 0.0, RIGHT + 0.5, front="L", lean=0.35, head=0.1)))
+    keys.append((14.35, ps_lunge(0.85, 0.0, -PI + 0.15, front="L", lean=0.10, head=0.05)))
+    # F: arranca a venda (14,35–15,2)
+    base = ps_lunge(0.85, 0.0, -PI + 0.15, front="L", lean=0.05, head=0.05)
+    hc = head_c(base)
+    fb_, rb_ = _fr(base["yaw"])
+    R_ = r3d.HEAD_R
+    side = lambda sg, lift: hc + rb_ * (sg * (R_ + 0.035)) + up * lift + fb_ * 0.04
+    keys.append((14.55, A.with_(base, handL=side(-1, 0.02), handR=A.hang(base, "R", fwd=0.15, down=0.5))))
+    keys.append((14.70, A.with_(base, handL=side(-1, 0.02), handR=side(1, 0.02), head=0.0)))
+    keys.append((14.92, A.with_(base, handL=side(-1, 0.22), handR=side(1, 0.20), head=-0.15)))
+    shl = A.shoulder(base, "L")
+    keys.append((15.02, A.with_(base, handL=shl - rb_ * 0.30 + up * 0.25 + fb_ * 0.10,
+                                handR=A.shoulder(base, "R") + fb_ * 0.35 + rb_ * 0.10 - up * 0.2, head=-0.05)))
+    keys.append((15.14, A.with_(base, handL=shl - rb_ * 0.55 + up * 0.05 + fb_ * 0.20,
+                                handR=A.shoulder(base, "R") + fb_ * 0.30 + rb_ * 0.12 - up * 0.3, head=0.0, roll=0.1)))
+    # G: levanta-se e olha (15,25–16,0)
+    keys.append((15.45, ps_stand(0.90, 0.0, -PI + 0.6, head=0.0)))
+    keys.append((15.75, ps_stand(0.95, 0.02, RIGHT + 0.2, head=-0.05, head_yaw=0.3)))
+    # H: anda até ao degrau, agacha-se, sobe (16,0–17,9)
+    keys.append((16.05, ps_stand(1.20, 0.02, RIGHT, head=0.05)))
+    keys.append((16.38, ps_squat(1.55, 0.02, RIGHT, lean=0.55, head=0.15)))
+    keys.append((16.62, ps_stand(1.75, 0.02, RIGHT, head=0.05)))
+    keys.append((16.90, ps_stand(2.05, 0.02, RIGHT, head=0.0, hands=dict(
+        handL=v(2.50, 1.35, 0.20), handR=v(2.52, 1.35, -0.20)))))
+    keys.append((17.12, P((2.10, 0.93, 0.02), RIGHT, (2.05, 0.07, 0.12), (2.25, 0.07, -0.10),
+                          (2.55, LH + 0.03, 0.22), (2.55, LH + 0.03, -0.22), lean=0.25, head=-0.1)))
+    keys.append((17.30, P((2.25, 1.20, 0.02), RIGHT, (2.15, 0.25, 0.12), (2.40, 0.70, -0.10),
+                          (2.62, LH + 0.03, 0.22), (2.62, LH + 0.03, -0.22), lean=0.55, head=0.0,
+                          kR=(2.52, LH + 0.05, -0.10))))
+    keys.append((17.48, P((2.50, LH + 0.40, 0.02), RIGHT, (2.25, LH + 0.10, 0.12), (2.20, LH + 0.08, -0.10),
+                          (2.85, LH + 0.03, 0.22), (2.85, LH + 0.03, -0.22), lean=0.75, head=0.0,
+                          kR=(2.65, LH + 0.05, -0.10), kL=(2.62, LH + 0.05, 0.12))))
+    keys.append((17.65, ps_kneel(2.95, 0.02, RIGHT, lean=0.55, head=0.1, y0=LH, hands=dict(
+        handL=v(3.40, LH + 0.03, 0.22), handR=v(3.45, LH + 0.03, -0.22)))))
+    keys.append((17.90, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(17.90), lift=0.22)))
+    for tk in (18.3, 18.8, 19.3, 19.8, 20.3, 20.8, 21.3):
+        keys.append((tk, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(tk), lift=0.22 + 0.04 * math.sin(tk * 4))))
+    keys.append((21.70, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(21.70), lift=0.35)))
+    keys.append((21.95, ps_squat(3.10, 0.02, RIGHT, lean=0.45, head=0.1, y0=LH, hands=dict(
+        handL=v(3.40, LH + 0.40, 0.20), handR=GRIP(21.95)))))
+    keys.append((22.25, ps_stand(2.95, 0.02, RIGHT, lean=-0.15, head=0.1, y0=LH, hands=dict(
+        handL=A.hang(dict(pel=v(2.95, LH + 0.925, 0.02), yaw=RIGHT), "L"), handR=GRIP(22.25)))))
+    _q = ps_stand(3.00, 0.02, RIGHT, lean=-0.05, head=0.15, y0=LH)
+    keys.append((22.44, A.with_(_q, handR=A.shoulder(_q, "R") + v(0.38, -0.15, -0.10))))
+    keys.append((22.62, _q))
+    # J: ajoelha-se à frente dele e tira-lhe a venda
+    kb = ps_kneel(3.02, 0.02, RIGHT, lean=0.10, head=0.10, y0=LH)
+    g1h = v(3.50, LH + 0.05 + 0.44 + r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95, 0.02)
+    keys.append((22.95, kb))
+    zl, zr = v(0, 0, R_ + 0.05), v(0, 0, -(R_ + 0.05))
+    keys.append((23.30, A.with_(kb, handL=g1h + zl - v(0.03, 0, 0), handR=g1h + zr - v(0.03, 0, 0))))
+    keys.append((24.15, A.with_(kb, handL=g1h + zl - v(0.03, 0, 0), handR=g1h + zr - v(0.03, 0, 0), head=0.05)))
+    keys.append((24.40, A.with_(kb, handL=g1h + zl * 0.9 + v(-0.05, 0.20, 0), handR=g1h + zr * 0.9 + v(-0.05, 0.20, 0),
+                                head=-0.1)))
+    keys.append((24.58, A.with_(kb, handL=g1h + v(-0.10, 0.48, 0.12), handR=g1h + v(-0.10, 0.48, -0.12),
+                                head=-0.35, lean=-0.05)))
+    keys.append((24.95, ps_stand(3.00, 0.02, RIGHT, y0=LH, head=-0.25, lean=-0.05, hands=dict(
+        handL=g1h + v(-0.35, 0.55, 0.20), handR=A.hang(dict(pel=v(3.0, LH + 0.925, 0.02), yaw=RIGHT), "R")))))
+    return A.PoseTrack(keys)
+
+
+HERO_EJ = _hero_EJ()
+T_RIPE0, T_RIPE1, T_THROWE = 14.72, 14.95, 15.12
+T_RIPJ0, T_RIPJ1 = 24.18, 24.42
+
+
+def hero_EJ_band(t):
+    if t < T_RIPE0:
+        return BF.Band(on=0.0, phase=0.0)
+    if t < T_RIPE1:
+        return BF.Band(on=ramp(t, T_RIPE0, T_RIPE1))
+    return None
+
+
+FB_E = BF.FreeBand(T_THROWE, D.solve(HERO_EJ(T_THROWE))["handL"], v(3.4, 2.2, -0.4), spin=(5, 8), seed=21, drag=0.6)
+
+
+def _g1_EJ():
+    """O cinzento puxado para cima do degrau alto: agarra a mão, põe o pé na parede, joelho em cima, levanta-se."""
+    x = 4.30
+    keys = [(17.40, ps_stand(x, -0.05, LEFT, head=0.1))]
+    for tk in (17.95, 18.4, 19.1, 19.9, 20.4):
+        keys.append((tk, ps_stand(x, -0.05, LEFT, head=-0.35, hands=dict(handL=GRIP(tk),
+                                                                          handR=v(3.86, 1.10, -0.30)))))
+    keys.append((20.85, P((4.20, 0.95, -0.05), LEFT, (4.30, 0.07, 0.07), (3.84, 0.60, -0.17),
+                          GRIP(20.85), (3.84, 1.20, -0.30), lean=0.20, head=-0.3, kR=(3.95, 0.95, -0.17))))
+    keys.append((21.30, P((4.05, 1.40, -0.05), LEFT, (3.84, 0.70, 0.07), (3.84, 1.00, -0.17),
+                          GRIP(21.3), (3.70, LH + 0.03, -0.30), lean=0.35, head=-0.2, kR=(3.90, 1.35, -0.17),
+                          kL=(3.95, 1.10, 0.07))))
+    keys.append((21.70, P((3.88, LH + 0.35, -0.05), LEFT, (3.95, 1.00, 0.07), (3.70, LH + 0.10, -0.17),
+                          GRIP(21.7), (3.50, LH + 0.03, -0.30), lean=0.60, head=-0.1,
+                          kR=(3.62, LH + 0.05, -0.17), kL=(3.70, LH + 0.10, 0.07))))
+    keys.append((21.95, ps_kneel(3.62, -0.02, LEFT, lean=0.30, head=0.0, y0=LH, hands=dict(handL=GRIP(21.95)))))
+    keys.append((22.25, ps_stand(3.58, -0.02, LEFT, y0=LH, lean=0.15, head=0.05, hands=dict(handL=GRIP(22.25)))))
+    _g = ps_stand(3.52, 0.0, LEFT, y0=LH, head=0.1)
+    keys.append((22.44, A.with_(_g, handL=A.shoulder(_g, "L") + v(-0.38, -0.15, -0.10))))
+    keys.append((22.62, _g))
+    kg = ps_kneel(3.50, 0.02, LEFT, lean=0.05, head=0.10, y0=LH)
+    keys.append((22.95, kg))
+    keys.append((24.40, A.with_(kg, head=-0.05)))
+    keys.append((24.70, A.with_(kg, head=-0.40, lean=-0.05)))
+    keys.append((24.95, ps_stand(3.52, 0.02, LEFT, y0=LH, head=-0.30, lean=-0.05)))
+    return A.PoseTrack(keys)
+
+
+G1_EJ = _g1_EJ()
+
+
+def g1_EJ_band(t):
+    if t < T_RIPJ0:
+        return BF.Band(on=0.0, phase=1.1)
+    if t < T_RIPJ1:
+        return BF.Band(on=ramp(t, T_RIPJ0, T_RIPJ1), phase=1.1)
+    return None
+
+
+FB_J = BF.FreeBand(T_RIPJ1, head_c(G1_EJ(T_RIPJ1)) + v(-0.05, 0.40, 0), v(-0.3, 5.0, -0.2), spin=(6, 9), seed=31,
+                   drag=0.8, floor=LH)
+
+EJ_EXCL = [(-0.6, 0.0, 1.0), (0.9, 0.0, 1.2), (2.0, 0.0, 1.0), (4.3, 0.0, 0.8)]
+MILL_EJ = dict(center=(1.5, 9.0), radius=30.0, n=1300, seed=7, exclude=EJ_EXCL, zmin=1.6)
+
+SEG_E = Seg(12.10, 14.30, A.CamTrack([
+    (12.10, v(-1.25, 3.15, -11.00), v(-1.20, 0.25, 2.0), 30.0),
+    (13.10, v(0.05, 3.10, -9.00), v(0.05, 0.30, 2.0), 30.0),
+    (13.38, v(0.20, 3.00, -7.20), v(0.30, 0.35, 2.0), 30.0),
+    (13.70, v(0.60, 2.90, -7.20), v(0.60, -0.05, 2.0), 30.0),
+    (14.30, v(0.80, 2.90, -6.60), v(0.80, 0.00, 2.0), 30.0)]),
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], mill=MILL_EJ)
+SEG_F = Seg(14.30, 15.25, A.CamTrack([
+    (14.30, v(1.00, 1.25, -4.80), v(0.90, 0.95, 0.5), 34.0),
+    (14.90, v(0.98, 1.28, -4.40), v(0.88, 1.00, 0.5), 34.0),
+    (15.25, v(1.10, 1.30, -4.80), v(1.00, 0.95, 0.5), 34.0)]),
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ)
+SEG_G = Seg(15.25, 16.00, A.CamTrack([
+    (15.25, v(1.10, 3.15, -11.50), v(1.00, 0.20, 2.0), 30.0),
+    (16.00, v(1.40, 3.15, -11.50), v(1.30, 0.20, 2.0), 30.0)]),
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)])
+SEG_H = Seg(16.00, 18.10, A.CamTrack([
+    (16.00, v(1.30, 3.15, -10.50), v(1.60, 0.15, 2.0), 30.0),
+    (17.10, v(2.60, 3.40, -11.00), v(2.70, 0.50, 2.0), 30.0),
+    (18.10, v(3.40, 3.50, -10.00), v(3.50, 0.50, 2.0), 30.0)]),
+    [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: 0.0, band=g1_EJ_band)],
+    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)], bands=[FB_E])
+SEG_I = Seg(18.10, 22.00, A.CamTrack([
+    (18.10, v(3.80, 3.45, -9.50), v(3.70, 0.45, 2.0), 30.0),
+    (19.30, v(3.85, 3.45, -9.00), v(3.75, 0.45, 2.0), 30.0),
+    (19.32, v(4.05, 1.60, -3.70), v(3.85, 1.65, 0.0), 40.0),
+    (20.70, v(4.00, 1.65, -3.80), v(3.82, 1.75, 0.0), 40.0),
+    (20.72, v(3.85, 3.50, -9.00), v(3.75, 0.55, 2.0), 30.0),
+    (22.00, v(3.70, 3.60, -9.40), v(3.60, 0.70, 2.0), 30.0)]),
+    [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: 0.0, band=g1_EJ_band)],
+    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)])
+SEG_J = Seg(22.00, 24.95, A.CamTrack([
+    (22.00, v(3.55, 3.80, -10.00), v(3.45, 0.95, 2.0), 30.0),
+    (22.85, v(3.35, 3.80, -9.00), v(3.30, 1.00, 2.0), 30.0),
+    (23.80, v(3.30, 3.10, -8.20), v(3.28, 1.20, 1.0), 30.0),
+    (24.45, v(3.35, 2.20, -4.20), v(3.30, 2.30, 1.0), 40.0),
+    (24.95, v(3.35, 2.10, -4.00), v(3.30, 2.45, 1.0), 42.0)]),
+    [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: ramp(t, T_RIPJ1, T_RIPJ1 + 0.2), band=g1_EJ_band)],
+    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)], bands=[FB_J])
+
+V2_SEGS = [SEG_E, SEG_F, SEG_G, SEG_H, SEG_I, SEG_J]
+
+
+# ---------------------------------------------------------------- K–V (24,95 – 47,45 s): libertações em pares
+def face(ax, az, bx, bz):
+    return math.atan2(bx - ax, bz - az)
+
+
+def base_pose(mode, x, z, yaw):
+    if mode == "kneel":
+        return ps_kneel(x, z, yaw, lean=0.08, head=0.12)
+    if mode == "crouch":
+        return ps_squat(x, z, yaw, lean=0.40, head=0.20, hands=None)
+    if mode == "lunge":
+        return ps_lunge(x, z, yaw, front="R", lean=0.10, head=0.05)
+    return ps_stand(x, z, yaw, head=0.08)
+
+
+def free_pair(t0, lib, vic, lmode="stand", vmode="stand", seed=0, stand_up=True, t_start=None, t_end=99.0,
+              throw=(0.0, 4.6, -0.2)):
+    """O libertador (já branco) tira a venda à vítima (cinzenta) no instante t0 (a venda sai em t0+0,24)."""
+    (lx, lz), (vx, vz) = lib, vic
+    ly, vy = face(lx, lz, vx, vz), face(vx, vz, lx, lz)
+    lb, vb = base_pose(lmode, lx, lz, ly), base_pose(vmode, vx, vz, vy)
+    hv = head_c(vb)
+    fl, rl = _fr(ly)
+    up = v(0, 1, 0)
+    R_ = r3d.HEAD_R
+    sideL, sideR = hv - rl * (R_ + 0.05) - fl * 0.03, hv + rl * (R_ + 0.05) - fl * 0.03
+    ts = t0 - 1.2 if t_start is None else t_start
+    lk = [(ts, lb),
+          (t0 - 0.55, A.with_(lb, handL=A.shoulder(lb, "L") + fl * 0.35 - up * 0.15,
+                              handR=A.shoulder(lb, "R") + fl * 0.35 - up * 0.15)),
+          (t0 - 0.25, A.with_(lb, handL=sideL, handR=sideR, lean=lb["lean"] + 0.06)),
+          (t0, A.with_(lb, handL=sideL, handR=sideR, lean=lb["lean"] + 0.06)),
+          (t0 + 0.22, A.with_(lb, handL=sideL + up * 0.20, handR=sideR + up * 0.20, head=-0.05)),
+          (t0 + 0.40, A.with_(lb, handL=hv + up * 0.48 - rl * 0.12, handR=hv + up * 0.48 + rl * 0.12, head=-0.35,
+                              lean=lb["lean"] - 0.06)),
+          (t0 + 0.75, A.with_(lb, handL=A.shoulder(lb, "L") + fl * 0.40 - up * 0.10,
+                              handR=A.shoulder(lb, "R") + fl * 0.40 - up * 0.10, head=-0.10)),
+          (t0 + 1.15, lb)]
+    vk = [(ts, vb), (t0, A.with_(vb, head=vb["head"] + 0.05)), (t0 + 0.24, A.with_(vb, head=-0.15)),
+          (t0 + 0.55, A.with_(vb, head=-0.30, head_yaw=0.35))]
+    if stand_up and vmode != "stand":
+        st = ps_stand(vx, vz, vy, head=-0.15)
+        vk += [(t0 + 0.95, A.with_(vb, head=-0.10, head_yaw=-0.3)), (t0 + 1.45, st)]
+    else:
+        vk += [(t0 + 1.0, A.with_(vb, head=0.0, head_yaw=-0.3))]
+    lt, vt = A.PoseTrack(lk), A.PoseTrack(vk)
+    rng = np.random.default_rng(seed)
+    fb = BF.FreeBand(t0 + 0.24, hv + up * 0.40, v(throw[0] + rng.uniform(-0.4, 0.4), throw[1], throw[2]),
+                     spin=(rng.uniform(4, 7), rng.uniform(6, 10)), seed=seed, drag=0.8)
+    lib_a = Actor("L%d" % seed, lambda t, lt=lt: lt(t) if t < t_end else None)
+    vic_a = Actor("V%d" % seed, lambda t, vt=vt: vt(t) if t < t_end else None,
+                  white=lambda t: ramp(t, t0 + 0.22, t0 + 0.42),
+                  band=lambda t: (BF.Band(on=ramp(t, t0, t0 + 0.24), phase=seed * 0.7) if t < t0 + 0.24 else None))
+    return [lib_a, vic_a], fb
+
+
+def cam_at(t0, t1, cx, cy, dist, fov=30.0, h=None, look=None, drift=0.0):
+    """Câmara de plano médio a olhar para +z para o grupo em (cx, ·, 0) (alta, a olhar ligeiramente para baixo)."""
+    hh = 1.7 + 0.12 * dist if h is None else h
+    ly = cy if look is None else look
+    return A.CamTrack([(t0, v(cx - drift, hh, -dist), v(cx - drift, ly - 0.08 * dist, 2.0), fov),
+                       (t1, v(cx + drift, hh, -dist), v(cx + drift, ly - 0.08 * dist, 2.0), fov)])
+
+
+def seg_pairs(t0, t1, cam, pairs, extra_actors=(), wf=0.0, nb=0, seed=0, ledges=(), cx=0.0):
+    actors, bands = list(extra_actors), []
+    excl = []
+    for (a, fb) in pairs:
+        actors += a
+        bands.append(fb)
+    for ac in actors:
+        p = ac.pose(t0 + 0.01)
+        if p is not None:
+            excl.append((float(p["pel"][0]), float(p["pel"][2]), 0.75))
+    rng = np.random.default_rng(seed)
+    fbands = [(cx + rng.uniform(-4, 4), rng.uniform(-0.6, 3.0), 0) for _ in range(nb)]
+    mill = dict(center=(cx, 8.0), radius=30.0, n=1300, seed=seed + 3, exclude=excl, zmin=1.0,
+                white_frac=wf, white_r=9.0)
+    return Seg(t0, t1, cam, actors, mill=mill, bands=bands, floor_bands=fbands, ledges=ledges)
+
+
+def stand_actor(name, x, z, yaw, head=0.05, look=0.0):
+    pl = ps_stand(x, z, yaw, head=head)
+    return Actor(name, lambda t, pl=pl, look=look: A.with_(pl, head_yaw=look * math.sin(t * 1.1)))
+
+
+# K 24,95–27,0: o herói ajoelha-se e liberta um cinzento agachado; o 1.º libertado de pé ao lado
+PK = free_pair(26.62, (-0.30, 0.0), (0.22, 0.05), lmode="lunge", vmode="crouch", seed=101, t_start=24.95)
+SEG_K = seg_pairs(24.95, 27.00, A.CamTrack([(24.95, v(0.35, 3.10, -11.0), v(0.35, 0.40, 2.0), 30.0),
+                                             (27.00, v(0.45, 3.00, -10.0), v(0.45, 0.45, 2.0), 30.0)]),
+                  [PK], extra_actors=[stand_actor("W1k", 0.95, 0.25, LEFT + 0.4, look=0.6)], wf=0.0, nb=1, seed=11)
+# L 27,0–28,5: o 1.º libertado deitado noutro degrau puxa outro para cima
+L2X0, L2X1, L2H = -2.0, -0.60, LH
+GRIP2 = A.Curve([(27.0, (-0.30, 1.62, -0.05)), (27.6, (-0.35, 1.80, -0.05)), (28.1, (-0.45, 2.05, -0.05)),
+                 (28.5, (-0.55, 2.20, -0.05))])
+_LK = [(tk, ps_lie_reach(L2X1 - 0.02, 0.02, L2H, RIGHT, GRIP2(tk), lift=0.22 + 0.1 * ramp(tk, 27.8, 28.5)))
+       for tk in (27.0, 27.4, 27.8, 28.2, 28.5)]
+_VL = [(27.0, ps_stand(-0.15, -0.05, LEFT, head=-0.35, hands=dict(handL=GRIP2(27.0), handR=v(-0.55, 1.10, -0.30)))),
+       (27.6, P((-0.25, 0.98, -0.05), LEFT, (-0.15, 0.07, 0.07), (-0.55, 0.60, -0.17), GRIP2(27.6),
+                (-0.55, 1.20, -0.30), lean=0.20, head=-0.3, kR=(-0.45, 0.95, -0.17))),
+       (28.1, P((-0.40, 1.40, -0.05), LEFT, (-0.55, 0.70, 0.07), (-0.58, 1.00, -0.17), GRIP2(28.1),
+                (-0.70, L2H + 0.03, -0.30), lean=0.35, head=-0.2, kR=(-0.50, 1.35, -0.17), kL=(-0.45, 1.10, 0.07))),
+       (28.5, P((-0.58, L2H + 0.35, -0.05), LEFT, (-0.45, 1.00, 0.07), (-0.72, L2H + 0.10, -0.17), GRIP2(28.5),
+                (-0.90, L2H + 0.03, -0.30), lean=0.60, head=-0.1, kR=(-0.78, L2H + 0.05, -0.17),
+                kL=(-0.70, L2H + 0.10, 0.07)))]
+_L_lib, _L_vic = A.PoseTrack(_LK), A.PoseTrack(_VL)
+SEG_L = seg_pairs(27.00, 28.50, A.CamTrack([(27.00, v(-0.55, 2.80, -8.80), v(-0.60, 0.95, 2.0), 30.0),
+                                             (28.50, v(-0.70, 2.90, -9.00), v(-0.70, 1.05, 2.0), 30.0)]),
+                  [], extra_actors=[Actor("w1L", _L_lib), Actor("gL", _L_vic, white=lambda t: 1.0)],
+                  wf=0.05, nb=1, seed=12, ledges=[(L2X0, L2X1, -0.85, 1.4, L2H)], cx=-0.7)
+# M 28,5–29,35: agachado libertado (brilho)
+PM = free_pair(28.95, (0.35, 0.0), (-0.15, 0.10), lmode="stand", vmode="crouch", seed=103, t_start=28.3)
+SEG_M = seg_pairs(28.50, 29.35, cam_at(28.5, 29.35, 0.1, 1.3, 11.7), [PM],
+                  extra_actors=[stand_actor("W2m", 1.10, 0.35, LEFT, look=0.4)], wf=0.06, nb=2, seed=13)
+# N 29,35–32,05: dois pares (o herói e um libertado), vítimas de joelhos
+PN1 = free_pair(30.55, (-0.55, 0.0), (-0.05, 0.05), lmode="lunge", vmode="kneel", seed=104, t_start=29.2)
+PN2 = free_pair(31.20, (0.85, 0.30), (1.30, 0.40), lmode="stand", vmode="kneel", seed=105, t_start=29.2)
+SEG_N = seg_pairs(29.35, 32.05, cam_at(29.35, 32.05, 0.35, 1.1, 12.3, drift=0.2), [PN1, PN2],
+                  wf=0.08, nb=3, seed=14)
+# O + P 32,05–34,5: o herói liberta um de pé; grande plano da venda a sair (34,38)
+PO = free_pair(34.12, (-0.25, 0.0), (0.25, 0.0), lmode="stand", vmode="stand", seed=106, t_start=31.9)
+SEG_O = seg_pairs(32.05, 33.05, cam_at(32.05, 33.05, 0.0, 1.2, 11.1), [PO],
+                  extra_actors=[stand_actor("W3o", 1.0, 0.3, LEFT, look=0.5)], wf=0.10, nb=3, seed=15)
+SEG_P = seg_pairs(33.05, 34.50, A.CamTrack([(33.05, v(0.00, 2.15, -3.00), v(0.00, 2.05, 1.0), 40.0),
+                                             (34.50, v(-0.05, 2.20, -3.20), v(0.00, 2.15, 1.0), 40.0)]),
+                  [PO], wf=0.10, nb=0, seed=15)
+# Q 34,5–36,05: três brancos; a venda cai ao chão
+SEG_Q = seg_pairs(34.50, 36.05, cam_at(34.5, 36.05, 0.2, 1.2, 11.1, drift=0.1), [PO],
+                  extra_actors=[stand_actor("W3q", 0.95, 0.30, LEFT, look=0.5)], wf=0.12, nb=4, seed=16)
+# R 36,05–40,05: fila de brancos a libertar (4 pares em cadeia)
+PR = [free_pair(36.9, (-1.6, 0.2), (-1.15, 0.3), "lunge", "kneel", seed=110, t_start=35.8),
+      free_pair(37.6, (-0.25, 0.0), (0.20, 0.10), "stand", "crouch", seed=111, t_start=35.8),
+      free_pair(38.4, (1.05, 0.25), (1.50, 0.35), "stand", "stand", seed=112, t_start=35.8),
+      free_pair(39.3, (2.30, 0.10), (2.75, 0.20), "lunge", "kneel", seed=113, t_start=35.8)]
+SEG_R = seg_pairs(36.05, 40.05, A.CamTrack([(36.05, v(0.20, 3.00, -12.0), v(0.20, 0.35, 2.0), 30.0),
+                                             (40.05, v(1.00, 3.00, -12.0), v(1.00, 0.35, 2.0), 30.0)]),
+                  PR, wf=0.15, nb=6, seed=17)
+# S 40,05–42,05: par a meio; a venda voa (41,12)
+PS = free_pair(40.90, (-0.20, 0.0), (0.25, 0.05), "stand", "stand", seed=114, t_start=39.8)
+SEG_S = seg_pairs(40.05, 42.05, cam_at(40.05, 42.05, 0.0, 1.2, 10.4, drift=0.15), [PS],
+                  extra_actors=[stand_actor("W4s", 1.05, 0.35, LEFT, look=0.5)], wf=0.18, nb=6, seed=18)
+# T 42,05–44,05: de joelhos, brilho e venda a subir (43,6)
+PT = free_pair(43.38, (-0.25, 0.0), (0.22, 0.05), "lunge", "kneel", seed=115, t_start=42.0)
+SEG_T = seg_pairs(42.05, 44.05, cam_at(42.05, 44.05, 0.0, 1.0, 10.4), [PT], wf=0.22, nb=6, seed=19)
+# U 44,05–46,05: dois pares seguidos
+PU = [free_pair(44.62, (-0.30, 0.0), (0.15, 0.05), "stand", "stand", seed=116, t_start=43.9),
+      free_pair(45.62, (0.95, 0.30), (1.40, 0.40), "stand", "crouch", seed=117, t_start=43.9)]
+SEG_U = seg_pairs(44.05, 46.05, cam_at(44.05, 46.05, 0.5, 1.2, 11.1, drift=0.2), PU, wf=0.28, nb=7, seed=20)
+# V 46,05–47,45: plano médio-geral com muitos brancos; a câmara começa a subir
+PV = [free_pair(46.35, (-0.60, 0.0), (-0.15, 0.05), "stand", "stand", seed=118, t_start=45.9),
+      free_pair(46.90, (0.90, 0.20), (1.35, 0.30), "stand", "stand", seed=119, t_start=45.9)]
+SEG_V = seg_pairs(46.05, 47.45, A.CamTrack([(46.05, v(0.40, 2.70, -10.5), v(0.40, 0.50, 2.0), 30.0),
+                                             (47.10, v(0.40, 3.20, -12.0), v(0.40, 0.40, 2.0), 30.0),
+                                             (47.45, v(0.40, 5.50, -16.0), v(0.40, 0.20, 4.0), 32.0)]),
+                  PV, wf=0.40, nb=9, seed=21)
+
+V2_SEGS += [SEG_K, SEG_L, SEG_M, SEG_N, SEG_O, SEG_P, SEG_Q, SEG_R, SEG_S, SEG_T, SEG_U, SEG_V]
+
+
+# ---------------------------------------------------------------- W (47,45–48,1) e X (48,1–54,55): o bloco e o triângulo branco
+BX0, BX1 = float(SLOT_X.min()), float(SLOT_X.max())
+BZ0, BZ1 = float(SLOT_Z.min()), float(SLOT_Z.max())
+
+
+def _block_white_t():
+    """Vista de cima (cabeça do ecrã = +x): o branco nasce no canto de baixo-esquerda (x mín., z máx.) e alastra."""
+    u = (BX1 - SLOT_X) / (BX1 - BX0)
+    w = (SLOT_Z - BZ0) / (BZ1 - BZ0)
+    d = (u * 0.62 + w * 0.38)
+    rng = np.random.default_rng(9)
+    tw = 47.6 + 6.4 * d / d.max() + rng.uniform(-0.25, 0.25, len(d))
+    tw = np.where(GJ < 6, np.minimum(tw, 46.6 + 0.02 * np.abs(GI)), tw)
+    return tw
+
+
+BLOCK_TW = _block_white_t()
+
+
+def draw_block(ctx, cam, t, full_px=260):
+    cr = CR.Crowd(cam, fog_col=FOG, fog_near=12.0, fog_far=160.0, fog_max=0.25)
+    J0 = D.solve(crowd_idle_local())
+    offs = np.stack([SLOT_X, np.zeros_like(SLOT_X), SLOT_Z], 1)
+    wk = np.clip((t - BLOCK_TW) / 0.3, 0, 1)
+    cr.add(J0, LEFT, offs, band=BF.Band(on=0.0), white_k=wk)
+    cr.draw(ctx, t, full_px=full_px)
+
+
+def block_base(ctx, cam):
+    """O bloco escuro onde a multidão está (como na referência: arestas nítidas)."""
+    box3d(ctx, cam, BX0 - 0.8, BX1 + 0.8, -1.8, 0.0, BZ0 - 0.8, BZ1 + 0.8, (0.20, 0.20, 0.25), lw=2.0)
+
+
+def shotW(t):
+    xc = (BX0 + BX1) / 2 - 20.0
+    u = ramp(t, 47.45, 48.10)
+    cam = S.look(v(xc, 7.5 + 2.0 * u, -20.0 - 2.0 * u), v(xc, 0.0, 16.0), fov=32.0)
+    surf, ctx = new_surface()
+    sky(ctx, cam, t)
+    skyline(ctx, cam)
+    floor(ctx, cam, tile=1.0, reach=50)
+    block_base(ctx, cam)
+    draw_block(ctx, cam, t)
+    embers(ctx, t, 0.5)
+    vignette(ctx, 0.5)
+    return surf
+
+
+def cam_top(t):
+    zc = (BZ0 + BZ1) / 2
+    u = ease(ramp(t, 48.10, 49.60))
+    z = ramp(t, 49.60, 54.55)
+    a_pos, a_tgt = v(BX1 + 16.0, 24.0, BZ0 - 12.0), v(BX1 - 18.0, 0.0, BZ0 + 16.0)
+    b_pos, b_tgt = v(BX1 - 45.0 + 4.0 * z, 150.0 - 14.0 * z, zc), v(BX1 - 82.0 + 4.0 * z, 0.0, zc)
+    return S.look(lerpv(a_pos, b_pos, u), lerpv(a_tgt, b_tgt, u), fov=40.0)
+
+
+def shotX(t):
+    cam = cam_top(t)
+    surf, ctx = new_surface()
+    ctx.set_source_rgb(0.06, 0.06, 0.075)
+    ctx.paint()
+    floor(ctx, cam, tile=4.0, reach=120, line_a=0.03)
+    block_base(ctx, cam)
+    draw_block(ctx, cam, t, full_px=400)
+    vignette(ctx, 0.45)
+    return surf
+
+
+# ---------------------------------------------------------------- Y (54,55–56,95) e Z (56,95–60,4): o fecho com o avião de papel
+T_PLANE = 55.15            # a venda dobra-se num avião de papel
+T_THROW_Y = 56.70
+
+
+def draw_plane(ctx, x, y, sc, ang=-0.35, k=1.0, alpha=1.0):
+    """Avião de papel vermelho visto de lado/cima (ilustração plana com contorno)."""
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(ang)
+    ctx.scale(sc * k, sc)
+    wing = [(1.0, 0.0), (-0.85, -0.55), (-0.45, 0.02)]
+    body = [(1.0, 0.0), (-0.45, 0.02), (-0.75, 0.30)]
+    fold = [(1.0, 0.0), (-0.45, 0.02), (-0.60, 0.12)]
+    for pts, col in ((wing, (0.93, 0.13, 0.17)), (body, (0.70, 0.07, 0.10)), (fold, (0.55, 0.05, 0.08))):
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.close_path()
+        ctx.set_source_rgba(*col, alpha)
+        ctx.fill_preserve()
+        ctx.set_source_rgba(0.03, 0.03, 0.04, alpha)
+        ctx.set_line_width(0.035)
+        ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+        ctx.stroke()
+    ctx.restore()
+
+
+def _hero_Y():
+    x, z = 0.0, 0.0
+    base = ps_stand(x, z, RIGHT, head=0.0)
+    f, r = _fr(RIGHT)
+    up = v(0, 1, 0)
+    shR = A.shoulder(base, "R")
+    hold = shR + f * 0.42 + up * 0.05 - r * 0.05
+    hold_up = shR + f * 0.48 + up * 0.32
+    wind = shR - f * 0.15 + up * 0.25 + r * 0.10
+    thr = shR + f * 0.55 + up * 0.20
+    hang = dict(handL=A.hang(base, "L", fwd=0.05))
+    keys = [(54.55, A.with_(base, handR=hold, **hang)),
+            (55.40, A.with_(base, handR=hold + up * 0.08, head=-0.05, **hang)),
+            (56.00, A.with_(base, handR=hold_up, head=-0.10, **hang)),
+            (56.45, A.with_(base, handR=wind, lean=-0.10, head=-0.05, **hang)),
+            (T_THROW_Y, A.with_(base, handR=thr, lean=0.12, head=-0.05, **hang)),
+            (56.95, A.with_(base, handR=thr - up * 0.15, lean=0.06, **hang))]
+    return A.PoseTrack(keys)
+
+
+HERO_Y = _hero_Y()
+
+
+def cam_Y(t):
+    u = ramp(t, 54.55, 56.95)
+    return S.look(v(-1.05 + 0.10 * u, 1.55, -4.10 + 0.25 * u), v(-0.10, 1.40, 0.8), fov=46.0)
+
+
+def shotY(t):
+    cam = cam_Y(t)
+    surf, ctx = new_surface()
+    sky(ctx, cam, t)
+    skyline(ctx, cam)
+    floor(ctx, cam, tile=1.0, reach=40)
+    ex = []
+    # fila de brancos atrás (à esquerda), em diagonal para o fundo
+    row = [(-0.45 - 0.32 * i, 0.60 + 0.48 * i) for i in range(16)]
+    for i, (x, z) in enumerate(row):
+        pl = ps_stand(x, z, RIGHT, head=0.02)
+        pl = td.walk_local((t - 54.0) * 1.2 + i * 0.5, stride=0.25, hip=0.91, amp=0.12, lift=0.06)
+        Jl = td.transform(D.solve(A.norm_pose(pl)), RIGHT, v(x, 0, z))
+        ex.append((cam.depth(Jl["chest"]), lambda c, Jl=Jl, i=i: person(c, cam, Jl, 1.0, t=t, fog=min(0.6, 0.05 * i))))
+    ph = HERO_Y(t)
+    Jh = solve(ph, "heroY")
+
+    def dh(c):
+        person(c, cam, Jh, 1.0, t=t)
+        h = Jh["handR"]
+        hx, hy = cam.px(h)
+        sc = cam.scale(h)
+        if t < T_PLANE:                         # a venda ainda é venda (arco na mão)
+            BF.draw_ring(c, cam, h + v(0.05, -0.02, 0), v(0.2, 1.0, 0.1), r3d.HEAD_R * 1.25)
+        elif t < T_THROW_Y:
+            k = ramp(t, T_PLANE, T_PLANE + 0.25)
+            draw_plane(c, hx + 0.10 * sc, hy - 0.05 * sc, 0.24 * sc * (0.6 + 0.4 * k), ang=-0.35, k=k)
+    ex.append((cam.depth(Jh["chest"]), dh))
+    for d_, fn in sorted(ex, key=lambda q: -q[0]):
+        fn(ctx)
+    if t >= T_THROW_Y:
+        u = (t - T_THROW_Y) / 0.5
+        h = Jh["handR"]
+        hx, hy = cam.px(h)
+        draw_plane(ctx, hx + 520 * u, hy - 380 * u, 0.24 * cam.scale(h) * (1 - 0.3 * u), ang=-0.55)
+    embers(ctx, t, 0.6)
+    vignette(ctx, 0.5)
+    title_v2(ctx, t)
+    return surf
+
+
+def title_v2(ctx, t):
+    """DON'T FOLLOW / THE CROWD. (54,9) -> THINK FOR / YOURSELF. (57,25), centrado em x = 540, no alto (y ~300/400)."""
+    a1 = ramp(t, 54.85, 55.30) * (1 - ramp(t, 56.95, 57.20))
+    a2 = ramp(t, 57.20, 57.60)
+    if a1 > 0.01:
+        text_line(ctx, "DON'T FOLLOW", 300, 72, alpha=a1)
+        text_line(ctx, "THE CROWD.", 410, 118, alpha=a1)
+    if a2 > 0.01:
+        text_line(ctx, "THINK FOR", 300, 72, alpha=a2)
+        text_line(ctx, "YOURSELF.", 410, 118, alpha=a2)
+
+
+def shotZ(t):
+    """Fundo escuro com a cidade; o avião de papel atravessa e fica a planar ao centro (sem logótipo)."""
+    surf, ctx = new_surface()
+    g = cairo.LinearGradient(0, 0, 0, H)
+    g.add_color_stop_rgb(0, 0.06, 0.06, 0.075)
+    g.add_color_stop_rgb(0.7, 0.11, 0.11, 0.14)
+    g.add_color_stop_rgb(1, 0.08, 0.08, 0.10)
+    ctx.set_source(g)
+    ctx.paint()
+    cam = S.look(v(0, 1.6, -30), v(0, 9, 60), fov=50)
+    skyline(ctx, cam, a=0.8)
+    embers(ctx, t, 0.6)
+    u = ease(ramp(t, 56.95, 58.10))
+    x = -120 + (W / 2 + 140) * u
+    y = 1180 - 260 * u + 25 * math.sin(t * 2.2) * ramp(t, 57.9, 58.6)
+    sc = 70 + 160 * u
+    ang = -0.55 + 0.45 * u + 0.05 * math.sin(t * 2.0)
+    # rasto suave
+    if u < 1:
+        for i in range(8):
+            ctx.arc(x - (i + 1) * 30 * (1 - u), y + (i + 1) * 20 * (1 - u), 4 - 0.4 * i, 0, 2 * PI)
+            ctx.set_source_rgba(1, 0.3, 0.3, 0.25 * (1 - i / 8) * (1 - u))
+            ctx.fill()
+    draw_plane(ctx, x, y, sc, ang=ang)
+    title_v2(ctx, t)
+    return surf
+
+
+# ---------------------------------------------------------------- montagem v2 (tempos da referência)
+DUR = 60.40
+NF = int(round(DUR * FPS))
+SHOTS = [(S1_T, shot1), (S2_T, shot2), ((47.45, 48.10), shotW), ((48.10, 54.55), shotX), ((54.55, 56.95), shotY),
+         ((56.95, DUR + 1), shotZ)]
+CUTS = [sg.t0 for sg in V2_SEGS] + [a for (a, b), _ in SHOTS]
+
+
+def punch(t):
+    """Pulsação leve ao ritmo (zoom-murro de 0,4 %), sem nada no fecho."""
+    if t >= 54.55:
+        return 1.0
+    k = math.floor((t - B0) / PER + 1e-6)
+    return 1.0 + 0.004 * math.exp(-(t - B(k)) / 0.12)
+
+
+DROP_FLASH = False
+
+
+
+def make_sfx(path):
+    """v2: efeitos mínimos nos tempos da referência."""
+    from lib import sfx
+    SR = sfx.SR
+    mix = sfx.Mix(DUR + 0.3)
+    rng = np.random.default_rng(26)
+    n = int((DUR + 0.3) * SR)
+    tt = np.arange(n) / SR
+
+    def noise(d):
+        return rng.standard_normal(int(round(d * SR))).astype(np.float32)
+
+    def env(m, a, d):
+        x = np.arange(m) / SR
+        return (np.minimum(1, x / max(a, 1e-4)) * np.exp(-x / d)).astype(np.float32)
+
+    def swish(d=0.45):
+        m = int(d * SR)
+        return sfx._band(noise(d), 500, 4500, 2) * np.sin(np.linspace(0, PI, m)).astype(np.float32) ** 2
+    rip = sfx._band(noise(0.30), 1200, 7000, 2) * np.linspace(0.2, 1, int(0.30 * SR)).astype(np.float32)
+    hum = sfx._band(rng.standard_normal(n).astype(np.float32), 45, 160, 2)
+    mix.add(hum * np.interp(tt, [0, 0.2, 6.0, 6.2], [0, 1, 1, 0]).astype(np.float32), 0.0, gain_db=-24)
+    m = int(2.15 * SR)
+    servo = np.sin(2 * PI * np.cumsum(np.linspace(240, 170, m)) / SR).astype(np.float32) * 0.5
+    servo = sfx._band(servo + 0.3 * rng.standard_normal(m).astype(np.float32), 150, 1800, 2)
+    servo *= np.minimum(1, np.minimum(np.arange(m) / (0.1 * SR), (m - np.arange(m)) / (0.2 * SR))).astype(np.float32)
+    mix.add(servo, T_P, gain_db=-28)
+    mix.add(sfx._band(noise(0.06), 1500, 7000, 2) * env(int(0.06 * SR), 0.0005, 0.012), 3.60, gain_db=-18)
+    steps = np.zeros(n, np.float32)
+    tb = T_MARCH
+    while tb < 12.05:
+        i = int(tb * SR)
+        L = int(0.12 * SR)
+        steps[i:i + L] += rng.standard_normal(L).astype(np.float32) * np.exp(-np.arange(L) / (0.025 * SR))
+        tb += PER
+    mix.add(sfx._band(steps, 80, 900, 2), 0.0, gain_db=-21)
+    mix.add(sfx.thud(0.3, 120, seed=3), 13.35, gain_db=-24)
+    mix.add(sfx.thud(0.5, 90, seed=4), 13.68, gain_db=-16)
+    mix.add(rip, 14.72, gain_db=-22)
+    mix.add(swish(0.45), 15.02, gain_db=-20, pan=0.4)
+    mix.add(sfx.thud(0.3, 110, seed=5), 17.55, gain_db=-26)
+    mix.add(rip, 24.18, gain_db=-22)
+    mix.add(swish(0.5), 24.40, gain_db=-19)
+    mix.add(rip, 34.05, gain_db=-24)
+    mix.add(swish(0.4), 34.33, gain_db=-22)
+    air = sfx._band(rng.standard_normal(n).astype(np.float32), 300, 2500, 2)
+    mix.add(air * np.interp(tt, [48.1, 49.5, 54.0, 54.55], [0, 0.6, 1, 0]).astype(np.float32), 0.0, gain_db=-30)
+    mix.add(swish(0.5), T_THROW_Y - 0.1, gain_db=-17)
+    m = int(2.4 * SR)
+    ts_ = np.arange(m) / SR
+    chord = sum(np.sin(2 * PI * f * ts_) for f in (220.0, 277.2, 329.6)).astype(np.float32) / 3
+    chord *= (np.minimum(1, ts_ / 0.05) * np.exp(-ts_ / 1.3)).astype(np.float32)
+    mix.add(chord, 57.25, gain_db=-24)
+    sfx.write_wav(path, mix.render(peak_db=-3.0))
 
 
 if __name__ == "__main__":
