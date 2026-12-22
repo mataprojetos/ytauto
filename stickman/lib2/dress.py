@@ -1,0 +1,496 @@
+"""Bonecos 3D do `r3d` com ROUPA (#025 School vs Self-taught).
+
+O corpo continua chapado (cabeça e mãos brancas, contorno preto), mas cada segmento pode ter a cor da roupa:
+`Outfit(top=, sleeve="long"|"short"|None, pants=, shoes=, coat=, tie=, hood=, backpack=, steth=, mask=,
+gradcap=, gown=, bandage=, collar=)`. Acessórios desenhados em 3D presos ao esqueleto: gravata + gola em V de camisa,
+capuz amontoado atrás do pescoço com cordões, mochila (caixa nas costas + alças), bata comprida (aba por cima das
+coxas), estetoscópio ao pescoço, máscara cirúrgica (na cara ou descida ao queixo), barrete de formatura, ligadura.
+`solve(pose)` = `r3d.solve` + direção da cara (`hf`). `draw(ctx, cam, J, outfit, hands)` desenha tudo por ordem de
+profundidade; `eyes` = olhos pequenos (abertos/fechados/arregalados) quando a cara está para a câmara.
+"""
+import math
+
+import cairo
+import numpy as np
+
+from . import r3d
+from .hands import draw_hand
+from .rig import capsule
+from .r3d import v
+
+LINE = (0.02, 0.02, 0.025)
+SKIN = (0.975, 0.975, 0.97)
+BLUE = (0.16, 0.42, 0.86)          # médico: SEMPRE azul
+BLUE_D = (0.10, 0.27, 0.60)
+RED = (0.86, 0.12, 0.14)           # empreendedor: SEMPRE vermelho
+RED_D = (0.58, 0.07, 0.09)
+SUIT = (0.17, 0.18, 0.21)
+SUIT_B = (0.20, 0.22, 0.30)        # fato do médico (azul-marinho muito escuro)
+JEANS = (0.27, 0.33, 0.46)
+KHAKI = (0.62, 0.55, 0.42)
+SHOE = (0.12, 0.10, 0.09)
+SNEAK = (0.92, 0.92, 0.93)
+SCRUB = (0.22, 0.50, 0.86)
+COAT = (0.985, 0.985, 0.98)
+GOWN = (0.10, 0.10, 0.12)
+MASK = (0.62, 0.82, 0.90)
+
+
+def dk(c, k=0.82):
+    return tuple(x * k for x in c)
+
+
+class Outfit(dict):
+    def __getattr__(self, k):
+        return self.get(k)
+
+
+def solve(pose):
+    J = r3d.solve(pose)
+    hf, _ = r3d.basis(pose["yaw"] + pose.get("head_yaw", 0.0))
+    hu = r3d.norm(J["head"] - J["ntop"])
+    J["hf"] = r3d.norm(hf - hu * float(np.dot(hf, hu)))
+    J["hu"] = hu
+    return J
+
+
+def _faces_cam(cam, p, n):
+    return float(np.dot(r3d.norm(cam.pos - p), n)) > 0.05
+
+
+def _poly3(ctx, cam, pts):
+    ctx.new_path()
+    ctx.move_to(*cam.px(pts[0]))
+    for p in pts[1:]:
+        ctx.line_to(*cam.px(p))
+    ctx.close_path()
+
+
+def _fill_stroke(ctx, col, w, line=LINE, a=1.0):
+    ctx.set_source_rgba(*col, a)
+    ctx.fill_preserve()
+    ctx.set_source_rgba(*line, a)
+    ctx.set_line_width(w)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    ctx.stroke()
+
+
+def far_side(cam, J):
+    return "L" if cam.depth(J["hipL"]) > cam.depth(J["hipR"]) else "R"
+
+
+# ---------------------------------------------------------------- partes com cor
+LEG_COUNT = {}
+
+
+def _segments(J, o):
+    """(lado, a, ra, b, rb, cor, grupo) para todos os tubos do corpo; grupo "leg" ou "arm"."""
+    R = r3d.R
+    S = []
+    top = o.top or SKIN
+    for side in ("L", "R"):
+        hip, knee, ank, toe = J["hip" + side], J["knee" + side], J["ank" + side], J["toe" + side]
+        pants = o.pants or SKIN
+        if o.gown:
+            m = r3d.lerp(knee, ank, 0.35)
+            S.append((side, hip, R["th"] * 1.25, knee, R["th"] * 1.25, o.gown))
+            S.append((side, knee, R["sh"] * 1.2, m, R["sh"] * 1.25, o.gown))
+            S.append((side, m, R["sh"] * 0.95, ank, R["sh"] * 0.9, pants))
+        elif o.coat:
+            m = r3d.lerp(hip, knee, 0.72)
+            S.append((side, m, R["th"] * 0.98, knee, R["th"] * 0.95, pants))
+            S.append((side, hip, R["th"] * 1.18, m, R["th"] * 1.16, o.coat))
+            S.append((side, knee, R["sh"], ank, R["sh"] * 0.9, pants))
+        else:
+            S.append((side, hip, R["th"], knee, R["th"] * 0.95, pants))
+            S.append((side, knee, R["sh"], ank, R["sh"] * 0.9, pants))
+        S.append((side, ank, R["foot"] * 1.05, toe, R["foot"] * 0.95, o.shoes or SKIN))
+        S[:] = [x if len(x) == 7 else x + ("leg",) for x in S]
+        sh, elb, hand = J["sh" + side], J["elb" + side], J["hand" + side]
+        slv = o.coat or o.gown or (top if o.sleeve in ("long", "short") else SKIN)
+        S.append((side, sh, R["ua"] * (1.12 if o.coat or o.gown else 1.0), elb, R["ua"] * 0.98, slv))
+        if o.sleeve == "long" or o.coat or o.gown:
+            cuff = r3d.lerp(elb, hand, 0.86)
+            S.append((side, elb, R["fa"] * 1.06, cuff, R["fa"] * 1.06, slv))
+            S.append((side, cuff, R["fa"] * 0.8, hand, R["fa"] * 0.8, SKIN))
+        else:
+            S.append((side, elb, R["fa"], hand, R["fa"] * 1.05, SKIN))
+        S[:] = [x if len(x) == 7 else x + ("arm",) for x in S]
+    return S
+
+
+def _torso_col(o):
+    return o.coat or o.gown or o.top or SKIN
+
+
+def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=None, look=None,
+         before_hands=None, only=None):
+    """Boneco vestido. hands = {"L": (fwd_vec|None, curl), "R": ...}; None = mão solta a apontar ao longo do antebraço.
+    before_hands(ctx) = objeto agarrado (carta, pasta…) desenhado por cima do corpo e por baixo das mãos.
+    only="legs" desenha só as pernas; only="upper" o resto (para meter uma mesa/cobertor entre as duas passagens)."""
+    o = Outfit(o or {})
+    sc = cam.scale(J["chest"])
+    w = lw * sc
+    fs = far_side(cam, J)
+    items = []        # (depth, kind, payload)
+    for side, a, ra, b, rb, col, grp in _segments(J, o):
+        if (only == "legs" and grp != "leg") or (only == "upper" and grp == "leg"):
+            continue
+        d = (cam.depth(a) + cam.depth(b)) / 2
+        if side == fs:
+            col = dk(col, 0.86)
+        items.append((d, "cap", (a, ra, b, rb, col)))
+    tu = J["tu"]
+    pel, nb = J["pel"], J["nb"]
+    tcol = _torso_col(o)
+    if only == "legs":
+        items.sort(key=lambda it: -it[0])
+        ctx.save()
+        ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+        for d, kind, pl in items:
+            a, ra, b, rb, col = pl
+            pa, pb = cam.px(a), cam.px(b)
+            ctx.new_path()
+            capsule(ctx, pa, ra * cam.scale(a) + w, pb, rb * cam.scale(b) + w)
+            ctx.set_source_rgba(*line, alpha)
+            ctx.fill()
+            ctx.new_path()
+            capsule(ctx, pa, ra * cam.scale(a), pb, rb * cam.scale(b))
+            ctx.set_source_rgba(*col, alpha)
+            ctx.fill()
+        ctx.restore()
+        return
+    dT = (cam.depth(pel) + cam.depth(nb)) / 2
+    items.append((dT, "cap", (pel - tu * 0.02, r3d.R["pel"] * (1.12 if (o.coat or o.gown) else 1.0),
+                              nb - tu * 0.03, r3d.R["chest"] * (1.06 if (o.coat or o.gown or o.hood) else 1.0), tcol)))
+    if o.coat or o.gown:
+        skirt_col = o.coat or o.gown
+        a, b = pel + tu * 0.02, pel - tu * 0.26
+        items.append(((cam.depth(a) + cam.depth(b)) / 2 + 0.02, "cap", (a, 0.118, b, 0.122, skirt_col)))
+    front = _faces_cam(cam, J["chest"], J["f"])
+    dfront = dT - 0.004
+    if o.collar or o.tie or o.vcol:
+        items.append((dfront, "fn", lambda: _shirt_v(ctx, cam, J, o, w)))
+    if o.tie and front:
+        items.append((dfront - 0.001, "fn", lambda: _tie(ctx, cam, J, o.tie, w)))
+    if o.hood:
+        hc = nb - J["f"] * 0.085 + tu * 0.02
+        items.append((cam.depth(hc), "fn", lambda: _hood(ctx, cam, J, o.hood, w)))
+        if front:
+            items.append((dfront - 0.002, "fn", lambda: _strings(ctx, cam, J, w)))
+    if o.backpack:
+        items.append((cam.depth(J["chest"] - J["f"] * 0.17), "fn", lambda: _backpack(ctx, cam, J, o.backpack, w)))
+        if front:
+            items.append((dfront - 0.003, "fn", lambda: _straps(ctx, cam, J, o.backpack, w)))
+    if o.steth and front:
+        items.append((dfront - 0.004, "fn", lambda: _steth(ctx, cam, J, w)))
+    # cabeça
+    hd = cam.depth(J["head"]) - 0.06
+    items.append((hd, "head", None))
+    # mãos por trás do tronco (mais longe da câmara do que o peito/bacia) desenham-se antes do corpo
+    hands = hands or {}
+    back_hands = []
+    dch = min(cam.depth(J["chest"]), cam.depth(J["pel"]))
+    for side in ("L", "R"):
+        if cam.depth(J["hand" + side]) > dch + 0.06:
+            back_hands.append(side)
+    items.sort(key=lambda it: -it[0])
+    for side in back_hands:
+        _one_hand(ctx, cam, J, side, hands.get(side), fs)
+    ctx.save()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    for d, kind, pl in items:
+        if kind == "cap":
+            a, ra, b, rb, col = pl
+            pa, pb = cam.px(a), cam.px(b)
+            sa, sb = ra * cam.scale(a), rb * cam.scale(b)
+            ctx.new_path()
+            capsule(ctx, pa, sa + w, pb, sb + w)
+            ctx.set_source_rgba(*line, alpha)
+            ctx.fill()
+            ctx.new_path()
+            capsule(ctx, pa, sa, pb, sb)
+            ctx.set_source_rgba(*col, alpha)
+            ctx.fill()
+        elif kind == "fn":
+            pl()
+        else:
+            _head(ctx, cam, J, o, w, line, alpha, eyes_state, look)
+    ctx.restore()
+    if before_hands is not None:
+        before_hands(ctx)
+    # mãos (as da frente)
+    for side in ("L", "R"):
+        if side not in back_hands:
+            _one_hand(ctx, cam, J, side, hands.get(side), fs)
+
+
+def _one_hand(ctx, cam, J, side, spec, fs):
+    fwd, curl = (None, 0.25) if spec is None else spec
+    if fwd is None:
+        fwd = r3d.norm(J["hand" + side] - J["elb" + side])
+    col = (0.95, 0.96, 0.97) if side != fs else (0.88, 0.89, 0.90)
+    draw_hand(ctx, cam, J, side, fwd, curl, col=col)
+
+
+def _head(ctx, cam, J, o, w, line, alpha, eyes_state, look):
+    c = cam.px(J["head"])
+    r = r3d.HEAD_R * cam.scale(J["head"])
+    ctx.new_path()
+    ctx.arc(c[0], c[1], r + w, 0, 2 * math.pi)
+    ctx.set_source_rgba(*line, alpha)
+    ctx.fill()
+    ctx.arc(c[0], c[1], r, 0, 2 * math.pi)
+    ctx.set_source_rgba(*SKIN, alpha)
+    ctx.fill()
+    if eyes_state:
+        eyes(ctx, cam, J, eyes_state, look)
+    if o.bandage:
+        _band(ctx, cam, J, w)
+    if o.mask:
+        _mask(ctx, cam, J, o.mask, w)
+    if o.gradcap:
+        _gradcap(ctx, cam, J, o.gradcap, w)
+
+
+# ---------------------------------------------------------------- acessórios
+def _shirt_v(ctx, cam, J, o, w):
+    if not _faces_cam(cam, J["chest"], J["f"]):
+        return
+    f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
+    R = r3d.R["chest"] * 1.04
+    a = nb - tu * 0.035 + f * R * 0.70 - r * 0.07
+    b = nb - tu * 0.035 + f * R * 0.70 + r * 0.07
+    c = nb - tu * 0.22 + f * R * 1.0
+    _poly3(ctx, cam, [a, b, c])
+    _fill_stroke(ctx, o.vcol or (0.97, 0.97, 0.96), max(1, w * 0.6))
+
+
+def _tie(ctx, cam, J, col, w):
+    f, r, tu, nb, pel = J["f"], J["r"], J["tu"], J["nb"], J["pel"]
+    R = r3d.R["chest"] * 1.04
+    k0 = nb - tu * 0.055 + f * (R * 0.85)
+    k1 = nb - tu * 0.095 + f * (R * 0.95)
+    tip = pel + tu * 0.17 + f * (r3d.R["pel"] * 1.15)
+    m = r3d.lerp(k1, tip, 0.8)
+    knot = [k0 - r * 0.020, k0 + r * 0.020, k1 + r * 0.014, k1 - r * 0.014]
+    blade = [k1 - r * 0.014, k1 + r * 0.014, m + r * 0.032, tip, m - r * 0.032]
+    _poly3(ctx, cam, blade)
+    _fill_stroke(ctx, col, max(1, w * 0.6))
+    _poly3(ctx, cam, knot)
+    _fill_stroke(ctx, dk(col, 0.8), max(1, w * 0.6))
+
+
+def _hood(ctx, cam, J, col, w):
+    f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
+    a = nb - f * 0.075 - r * 0.07 + tu * 0.0
+    b = nb - f * 0.075 + r * 0.07 + tu * 0.0
+    pa, pb = cam.px(a), cam.px(b)
+    sa = 0.065 * cam.scale(a)
+    sb = 0.065 * cam.scale(b)
+    ctx.new_path()
+    capsule(ctx, pa, sa + w, pb, sb + w)
+    ctx.set_source_rgb(*LINE)
+    ctx.fill()
+    ctx.new_path()
+    capsule(ctx, pa, sa, pb, sb)
+    ctx.set_source_rgb(*dk(col, 0.86))
+    ctx.fill()
+
+
+def _strings(ctx, cam, J, w):
+    f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
+    R = r3d.R["chest"] * 1.06
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    for sg in (-1, 1):
+        a = nb - tu * 0.05 + f * R * 0.8 + r * 0.03 * sg
+        b = a - tu * 0.13 + f * 0.012
+        ctx.move_to(*cam.px(a))
+        ctx.line_to(*cam.px(b))
+    ctx.set_source_rgb(0.97, 0.95, 0.93)
+    ctx.set_line_width(max(1.5, w * 0.9))
+    ctx.stroke()
+
+
+def _obox(ctx, cam, c, ax, ex, col, w):
+    """Caixa orientada: centro c, eixos ax (3 vetores unitários), meias-medidas ex."""
+    faces = []
+    for i in range(3):
+        for sg in (-1, 1):
+            n = ax[i] * sg
+            fc = c + n * ex[i]
+            j, k = (i + 1) % 3, (i + 2) % 3
+            pts = [fc + ax[j] * ex[j] * a + ax[k] * ex[k] * b for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+            if float(np.dot(cam.pos - fc, n)) > 0:
+                faces.append((n, pts))
+    for n, pts in faces:
+        lk = 0.72 + 0.28 * max(0.0, float(np.dot(n, r3d.norm(v(-0.3, 1, -0.4)))))
+        _poly3(ctx, cam, pts)
+        _fill_stroke(ctx, tuple(min(1, x * lk) for x in col), w)
+
+
+def _backpack(ctx, cam, J, col, w):
+    f, r, tu = J["f"], J["r"], J["tu"]
+    c = J["chest"] - f * 0.165 - tu * 0.02
+    _obox(ctx, cam, c, (r, tu, f), (0.135, 0.19, 0.065), col, w)
+    # bolso da frente (do lado de fora, nas costas)
+    pc = c - f * 0.07 - tu * 0.08
+    if float(np.dot(cam.pos - pc, -f)) > 0:
+        _poly3(ctx, cam, [pc - r * 0.09 - tu * 0.06, pc + r * 0.09 - tu * 0.06, pc + r * 0.09 + tu * 0.05,
+                          pc - r * 0.09 + tu * 0.05])
+        _fill_stroke(ctx, dk(col, 0.85), max(1, w * 0.7))
+
+
+def _straps(ctx, cam, J, col, w):
+    f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
+    R = r3d.R["chest"]
+    for sg in (-1, 1):
+        a = nb - tu * 0.03 + r * 0.10 * sg + f * 0.03
+        b = J["chest"] - tu * 0.10 + r * 0.085 * sg + f * R * 0.85
+        pa, pb = cam.px(a), cam.px(b)
+        s = 0.018 * cam.scale(a)
+        ctx.new_path()
+        capsule(ctx, pa, s + w * 0.6, pb, s + w * 0.6)
+        ctx.set_source_rgb(*LINE)
+        ctx.fill()
+        ctx.new_path()
+        capsule(ctx, pa, s, pb, s)
+        ctx.set_source_rgb(*dk(col, 0.9))
+        ctx.fill()
+
+
+def _steth(ctx, cam, J, w):
+    f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
+    R = r3d.R["chest"] * 1.06
+    pts = []
+    for k in np.linspace(-1, 1, 15):
+        ang = k * math.pi * 0.5
+        p = nb - tu * 0.03 + r * (0.085 * math.sin(ang)) + f * (R * 0.55 * math.cos(ang) - 0.02)
+        pts.append(p)
+    left = [pts[0] - tu * 0.05 * i + f * 0.01 * i for i in range(1, 5)]
+    right = [pts[-1] - tu * 0.04 * i + f * 0.01 * i for i in range(1, 4)]
+    path = list(reversed(left)) + pts + right
+    ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+    ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    for col, lw in ((LINE, 0.022), ((0.30, 0.32, 0.36), 0.012)):
+        ctx.new_path()
+        ctx.move_to(*cam.px(path[0]))
+        for p in path[1:]:
+            ctx.line_to(*cam.px(p))
+        ctx.set_source_rgb(*col)
+        ctx.set_line_width(lw * cam.scale(nb))
+        ctx.stroke()
+    disc = path[0]
+    c = cam.px(disc)
+    rr = 0.026 * cam.scale(disc)
+    ctx.arc(c[0], c[1], rr + w * 0.6, 0, 2 * math.pi)
+    ctx.set_source_rgb(*LINE)
+    ctx.fill()
+    ctx.arc(c[0], c[1], rr, 0, 2 * math.pi)
+    ctx.set_source_rgb(0.78, 0.80, 0.84)
+    ctx.fill()
+
+
+def _head_pt(J, fw, up, side):
+    hf, hu = J["hf"], J["hu"]
+    rt = r3d.norm(np.cross(hu, hf))
+    d = r3d.norm(hf * fw + hu * up + rt * side)
+    return J["head"] + d * r3d.HEAD_R * 1.01, d
+
+
+def _mask(ctx, cam, J, mode, w):
+    if mode == "face":
+        rows = [(-0.05, s) for s in np.linspace(-0.78, 0.78, 9)] + [(-0.62, s) for s in np.linspace(0.62, -0.62, 9)]
+    else:   # descida ao queixo
+        rows = [(-0.62, s) for s in np.linspace(-0.70, 0.70, 9)] + [(-0.95, s) for s in np.linspace(0.45, -0.45, 9)]
+    P, ok = [], 0
+    for up, side in rows:
+        fw = math.sqrt(max(0.0, 1 - up * up - side * side * 0.6))
+        p, d = _head_pt(J, fw, up, side * 0.9)
+        P.append(p)
+        ok += _faces_cam(cam, p, d)
+    if ok < 6:
+        return
+    _poly3(ctx, cam, P)
+    _fill_stroke(ctx, MASK, max(1, w * 0.7))
+
+
+def _band(ctx, cam, J, w):
+    P1, P2 = [], []
+    for s in np.linspace(-1, 1, 13):
+        ang = s * math.pi * 0.62
+        for up, L in ((0.42, P1), (0.18, P2)):
+            p, d = _head_pt(J, math.cos(ang) * math.sqrt(1 - up * up), up, math.sin(ang) * math.sqrt(1 - up * up))
+            if _faces_cam(cam, p, d):
+                L.append(p)
+    if len(P1) < 3 or len(P2) < 3:
+        return
+    _poly3(ctx, cam, P1 + P2[::-1])
+    _fill_stroke(ctx, (0.93, 0.92, 0.88), max(1, w * 0.6))
+
+
+def _gradcap(ctx, cam, J, col, w):
+    hu, hf = J["hu"], J["hf"]
+    rt = r3d.norm(np.cross(hu, hf))
+    top = J["head"] + hu * (r3d.HEAD_R * 1.12)
+    base = J["head"] + hu * (r3d.HEAD_R * 0.55)
+    pa, pb = cam.px(base), cam.px(top)
+    s = r3d.HEAD_R * 0.88 * cam.scale(top)
+    ctx.new_path()
+    capsule(ctx, pa, s + w, pb, s + w)
+    ctx.set_source_rgb(*LINE)
+    ctx.fill()
+    ctx.new_path()
+    capsule(ctx, pa, s, pb, s)
+    ctx.set_source_rgb(*col)
+    ctx.fill()
+    a1, a2 = r3d.norm(hf + rt), r3d.norm(hf - rt)
+    L = 0.21
+    board = [top + a1 * L, top + a2 * L, top - a1 * L, top - a2 * L]
+    _poly3(ctx, cam, board)
+    _fill_stroke(ctx, dk(col, 1.25) if max(col) < 0.3 else col, max(1, w * 0.8))
+    tas = top + rt * 0.0
+    end = top + a2 * L * 0.95 - hu * 0.09
+    ctx.move_to(*cam.px(tas))
+    ctx.line_to(*cam.px(top + a2 * L * 0.95))
+    ctx.line_to(*cam.px(end))
+    ctx.set_source_rgb(1.0, 0.78, 0.18)
+    ctx.set_line_width(max(1.5, 0.012 * cam.scale(top)))
+    ctx.stroke()
+
+
+def eyes(ctx, cam, J, state="open", look=None, col=(0.03, 0.03, 0.035)):
+    """Olhos pequenos: "open" (ovais), "wide" (maiores, surpresa), "closed" (traço), "sleep" (arco para baixo)."""
+    hc = J["head"]
+    hu = J["hu"]
+    fw = J["hf"] if look is None else r3d.norm(np.asarray(look, float))
+    fw = r3d.norm(fw - hu * float(np.dot(fw, hu)))
+    rt = r3d.norm(np.cross(hu, fw))
+    R = r3d.HEAD_R
+    for sg in (-1, 1):
+        d = r3d.norm(fw * 0.82 + rt * 0.36 * sg + hu * 0.12)
+        p = hc + d * R
+        if not cam.facing(p, d):
+            continue
+        k = float(np.dot(r3d.norm(cam.pos - p), d))
+        x, y = cam.px(p)
+        s = cam.scale(p) * R
+        ctx.save()
+        ctx.translate(x, y)
+        if state in ("closed", "sleep"):
+            ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+            ctx.move_to(-0.11 * s * max(0.3, k), 0)
+            if state == "sleep":
+                ctx.curve_to(-0.05 * s, 0.06 * s, 0.05 * s, 0.06 * s, 0.11 * s * max(0.3, k), 0)
+            else:
+                ctx.line_to(0.11 * s * max(0.3, k), 0)
+            ctx.set_source_rgba(*col, min(1, k * 3))
+            ctx.set_line_width(max(1.5, 0.045 * s))
+            ctx.stroke()
+        else:
+            big = 1.35 if state == "wide" else 1.0
+            ctx.scale(max(0.25, k) * 0.11 * s * big, 0.17 * s * big)
+            ctx.arc(0, 0, 1, 0, 2 * math.pi)
+            ctx.set_source_rgba(*col, min(1, k * 3))
+            ctx.fill()
+        ctx.restore()
