@@ -321,10 +321,15 @@ WOOD_L = (0.78, 0.60, 0.40)
 STEEL = (0.72, 0.75, 0.79)
 
 
-def desk(ctx, cam, x0, x1, z0, z1, h=0.75, col=WOOD, top=None, legs=(0.04,), lw=1.6, panel=False):
+def desk(ctx, cam, x0, x1, z0, z1, h=0.75, col=WOOD, top=None, legs=(0.04,), lw=1.6, panel=False, open_side="z0"):
+    """panel=True: painéis laterais + painel de fundo; open_side = lado onde se senta ("z0" ou "x0"), sem painel."""
     t = 0.04
     lg = legs[0]
-    if panel:
+    if panel and open_side == "x0":
+        box(ctx, cam, x0 + 0.03, x1 - 0.03, 0, h - t, z0, z0 + 0.03, mul(col, 0.9), lw=lw)
+        box(ctx, cam, x0 + 0.03, x1 - 0.03, 0, h - t, z1 - 0.03, z1, mul(col, 0.9), lw=lw)
+        box(ctx, cam, x1 - 0.06, x1 - 0.03, 0.30, h - t, z0 + 0.03, z1 - 0.03, mul(col, 0.8), lw=lw)
+    elif panel:
         box(ctx, cam, x0, x0 + 0.03, 0, h - t, z0 + 0.03, z1 - 0.03, mul(col, 0.9), lw=lw)
         box(ctx, cam, x1 - 0.03, x1, 0, h - t, z0 + 0.03, z1 - 0.03, mul(col, 0.9), lw=lw)
         box(ctx, cam, x0 + 0.03, x1 - 0.03, 0.30, h - t, z1 - 0.06, z1 - 0.03, mul(col, 0.8), lw=lw)

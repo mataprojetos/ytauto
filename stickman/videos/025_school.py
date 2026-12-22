@@ -49,7 +49,7 @@ def stand(x, z, yaw, hip=0.925, stance=0.0, lean=0.02, head=0.06):
 
 
 def walk(x, z, yaw, s, stride=0.68, amp=0.22):
-    loc = td.walk_local(s, stride=stride, amp=amp)
+    loc = td.walk_local(s, stride=stride * 0.9, amp=amp, hip=0.93)
     r, u, f = S.rot_y(yaw)
     o = v(x, 0, z)
     out = dict(loc)
@@ -134,7 +134,7 @@ def split(top_fn, bot_fn, t):
 
 
 # ================================================================ PLANO 1 · quartos (cartas)
-def bedroom(ctx, cam, who, night=False, lamp=False):
+def bedroom(ctx, cam, who, night=False, lamp=False, under=None):
     """Quarto de adolescente. Mesmo desenho para os dois (paralelo), detalhes na cor de cada um."""
     wall = (0.78, 0.84, 0.90) if who == "doc" else (0.90, 0.84, 0.76)
     floor = (0.70, 0.55, 0.40)
@@ -205,8 +205,10 @@ def bedroom(ctx, cam, who, night=False, lamp=False):
     S.shelf(ctx, cam, 1.45, 2.3, 1.55, 1.95, 2.3)
     S.books(ctx, cam, 1.75, 1.55, 2.15, n=3, seed=3 if who == "doc" else 5, w=0.20)
     # secretária encostada à parede da direita
-    S.desk(ctx, cam, 1.55, 2.3, 0.9, 2.3, col=S.WOOD_L, panel=True)
     S.chair(ctx, cam, 1.3, 1.6, PI / 2, col=(0.30, 0.32, 0.38))
+    if under:
+        under(ctx)
+    S.desk(ctx, cam, 1.55, 2.3, 0.9, 2.3, col=S.WOOD_L, panel=True, open_side="x0")
     return wall
 
 
@@ -372,7 +374,11 @@ def p2_top(ctx, t):
 
 def p2_bot(ctx, t):
     cam = S.look(v(0.05, 1.70, 2.45), v(1.95, 0.95, 1.45), fov=62, Hs=HALF)
-    bedroom(ctx, cam, "ent", night=True)
+    q = sit(1.30, 1.60, PI / 2, seat=0.46, lean=0.30, head=0.15)
+    q["handR"] = v(1.78, 0.81, 1.22)
+    q["handL"] = v(1.72, 0.79, 1.92)
+    J = D.solve(q)
+    bedroom(ctx, cam, "ent", night=True, under=lambda c: D.draw(c, cam, J, ENT_HOOD, only="legs"))
     # post-its na parede por cima da secretária
     rng = np.random.default_rng(3)
     cols = [(1.0, 0.88, 0.30), (0.98, 0.55, 0.62), (0.55, 0.85, 0.95), (0.70, 0.92, 0.55)]
@@ -403,11 +409,7 @@ def p2_bot(ctx, t):
     S.poly(ctx, cam, nb, (0.98, 0.97, 0.92), LINE, 1.2)
     for k in range(5):
         S.seg(ctx, cam, v(1.66, 0.761, 1.09 + k * 0.05), v(1.94, 0.761, 1.09 + k * 0.05), (0.3, 0.35, 0.6), 1.2)
-    q = sit(1.30, 1.60, PI / 2, seat=0.46, lean=0.30, head=0.15)
-    q["handR"] = v(1.78, 0.81, 1.22)
-    q["handL"] = v(1.72, 0.79, 1.92)
-    J = D.solve(q)
-    D.draw(ctx, cam, J, ENT_HOOD, hands={"R": (v(1, -0.4, 0.1), 0.8), "L": (v(1, -0.4, -0.3), 0.3)})
+    D.draw(ctx, cam, J, ENT_HOOD, only="upper", hands={"R": (v(1, -0.4, 0.1), 0.8), "L": (v(1, -0.4, -0.3), 0.3)})
     pen = v(1.80, 0.77, 1.20)
     S.seg(ctx, cam, pen, pen + v(-0.06, 0.12, -0.04), LINE, 5)
     S.seg(ctx, cam, pen, pen + v(-0.06, 0.12, -0.04), (0.85, 0.15, 0.15), 3)
@@ -461,10 +463,10 @@ def p3_top(ctx, t):
     S.box(ctx, cam, -1.48, -0.77, 0.90, 0.93, 0.62, 2.58, (0.96, 0.97, 0.98), lw=1.0)
     S.skeleton(ctx, cam, v(0.95, 0, 2.25), yaw=PI + 0.35)
     # ele a estudar o esqueleto: caderno azul na mão esquerda, a direita a tocar nas costelas
-    q = stand(0.30, 1.70, 0.62, lean=0.12, head=0.18)
-    q["head_yaw"] = 0.10
+    q = stand(0.42, 1.82, 0.70, lean=0.14, head=0.22)
+    q["head_yaw"] = 0.05
     f, r = r3d.basis(q["yaw"])
-    q["handR"] = v(0.84, 1.30, 2.12)
+    q["handR"] = v(0.80, 1.27, 2.02)
     q["handL"] = shoulder(q, "L") + f * 0.26 + v(0, -0.36, 0) + r * 0.10
     J = D.solve(q)
     nbc = J["handL"] + f * 0.02 + v(0, 0.04, 0) + r * 0.08
@@ -481,8 +483,12 @@ def p3_top(ctx, t):
 def p3b_top(ctx, t):
     # a adormecer em cima dos livros (quarto dele à noite, candeeiro de secretária)
     cam = S.look(v(-0.35, 1.45, 0.05), v(2.0, 0.85, 1.70), fov=54, Hs=HALF)
-    bedroom(ctx, cam, "doc", night=True)
     top = 0.75
+    q = sit(1.30, 1.60, PI / 2, seat=0.46, lean=0.95, head=0.35)
+    q["handR"] = v(1.86, top + 0.06, 1.80)
+    q["handL"] = v(1.86, top + 0.06, 1.45)
+    J = D.solve(q)
+    bedroom(ctx, cam, "doc", night=True, under=lambda c: D.draw(c, cam, J, DOC_STUDENT, only="legs"))
     S.books(ctx, cam, 2.10, top, 2.15, n=6, seed=11, w=0.24, d=0.18)
     S.books(ctx, cam, 2.08, top, 1.05, n=4, seed=12, w=0.24, d=0.18)
     # livro aberto debaixo da cabeça
@@ -496,11 +502,7 @@ def p3b_top(ctx, t):
     S.obox(ctx, cam, lb + v(-0.15, 0.40, -0.2), S.rot_y(-0.6), (0.10, 0.06, 0.08), (0.2, 0.35, 0.75))
     # caneca
     S.obox(ctx, cam, v(1.80, top + 0.06, 1.12), S.rot_y(0), (0.04, 0.06, 0.04), (0.95, 0.95, 0.95))
-    q = sit(1.30, 1.60, PI / 2, seat=0.46, lean=0.95, head=0.35)
-    q["handR"] = v(1.86, top + 0.06, 1.80)
-    q["handL"] = v(1.86, top + 0.06, 1.45)
-    J = D.solve(q)
-    D.draw(ctx, cam, J, DOC_STUDENT, eyes_state="sleep",
+    D.draw(ctx, cam, J, DOC_STUDENT, eyes_state="sleep", only="upper",
            hands={"R": (v(-0.2, 0, -1), 0.3), "L": (v(-0.2, 0, 1), 0.3)})
     # Zz
     hx, hy = cam.px(J["head"] + v(0, 0.28, -0.05))
@@ -634,16 +636,17 @@ def p3b_bot(ctx, t):
         S.box(ctx, cam, -2.1 + k * 0.28, -1.88 + k * 0.28, 0.74, 0.92, 0.4, 0.62, (0.95, 0.40, 0.30) if k % 2 else
               (0.98, 0.98, 0.96), lw=1.2)
     # volta a tentar: levanta uma caixa nova com as duas mãos (passo em frente)
-    q = walk(-0.1, 1.1, -PI / 2 - 0.55, 0.35, stride=0.45, amp=0.0)
+    q = walk(-0.1, 1.1, -PI / 2 - 0.25, 0.30, stride=0.55, amp=0.0)
     f, r = r3d.basis(q["yaw"])
-    bc = shoulder(q, "R") * 0.5 + shoulder(q, "L") * 0.5 + f * 0.34 + v(0, -0.22, 0)
-    q["handR"] = bc + r * 0.215
-    q["handL"] = bc - r * 0.215
+    q["lean"] = -0.04
+    bc = shoulder(q, "R") * 0.5 + shoulder(q, "L") * 0.5 + f * 0.30 + v(0, -0.30, 0)
+    q["handR"] = bc + r * 0.205 - v(0, 0.06, 0)
+    q["handL"] = bc - r * 0.205 - v(0, 0.06, 0)
     q["lean"] = 0.10
     J = D.solve(q)
     D.draw(ctx, cam, J, ENT_HOOD, eyes_state="open",
-           hands={"R": (-r, 0.5), "L": (r, 0.5)},
-           before_hands=lambda c: S.obox(c, cam, bc, (r, v(0, 1, 0), f), (0.20, 0.16, 0.17), (0.78, 0.62, 0.42)))
+           hands={"R": (r3d.norm(-r + f * 0.4), 0.45), "L": (r3d.norm(r + f * 0.4), 0.45)},
+           before_hands=lambda c: S.obox(c, cam, bc, (r, v(0, 1, 0), f), (0.19, 0.15, 0.16), (0.78, 0.62, 0.42)))
     lx, ly = cam.px(bl)
     S.light_mul(ctx, W, HALF, [(lx, ly + 120, 760, (0.75, 0.62, 0.42), 1.0), (60, 520, 420, (0.45, 0.42, 0.40), 1.0)],
                 (0.52, 0.52, 0.62))
@@ -838,7 +841,7 @@ def p4b_bot(ctx, t):
     # mais tarde: ele de pé à janela, café na mão, a olhar para a grua (o prédio subiu)
     cam = S.look(v(1.3, 1.25, -0.9), v(-0.2, 1.45, 2.4), fov=56, Hs=HALF)
     office_small(ctx, cam, crane_k=0.75, late=True)
-    q = stand(-0.45, 1.98, 0.15, lean=0.0, head=-0.12)
+    q = stand(1.05, 2.0, -0.20, lean=0.0, head=-0.12)
     f, r = r3d.basis(q["yaw"])
     q["handR"] = shoulder(q, "R") + f * 0.25 + v(0, -0.28, 0) - r * 0.05
     J = D.solve(q)
@@ -1210,16 +1213,6 @@ def p7(t):
     J = D.solve(q)
     S.office_chair(ctx, cam, 0.0, 0.55, 0.0, col=(0.14, 0.14, 0.16), back_h=0.62)
     D.draw(ctx, cam, J, DOC_SUIT, eyes_state="open", hands={"R": (v(-1, 0, 0.3), 0.7), "L": (v(1, 0, 0.3), 0.7)})
-    # gota de suor
-    hx, hy = cam.px(J["head"] + v(-0.13, 0.05, 0))
-    ctx.move_to(hx, hy - 14)
-    ctx.curve_to(hx - 8, hy, hx - 6, hy + 8, hx, hy + 8)
-    ctx.curve_to(hx + 6, hy + 8, hx + 8, hy, hx, hy - 14)
-    ctx.set_source_rgb(0.55, 0.80, 1.0)
-    ctx.fill_preserve()
-    ctx.set_source_rgb(*LINE)
-    ctx.set_line_width(1.5)
-    ctx.stroke()
     S.light_mul(ctx, W, H, [(900, 900, 1100, (0.15, 0.14, 0.10), 1.0)], (0.90, 0.90, 0.92))
     S.vignette(ctx, W, H, 0.35)
     return surf
@@ -1314,11 +1307,11 @@ def p10(t):
     # ELE de farda azul a vestir a bata branca: estetoscópio ao pescoço, mãos a puxar a gola
     q = stand(-0.25, 0.75, PI - 0.15, lean=0.02, head=-0.10)
     f, r = r3d.basis(q["yaw"])
-    q["handR"] = shoulder(q, "L") * 0.75 + shoulder(q, "R") * 0.25 + f * 0.13 + v(0, -0.30, 0)
-    q["handL"] = shoulder(q, "L") + v(0, -0.50, 0) - r * 0.16 - f * 0.12
+    q["handR"] = shoulder(q, "R") + f * 0.13 + v(0, -0.26, 0) - r * 0.02
+    q["handL"] = shoulder(q, "L") + f * 0.13 + v(0, -0.26, 0) + r * 0.02
     J = D.solve(q)
     D.draw(ctx, cam, J, DOC_COAT, eyes_state="open", look=r3d.norm(v(0, -0.5, 0) + J["f"]),
-           hands={"R": (v(0, 1, 0), 0.75), "L": (r3d.norm(-r + v(0, 0.4, 0)), 0.4)})
+           hands={"R": (v(0, 1, 0), 0.8), "L": (v(0, 1, 0), 0.8)})
     # crachá azul ao peito
     bp = J["chest"] + J["f"] * 0.11 + J["r"] * 0.06 - J["tu"] * 0.06
     S.obox(ctx, cam, bp, (J["r"], J["tu"], J["f"]), (0.035, 0.05, 0.004), D.BLUE)
@@ -1330,7 +1323,7 @@ def p10(t):
 # ================================================================ PLANO 13 · quarto de hospital
 def p13(t):
     surf, ctx = new_surface()
-    cam = S.look(v(1.45, 1.85, -1.15), v(-0.25, 1.15, 2.6), fov=58)
+    cam = S.look(v(-2.35, 2.0, -1.5), v(-0.20, 1.05, 2.55), fov=54)
     S.room(ctx, cam, -2.6, 2.6, -2.5, 3.5, 2.8, (0.90, 0.93, 0.90), (0.70, 0.74, 0.74), ceil=(0.96, 0.97, 0.96))
     S.tiles(ctx, cam, -2.6, 2.6, -2.5, 3.5, step=0.6, a=0.10)
 
@@ -1345,15 +1338,14 @@ def p13(t):
     S.box(ctx, cam, -1.0, 0.7, 1.35, 1.55, 3.4, 3.5, (0.86, 0.88, 0.90), lw=1.2)
     # monitor num braço + soro
     S.seg(ctx, cam, v(0.85, 1.45, 3.45), v(0.85, 1.45, 3.15), LINE, 5)
-    S.monitor(ctx, cam, v(0.85, 1.60, 3.10), PI + 0.45, phase=0.3)
+    S.monitor(ctx, cam, v(0.85, 1.60, 3.10), 0.75, phase=0.3)
     bag_bottom = S.iv_stand(ctx, cam, 0.90, 2.35)
     # médico do lado de lá da cama: as pernas desenham-se antes da cama
-    q2 = stand(-1.02, 2.30, PI / 2 + 0.25, lean=0.10, head=0.10)
+    q2 = stand(-1.00, 2.90, PI / 2 + 0.45, lean=0.10, head=0.10)
     f2, r2 = r3d.basis(q2["yaw"])
     q2["handR"] = v(-0.56, 1.20, 2.03)
     q2["handL"] = shoulder(q2, "L") + v(0, -0.55, 0) + f2 * 0.05
     J2 = D.solve(q2)
-    D.draw(ctx, cam, J2, DOC_COAT, only="legs")
     # cama: cabeceira em z = 3.4, pés em z = 1.0
     S.hosp_bed(ctx, cam, -0.48, 0.48, 1.0, 3.35, parts=("frame",))
     top, (hz, ytop, ztop) = S.hosp_bed(ctx, cam, -0.48, 0.48, 1.0, 3.35, raise_head=0.95, parts=("mattress",))
@@ -1365,7 +1357,7 @@ def p13(t):
         q["foot" + side] = v(0.11 * sg * -1, top + 0.06, 1.35)
         q["knee_t" + side] = v(0.11 * sg * -1, top + 0.35, 1.9)
     q["handR"] = v(-0.52, 1.20, 2.05)
-    q["handL"] = v(0.22, top + 0.30, 2.30)
+    q["handL"] = v(0.10, top + 0.30, 2.10)
     J = D.solve(q)
     D.draw(ctx, cam, J, ENT_GOWN, only="legs")
     # cobertor por cima das pernas
@@ -1382,7 +1374,7 @@ def p13(t):
            hands={"R": (v(-1, 0.1, 0), 0.85), "L": (v(0, -0.3, -1), 0.2)})
     # O MÉDICO ao lado da cama (bata branca, máscara descida no queixo) a apertar a mão
     D.draw(ctx, cam, J2, dict(DOC_COAT, mask="neck"), eyes_state="open", look=r3d.norm(v(1, -0.2, 0.2)),
-           hands={"R": (f2, 0.85)}, only="upper")
+           hands={"R": (f2, 0.85)})
     sx, sy = cam.px(v(1.6, 1.6, 3.4))
     S.light_mul(ctx, W, H, [(sx, sy, 1200, (0.20, 0.16, 0.06), 1.0)], (0.88, 0.89, 0.90))
     S.glow(ctx, sx, sy, 500, (1.0, 0.85, 0.55), 0.20)

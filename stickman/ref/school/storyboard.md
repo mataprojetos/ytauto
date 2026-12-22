@@ -30,7 +30,7 @@ dois momentos/sítios por metade, por isso há dois frames (3 e 3b, 4 e 4b).
 | 10 | 24,7–28 s | Plano de conjunto, à altura do peito | Pequena panorâmica do cacifo para ele | De farda azul, acaba de vestir a bata branca (puxa a lapela, o braço a entrar na manga), estetoscópio ao pescoço, crachá azul | **Vestiário**: fila de cacifos azuis, um aberto com o fato pendurado e a gravata azul, banco de madeira, saco azul, azulejos |
 | 11 | 28–33,9 s | Plano geral baixo, do passeio de cá, contrapicado (mesma passadeira do plano 6, ao fim da tarde) | Fixa; ~33,0 s os faróis entram pela esquerda e a imagem fica branca; 33,9 s corte para negro (não se vê o embate) | O dono sai pela porta principal a olhar para o telemóvel e atravessa a passadeira sem olhar | Exterior do hospital ao fim da tarde: janelas acesas, luzes da ambulância, candeeiros, carro a chegar com os faróis |
 | 12 | 33,9–35 s | Negro | — | — | Só um traço verde de batimento a meio (prepara o monitor do plano 13) e o bip |
-| 13 | 35–39,36 s | Plano de conjunto dos pés da cama, ¾, ligeiramente picado | Aproximação lenta às mãos; corte seco no fim da faixa | O dono abre os olhos (regresso do baixo ~35,6 s), ligadura na cabeça, soro no braço; ao lado, um médico de máscara tira-a para o queixo: é ele. Olham-se; o dono estende a mão da cama e repetem o aperto de mão do plano 9 | **Quarto de hospital**: cama articulada com grades e rodas, cobertor azul, almofada, monitor com ECG (72), suporte de soro com saco e tubo, calha de gases, janela com luz da manhã e cortina |
+| 13 | 35–39,36 s | Plano de conjunto ¾ do lado do médico, aos pés da cama, ligeiramente picado (os dois inteiros, janela e monitor ao fundo) | Aproximação lenta às mãos; corte seco no fim da faixa | O dono abre os olhos (regresso do baixo ~35,6 s), ligadura na cabeça, soro no braço; ao lado, um médico de máscara tira-a para o queixo: é ele. Olham-se; o dono estende a mão da cama e repetem o aperto de mão do plano 9 | **Quarto de hospital**: cama articulada com grades e rodas, cobertor azul, almofada, monitor com ECG (72), suporte de soro com saco e tubo, calha de gases, janela com luz da manhã e cortina |
 
 ## Notas para a fase 2 (animação)
 - Poses e pegas a animar com IK, mãos sempre presas aos objetos (carta, caneta, caixa, pasta, telemóvel, mão do
@@ -38,3 +38,15 @@ dois momentos/sítios por metade, por isso há dois frames (3 e 3b, 4 e 4b).
 - Antes de entregar: ver o MOVIMENTO (tiras de frames nas transições, medir saltos das articulações) e mandar um
   teste curto (3–5 s), como manda a regra do #024.
 - Pulsação ao ritmo contida antes do drop, mais forte depois (zoom-murro leve, luzes do cenário).
+
+## Revisão de interação (22/12/2026, pedido do dono)
+- Secretárias do quarto: painéis laterais estavam do lado onde se senta; agora o lado de entrada fica aberto e as
+  pernas passam por baixo do tampo (desenho em duas passagens: pernas → secretária → tronco).
+- Laboratório: cotovelo dobrado e dedos pousados nas costelas (antes o braço estava esticado e entrava no esqueleto).
+- Garagem (3b): caixa à frente do peito, mãos dos lados da caixa, passo normal.
+- Escritório (4b): ele à janela ao lado da secretária (antes ficava atrás dela, colado ao portátil).
+- Sala de reuniões: tirada a gota de suor (ele está de costas).
+- Marcha: bacia mais alta e passo mais curto (joelhos já não parecem agachados).
+- Vestiário: mãos nas lapelas, de lado, sem tapar o estetoscópio.
+- Quarto de hospital: câmara do lado do médico; antes ele ficava atrás da cama e parecia sentado em cima dela;
+  monitor virado para a câmara.
