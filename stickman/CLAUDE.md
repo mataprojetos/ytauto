@@ -565,6 +565,33 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   sair da multidão de sprites em TODOS os frames, senão aparece cinzento; (4) bonecos colados à câmara escondem-se
   com `skip` por profundidade.
 
+  **v2 (22/12/2026) — o dono rejeitou a v1 ("que raio de vídeos são estes? QUERO UMA CÓPIA IGUAL")**: quando o dono
+  pede um vídeo "igual" a uma referência, é CÓPIA PLANO A PLANO: mesmos tempos ao segundo, mesmos ângulos e distâncias
+  de câmara, mesmas ações e cenários (ex.: o degrau da referência tem ~1,25 m, a queda é no chão, a cadeia é feita de
+  pares e degraus), sem inventar história nem mudar o ritmo; só se troca a marca deles (aqui: sem @SimplyWordless e sem o
+  balão-logótipo, o avião de papel fica a planar). Método: (1) tirar a referência a 4 fps em folhas e escrever o mapa
+  de momentos; (2) para cada plano, comparar lado a lado com o recorte que o telemóvel mostra (o centro 888 px de
+  largura do nosso 1080, porque o ecrã do telemóvel é mais estreito que 9:16) — ferramenta `cmp.py` (nós | ref. no
+  mesmo segundo) — e acertar câmara (distância, altura, inclinação, campo) até o tamanho e a posição das personagens
+  coincidirem; (3) só depois render. No script v2: `Seg` (mini-cena com câmara, atores com `PoseTrack`, degraus,
+  multidão à volta a vaguear em 8 grupos de rumo, vendas soltas e no chão), poses `ps_stand/ps_kneel/ps_lunge/
+  ps_squat/ps_lie_reach`, `free_pair` (receita de um libertador a tirar a venda a uma vítima de pé/agachada/de joelhos)
+  e o bloco visto de cima com o triângulo branco (`BLOCK_TW`). Lição: na referência as câmaras estão LONGE e altas
+  (teleobjetiva ~30°, a olhar um pouco para baixo, a multidão a encher o fundo); as nossas primeiras tentativas
+  estavam sempre perto e baixas demais.
+
+  **v3 (22/12/2026) — o dono: "onde está a borda onde os personagens caem? estás a usar um cubo"**: a multidão está num
+  PLANALTO com PRECIPÍCIO; o cinzento anda às cegas, passa a borda e cai, e o herói atira-se ao chão na borda e
+  segura-o pela mão (fica pendurado no vazio, sem chão por baixo, só a parede a descer para o negro) e puxa-o para
+  cima; o 2.º salvamento (27–28,5 s) é igual noutra borda. No script: `Seg(cliff=(x_borda, 0))` + `draw_cliff`
+  (vazio escuro, tampo do planalto, parede a escurecer para baixo, fio de luz na aresta; a multidão só no planalto),
+  `hang_pose` (pendurado por uma mão, a outra na parede, pernas a baloiçar), câmara do lado do vazio a olhar para a
+  borda. Lição: ver a referência em tamanho grande nos momentos-chave e perceber O QUE É o cenário (borda de um
+  precipício ≠ degrau), não só a posição dos bonecos; não substituir por um objeto genérico.
+
+  **ABANDONADO pelo dono (22/12/2026, depois da v3): "esquece isto, não sabes fazer".** Não retomar o #026 nem
+  propor cópias plano a plano de vídeos de referência com este motor sem o dono pedir explicitamente.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
@@ -584,6 +611,9 @@ Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separa
    formato (stickman animation, shorts) e "ThePsychArena". Exemplo: `out/011_boss_post.md` (32 etiquetas, 472).
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
 Mais: vídeo sem música + pré-visualização com música, capa (`out/NNN_thumb.jpg`) e o segundo da música a usar na app.
+**Enviar SEMPRE os vídeos e a capa ao dono na conversa** (pedido do dono, 22/12/2026: "quero os vídeos sempre aqui para os
+poder abrir"): ferramenta `SendUserFile` com o final, a pré-visualização com música, a versão muda e a capa, logo que
+estiverem prontos (e também os testes curtos e cada versão nova). Não basta indicar o caminho no repositório.
 Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post.md`.
 
 ## Biblioteca de músicas
