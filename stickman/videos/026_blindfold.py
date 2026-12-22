@@ -35,7 +35,7 @@ PI = math.pi
 FPS = 30
 DUR = 60.0
 NF = int(round(DUR * FPS))
-VER = "026_blindfold_v2"
+VER = "026_blindfold_v3"
 MUSIC = os.path.join(ROOT, "music", "x_cool_ultra_slowed.mp3")
 DROP = 21.595
 PER = 60 / 112.35
@@ -2414,8 +2414,9 @@ class Actor:
 class Seg:
     """Mini-cena: câmara, atores, degraus, multidão à volta (parada/a vaguear), vendas soltas."""
 
-    def __init__(self, t0, t1, cam, actors, ledges=(), mill=None, bands=(), floor_bands=()):
+    def __init__(self, t0, t1, cam, actors, ledges=(), mill=None, bands=(), floor_bands=(), cliff=None):
         self.t0, self.t1, self.cam, self.actors = t0, t1, cam, actors
+        self.cliff = cliff
         self.ledges, self.mill, self.bands, self.floor_bands = ledges, mill, bands, floor_bands
         self._mill = None
 
@@ -2432,8 +2433,9 @@ class Seg:
             xs, zs = cx + rr * np.cos(aa), cz + rr * np.sin(aa)
             excl = m.get("exclude", [])
             zmin = m.get("zmin", -1e9)
+            xmax = self.cliff[0] - 0.45 if self.cliff is not None else 1e9
             for x, z in zip(xs, zs):
-                if z < zmin:
+                if z < zmin or x > xmax:
                     continue
                 if any((x - ex) ** 2 + (z - ez) ** 2 < er ** 2 for ex, ez, er in excl):
                     continue
@@ -2471,12 +2473,53 @@ def mill_pose_local(t, g):
     return A.norm_pose(p)
 
 
+def draw_cliff(ctx, cam, edge_x, top=0.0):
+    """Planalto da multidão (x < edge_x) e precipício: vazio escuro para lá da borda e a parede a descer para o negro."""
+    hy = horizon_y(cam)
+    g = cairo.LinearGradient(0, hy, 0, H)
+    g.add_color_stop_rgb(0, 0.055, 0.055, 0.07)
+    g.add_color_stop_rgb(1, 0.012, 0.012, 0.018)
+    ctx.rectangle(0, max(0, hy - 2), W, H)
+    ctx.set_source(g)
+    ctx.fill()
+    # tampo do planalto (chão onde a multidão está)
+    pts = [v(-400, top, -80), v(edge_x, top, -80), v(edge_x, top, 400), v(-400, top, 400)]
+    if td.poly(ctx, cam, pts):
+        g = cairo.LinearGradient(0, hy, 0, H)
+        g.add_color_stop_rgb(0, *FOG)
+        g.add_color_stop_rgb(0.25, *mix(FOG, (0.085, 0.087, 0.105), 0.7))
+        g.add_color_stop_rgb(1, 0.085, 0.087, 0.105)
+        ctx.set_source(g)
+        ctx.fill()
+    # parede do precipício (face virada para +x), a escurecer para baixo
+    if cam.pos[0] > edge_x:
+        wall = [v(edge_x, top, -80), v(edge_x, top, 400), v(edge_x, top - 60, 400), v(edge_x, top - 60, -80)]
+        if td.poly(ctx, cam, wall):
+            a = cam.px(v(edge_x, top, cam.pos[2] + 6))[1]
+            b = cam.px(v(edge_x, top - 4.0, cam.pos[2] + 6))[1]
+            g = cairo.LinearGradient(0, a, 0, max(b, a + 1))
+            g.add_color_stop_rgb(0, 0.15, 0.15, 0.18)
+            g.add_color_stop_rgb(1, 0.02, 0.02, 0.03)
+            ctx.set_source(g)
+            ctx.fill()
+    # aresta da borda com um fio de luz
+    pa, pb = cam.pxs(np.array([[edge_x, top, cam.pos[2] + 0.6], [edge_x, top, 300.0]]))[0]
+    ctx.move_to(*pa)
+    ctx.line_to(*pb)
+    ctx.set_source_rgba(0.62, 0.64, 0.78, 0.35)
+    ctx.set_line_width(2.2)
+    ctx.stroke()
+
+
 def draw_seg(seg, t):
     cam = seg.cam(t)
     surf, ctx = new_surface()
     sky(ctx, cam, t)
     skyline(ctx, cam)
-    floor(ctx, cam, tile=1.0, reach=45)
+    if seg.cliff is not None:
+        draw_cliff(ctx, cam, *seg.cliff)
+    else:
+        floor(ctx, cam, tile=1.0, reach=45)
     ex = []
     for (x0, x1, z0, z1, h) in seg.ledges:
         c = v((x0 + x1) / 2, h / 2, (z0 + z1) / 2)
@@ -2520,7 +2563,7 @@ def draw_seg(seg, t):
 
 
 # ---------------------------------------------------------------- E–J (12,1 – 24,95 s): perde-se, cai, arranca a venda, sobe, puxa, liberta
-LX0, LX1, LZ0, LZ1, LH = 2.45, 3.80, -0.85, 1.40, 1.25          # degrau (como na referência, ~altura do joelho)
+LX0, LX1, LZ0, LZ1, LH = 2.45, 3.80, -0.85, 1.40, 0.0           # borda do precipício em x = LX1; tampo do planalto y = 0
 
 
 def _blind_hands(p, t, k=1.0):
@@ -2534,10 +2577,10 @@ def _blind_hands(p, t, k=1.0):
     return q
 
 
-GRIP = A.Curve([(17.80, (4.10, 1.45, -0.05)), (17.95, (4.05, 1.58, -0.05)), (18.4, (4.00, 1.66, -0.05)),
-                (19.1, (3.98, 1.70, -0.05)), (19.9, (3.96, 1.78, -0.05)), (20.6, (3.93, 1.88, -0.05)),
-                (21.3, (3.88, 2.02, -0.05)), (21.7, (3.80, 2.12, -0.05)), (21.95, (3.70, 2.22, -0.05)),
-                (22.25, (3.60, 2.30, -0.05))])
+GRIP = A.Curve([(17.62, (4.02, -0.02, -0.05)), (17.95, (4.03, -0.06, -0.05)), (18.4, (4.02, 0.00, -0.05)),
+                (19.1, (4.00, 0.05, -0.05)), (19.9, (3.98, 0.12, -0.05)), (20.6, (3.95, 0.22, -0.05)),
+                (21.3, (3.90, 0.38, -0.05)), (21.7, (3.82, 0.55, -0.05)), (21.95, (3.72, 0.70, -0.05)),
+                (22.25, (3.62, 0.85, -0.05))])
 
 
 E_WALK = A.Walk([(12.10, -1.40, 0.10), (13.30, 0.10, 0.0)], [(12.10, RIGHT), (13.30, RIGHT)], stride=0.50,
@@ -2585,22 +2628,19 @@ def _hero_EJ():
     keys.append((16.05, ps_stand(1.20, 0.02, RIGHT, head=0.05)))
     keys.append((16.38, ps_squat(1.55, 0.02, RIGHT, lean=0.55, head=0.15)))
     keys.append((16.62, ps_stand(1.75, 0.02, RIGHT, head=0.05)))
-    keys.append((16.90, ps_stand(2.05, 0.02, RIGHT, head=0.0, hands=dict(
-        handL=v(2.50, 1.35, 0.20), handR=v(2.52, 1.35, -0.20)))))
-    keys.append((17.12, P((2.10, 0.93, 0.02), RIGHT, (2.05, 0.07, 0.12), (2.25, 0.07, -0.10),
-                          (2.55, LH + 0.03, 0.22), (2.55, LH + 0.03, -0.22), lean=0.25, head=-0.1)))
-    keys.append((17.30, P((2.25, 1.20, 0.02), RIGHT, (2.15, 0.25, 0.12), (2.40, 0.70, -0.10),
-                          (2.62, LH + 0.03, 0.22), (2.62, LH + 0.03, -0.22), lean=0.55, head=0.0,
-                          kR=(2.52, LH + 0.05, -0.10))))
-    keys.append((17.48, P((2.50, LH + 0.40, 0.02), RIGHT, (2.25, LH + 0.10, 0.12), (2.20, LH + 0.08, -0.10),
-                          (2.85, LH + 0.03, 0.22), (2.85, LH + 0.03, -0.22), lean=0.75, head=0.0,
-                          kR=(2.65, LH + 0.05, -0.10), kL=(2.62, LH + 0.05, 0.12))))
-    keys.append((17.65, ps_kneel(2.95, 0.02, RIGHT, lean=0.55, head=0.1, y0=LH, hands=dict(
-        handL=v(3.40, LH + 0.03, 0.22), handR=v(3.45, LH + 0.03, -0.22)))))
-    keys.append((17.90, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(17.90), lift=0.22)))
-    for tk in (18.3, 18.8, 19.3, 19.8, 20.3, 20.8, 21.3):
-        keys.append((tk, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(tk), lift=0.22 + 0.04 * math.sin(tk * 4))))
-    keys.append((21.70, ps_lie_reach(LX1 - 0.02, 0.02, LH, RIGHT, GRIP(21.70), lift=0.35)))
+    keys.append((16.90, ps_stand(2.10, 0.02, RIGHT, head=0.0, hands=dict(
+        handL=v(2.55, 1.30, 0.20), handR=v(2.57, 1.30, -0.20)))))
+    keys.append((17.15, ps_stand(2.55, 0.02, RIGHT, lean=0.15, head=-0.05, hands=dict(
+        handL=v(3.05, 1.35, 0.18), handR=v(3.07, 1.40, -0.18)))))
+    keys.append((17.38, ps_lunge(3.00, 0.02, RIGHT, front="R", lean=0.55, head=-0.25, hands=dict(
+        handL=v(3.55, 1.00, 0.15), handR=v(3.65, 0.95, -0.12)))))
+    keys.append((17.55, P((3.20, 0.42, 0.02), RIGHT, (2.62, 0.20, 0.12), (2.70, 0.30, -0.10),
+                          (3.50, 0.05, 0.25), (4.00, 0.05, -0.08), lean=1.25, head=-0.3,
+                          kL=(2.90, 0.12, 0.12), kR=(2.95, 0.15, -0.10))))
+    keys.append((17.68, ps_lie_reach(LX1 + 0.10, 0.02, LH, RIGHT, GRIP(17.68), lift=0.18)))
+    for tk in (17.95, 18.3, 18.8, 19.3, 19.8, 20.3, 20.8, 21.3):
+        keys.append((tk, ps_lie_reach(LX1 + 0.10, 0.02, LH, RIGHT, GRIP(tk), lift=0.22 + 0.04 * math.sin(tk * 4))))
+    keys.append((21.70, ps_lie_reach(LX1 + 0.05, 0.02, LH, RIGHT, GRIP(21.70), lift=0.35)))
     keys.append((21.95, ps_squat(3.10, 0.02, RIGHT, lean=0.45, head=0.1, y0=LH, hands=dict(
         handL=v(3.40, LH + 0.40, 0.20), handR=GRIP(21.95)))))
     keys.append((22.25, ps_stand(2.95, 0.02, RIGHT, lean=-0.15, head=0.1, y0=LH, hands=dict(
@@ -2610,7 +2650,7 @@ def _hero_EJ():
     keys.append((22.62, _q))
     # J: ajoelha-se à frente dele e tira-lhe a venda
     kb = ps_kneel(3.02, 0.02, RIGHT, lean=0.10, head=0.10, y0=LH)
-    g1h = v(3.50, LH + 0.05 + 0.44 + r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95, 0.02)
+    g1h = v(3.48, LH + 0.05 + 0.44 + r3d.TORSO + r3d.NECK + r3d.HEAD_R * 0.95, 0.02)
     keys.append((22.95, kb))
     zl, zr = v(0, 0, R_ + 0.05), v(0, 0, -(R_ + 0.05))
     keys.append((23.30, A.with_(kb, handL=g1h + zl - v(0.03, 0, 0), handR=g1h + zr - v(0.03, 0, 0))))
@@ -2640,31 +2680,59 @@ def hero_EJ_band(t):
 FB_E = BF.FreeBand(T_THROWE, D.solve(HERO_EJ(T_THROWE))["handL"], v(3.4, 2.2, -0.4), spin=(5, 8), seed=21, drag=0.6)
 
 
+YAW_HANG = LEFT + 2 * PI          # virado para a parede (contínuo com o RIGHT da queda: roda meia volta a cair)
+
+G1_WALK2 = A.Walk([(16.20, 2.10, 1.20), (16.70, 2.70, 0.70), (17.20, 3.70, -0.05)],
+                  [(16.20, RIGHT - 0.3), (17.20, RIGHT)], stride=0.50, t_start=16.20, t_stop=17.20, t0=15.6, t1=17.8)
+
+
+def hang_pose(grip, t, yaw=YAW_HANG, wall=LX1, kick=0.0):
+    """Pendurado pela mão esquerda na borda, de frente para a parede, pernas a baloiçar no vazio."""
+    g = np.asarray(grip, float)
+    sw = 0.03 * math.sin(t * 4.3)
+    pel = v(wall + 0.33 + sw, g[1] - 1.02, g[2])
+    p = dict(pel=pel, yaw=yaw, lean=-0.08, head=-0.35)
+    k = 0.10 * math.sin(t * 6.0) * (1 + kick)
+    p["footL"] = pel + v(0.02 + k, -0.84, 0.09)
+    p["footR"] = pel + v(0.08 - k, -0.80, -0.11)
+    p["knee_tL"] = pel + v(-0.14, -0.42, 0.09)
+    p["knee_tR"] = pel + v(-0.12, -0.40, -0.11)
+    p["handL"] = g
+    p["handR"] = v(wall + 0.06, g[1] - 0.22 + 0.06 * math.sin(t * 5.0), g[2] - 0.30)
+    return A.norm_pose(p)
+
+
 def _g1_EJ():
-    """O cinzento puxado para cima do degrau alto: agarra a mão, põe o pé na parede, joelho em cima, levanta-se."""
-    x = 4.30
-    keys = [(17.40, ps_stand(x, -0.05, LEFT, head=0.1))]
-    for tk in (17.95, 18.4, 19.1, 19.9, 20.4):
-        keys.append((tk, ps_stand(x, -0.05, LEFT, head=-0.35, hands=dict(handL=GRIP(tk),
-                                                                          handR=v(3.86, 1.10, -0.30)))))
-    keys.append((20.85, P((4.20, 0.95, -0.05), LEFT, (4.30, 0.07, 0.07), (3.84, 0.60, -0.17),
-                          GRIP(20.85), (3.84, 1.20, -0.30), lean=0.20, head=-0.3, kR=(3.95, 0.95, -0.17))))
-    keys.append((21.30, P((4.05, 1.40, -0.05), LEFT, (3.84, 0.70, 0.07), (3.84, 1.00, -0.17),
-                          GRIP(21.3), (3.70, LH + 0.03, -0.30), lean=0.35, head=-0.2, kR=(3.90, 1.35, -0.17),
-                          kL=(3.95, 1.10, 0.07))))
-    keys.append((21.70, P((3.88, LH + 0.35, -0.05), LEFT, (3.95, 1.00, 0.07), (3.70, LH + 0.10, -0.17),
-                          GRIP(21.7), (3.50, LH + 0.03, -0.30), lean=0.60, head=-0.1,
-                          kR=(3.62, LH + 0.05, -0.17), kL=(3.70, LH + 0.10, 0.07))))
-    keys.append((21.95, ps_kneel(3.62, -0.02, LEFT, lean=0.30, head=0.0, y0=LH, hands=dict(handL=GRIP(21.95)))))
-    keys.append((22.25, ps_stand(3.58, -0.02, LEFT, y0=LH, lean=0.15, head=0.05, hands=dict(handL=GRIP(22.25)))))
-    _g = ps_stand(3.52, 0.0, LEFT, y0=LH, head=0.1)
+    keys = []
+    for tk in np.arange(16.20, 17.21, 0.1):
+        keys.append((float(tk), A.norm_pose(_blind_hands(G1_WALK2.pose(float(tk), amp=0.0), float(tk)))))
+    # passo no vazio e queda (vira-se para a parede a cair)
+    keys.append((17.34, P((3.98, 0.80, -0.05), RIGHT + 0.6, (3.72, 0.07, 0.07), (4.20, -0.10, -0.15),
+                          (4.30, 1.45, 0.20), (4.25, 1.50, -0.25), lean=-0.20, head=-0.40)))
+    keys.append((17.50, P((4.18, 0.15, -0.05), RIGHT + 2.0, (4.10, -0.65, 0.10), (4.30, -0.60, -0.15),
+                          (4.05, 0.95, 0.10), (4.35, 0.90, -0.20), lean=-0.15, head=-0.45)))
+    for tk in (17.62, 17.95, 18.4, 19.1, 19.9, 20.4):
+        keys.append((tk, hang_pose(GRIP(tk), tk, kick=1.0 if tk < 18.5 else 0.0)))
+    # pé na parede, peito por cima da borda, joelho em cima, ajoelhado no planalto
+    keys.append((20.85, P((LX1 + 0.30, GRIP(20.85)[1] - 0.92, -0.05), YAW_HANG, (LX1 + 0.32, -1.85, 0.07),
+                          (LX1 + 0.05, -1.05, -0.17), GRIP(20.85), (LX1 + 0.05, -0.10, -0.30), lean=0.15, head=-0.3,
+                          kR=(LX1 + 0.10, -0.62, -0.17))))
+    keys.append((21.30, P((LX1 + 0.24, -0.40, -0.05), YAW_HANG, (LX1 + 0.25, -1.20, 0.07), (LX1 + 0.05, -0.60, -0.17),
+                          GRIP(21.3), (LX1 - 0.25, 0.03, -0.30), lean=0.45, head=-0.2,
+                          kR=(LX1 + 0.12, -0.15, -0.17), kL=(LX1 + 0.12, -0.75, 0.07))))
+    keys.append((21.70, P((LX1 + 0.05, 0.35, -0.05), YAW_HANG, (LX1 + 0.20, -0.35, 0.07), (LX1 + 0.18, -0.12, -0.17),
+                          GRIP(21.7), (LX1 - 0.40, 0.03, -0.30), lean=0.65, head=-0.1,
+                          kR=(LX1 - 0.18, 0.05, -0.17), kL=(LX1 + 0.05, 0.02, 0.07))))
+    keys.append((21.95, ps_kneel(3.55, -0.02, YAW_HANG, lean=0.30, head=0.0, y0=LH, hands=dict(handL=GRIP(21.95)))))
+    keys.append((22.25, ps_stand(3.52, -0.02, YAW_HANG, y0=LH, lean=0.15, head=0.05, hands=dict(handL=GRIP(22.25)))))
+    _g = ps_stand(3.50, 0.0, YAW_HANG, y0=LH, head=0.1)
     keys.append((22.44, A.with_(_g, handL=A.shoulder(_g, "L") + v(-0.38, -0.15, -0.10))))
     keys.append((22.62, _g))
-    kg = ps_kneel(3.50, 0.02, LEFT, lean=0.05, head=0.10, y0=LH)
+    kg = ps_kneel(3.48, 0.02, YAW_HANG, lean=0.05, head=0.10, y0=LH)
     keys.append((22.95, kg))
     keys.append((24.40, A.with_(kg, head=-0.05)))
     keys.append((24.70, A.with_(kg, head=-0.40, lean=-0.05)))
-    keys.append((24.95, ps_stand(3.52, 0.02, LEFT, y0=LH, head=-0.30, lean=-0.05)))
+    keys.append((24.95, ps_stand(3.50, 0.02, YAW_HANG, y0=LH, head=-0.30, lean=-0.05)))
     return A.PoseTrack(keys)
 
 
@@ -2682,8 +2750,8 @@ def g1_EJ_band(t):
 FB_J = BF.FreeBand(T_RIPJ1, head_c(G1_EJ(T_RIPJ1)) + v(-0.05, 0.40, 0), v(-0.3, 5.0, -0.2), spin=(6, 9), seed=31,
                    drag=0.8, floor=LH)
 
-EJ_EXCL = [(-0.6, 0.0, 1.0), (0.9, 0.0, 1.2), (2.0, 0.0, 1.0), (4.3, 0.0, 0.8)]
-MILL_EJ = dict(center=(1.5, 9.0), radius=30.0, n=1300, seed=7, exclude=EJ_EXCL, zmin=1.6)
+EJ_EXCL = [(-0.6, 0.0, 0.8), (0.9, 0.0, 0.9), (2.2, 0.6, 0.8), (3.2, 0.1, 0.8)]
+MILL_EJ = dict(center=(1.5, 9.0), radius=30.0, n=1500, seed=7, exclude=EJ_EXCL, zmin=0.75)
 
 SEG_E = Seg(12.10, 14.30, A.CamTrack([
     (12.10, v(-1.25, 3.15, -11.00), v(-1.20, 0.25, 2.0), 30.0),
@@ -2691,39 +2759,39 @@ SEG_E = Seg(12.10, 14.30, A.CamTrack([
     (13.38, v(0.20, 3.00, -7.20), v(0.30, 0.35, 2.0), 30.0),
     (13.70, v(0.60, 2.90, -7.20), v(0.60, -0.05, 2.0), 30.0),
     (14.30, v(0.80, 2.90, -6.60), v(0.80, 0.00, 2.0), 30.0)]),
-    [Actor("hero", HERO_EJ, band=hero_EJ_band)], mill=MILL_EJ)
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], mill=MILL_EJ, cliff=(LX1, 0.0))
 SEG_F = Seg(14.30, 15.25, A.CamTrack([
     (14.30, v(1.00, 1.25, -4.80), v(0.90, 0.95, 0.5), 34.0),
     (14.90, v(0.98, 1.28, -4.40), v(0.88, 1.00, 0.5), 34.0),
     (15.25, v(1.10, 1.30, -4.80), v(1.00, 0.95, 0.5), 34.0)]),
-    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ)
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ, cliff=(LX1, 0.0))
 SEG_G = Seg(15.25, 16.00, A.CamTrack([
     (15.25, v(1.10, 3.15, -11.50), v(1.00, 0.20, 2.0), 30.0),
     (16.00, v(1.40, 3.15, -11.50), v(1.30, 0.20, 2.0), 30.0)]),
-    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)])
+    [Actor("hero", HERO_EJ, band=hero_EJ_band)], bands=[FB_E], mill=MILL_EJ, cliff=(LX1, 0.0))
 SEG_H = Seg(16.00, 18.10, A.CamTrack([
-    (16.00, v(1.30, 3.15, -10.50), v(1.60, 0.15, 2.0), 30.0),
-    (17.10, v(2.60, 3.40, -11.00), v(2.70, 0.50, 2.0), 30.0),
-    (18.10, v(3.40, 3.50, -10.00), v(3.50, 0.50, 2.0), 30.0)]),
+    (16.00, v(1.60, 3.00, -10.5), v(1.90, 0.20, 2.0), 30.0),
+    (17.10, v(3.10, 3.10, -10.5), v(2.90, 0.30, 2.0), 30.0),
+    (18.10, v(4.70, 2.30, -9.50), v(3.60, -0.10, 2.0), 30.0)]),
     [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: 0.0, band=g1_EJ_band)],
-    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)], bands=[FB_E])
+    mill=MILL_EJ, bands=[FB_E], cliff=(LX1, 0.0))
 SEG_I = Seg(18.10, 22.00, A.CamTrack([
-    (18.10, v(3.80, 3.45, -9.50), v(3.70, 0.45, 2.0), 30.0),
-    (19.30, v(3.85, 3.45, -9.00), v(3.75, 0.45, 2.0), 30.0),
-    (19.32, v(4.05, 1.60, -3.70), v(3.85, 1.65, 0.0), 40.0),
-    (20.70, v(4.00, 1.65, -3.80), v(3.82, 1.75, 0.0), 40.0),
-    (20.72, v(3.85, 3.50, -9.00), v(3.75, 0.55, 2.0), 30.0),
-    (22.00, v(3.70, 3.60, -9.40), v(3.60, 0.70, 2.0), 30.0)]),
+    (18.10, v(4.55, 1.80, -7.60), v(3.65, -0.05, 2.0), 30.0),
+    (19.30, v(4.60, 1.80, -7.30), v(3.70, -0.02, 2.0), 30.0),
+    (19.32, v(4.70, -0.85, -2.10), v(3.75, 0.25, 0.0), 50.0),
+    (20.70, v(4.68, -0.80, -2.20), v(3.75, 0.30, 0.0), 50.0),
+    (20.72, v(4.60, 1.85, -7.30), v(3.70, 0.05, 2.0), 30.0),
+    (22.00, v(4.50, 2.00, -7.80), v(3.60, 0.20, 2.0), 30.0)]),
     [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: 0.0, band=g1_EJ_band)],
-    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)])
+    mill=MILL_EJ, cliff=(LX1, 0.0))
 SEG_J = Seg(22.00, 24.95, A.CamTrack([
-    (22.00, v(3.55, 3.80, -10.00), v(3.45, 0.95, 2.0), 30.0),
-    (22.85, v(3.35, 3.80, -9.00), v(3.30, 1.00, 2.0), 30.0),
-    (23.80, v(3.30, 3.10, -8.20), v(3.28, 1.20, 1.0), 30.0),
-    (24.45, v(3.35, 2.20, -4.20), v(3.30, 2.30, 1.0), 40.0),
-    (24.95, v(3.35, 2.10, -4.00), v(3.30, 2.45, 1.0), 42.0)]),
+    (22.00, v(4.60, 2.60, -10.0), v(3.40, 0.25, 2.0), 30.0),
+    (22.85, v(4.40, 2.60, -9.00), v(3.30, 0.30, 2.0), 30.0),
+    (23.80, v(4.20, 1.90, -8.20), v(3.28, 0.00, 1.0), 30.0),
+    (24.45, v(3.95, 0.95, -4.20), v(3.30, 1.05, 1.0), 40.0),
+    (24.95, v(3.95, 0.85, -4.00), v(3.30, 1.20, 1.0), 42.0)]),
     [Actor("hero", HERO_EJ), Actor("g1", G1_EJ, white=lambda t: ramp(t, T_RIPJ1, T_RIPJ1 + 0.2), band=g1_EJ_band)],
-    mill=MILL_EJ, ledges=[(LX0, LX1, LZ0, LZ1, LH)], bands=[FB_J])
+    mill=MILL_EJ, bands=[FB_J], cliff=(LX1, 0.0))
 
 V2_SEGS = [SEG_E, SEG_F, SEG_G, SEG_H, SEG_I, SEG_J]
 
@@ -2792,7 +2860,7 @@ def cam_at(t0, t1, cx, cy, dist, fov=30.0, h=None, look=None, drift=0.0):
                        (t1, v(cx + drift, hh, -dist), v(cx + drift, ly - 0.08 * dist, 2.0), fov)])
 
 
-def seg_pairs(t0, t1, cam, pairs, extra_actors=(), wf=0.0, nb=0, seed=0, ledges=(), cx=0.0):
+def seg_pairs(t0, t1, cam, pairs, extra_actors=(), wf=0.0, nb=0, seed=0, ledges=(), cx=0.0, cliff=None, zmin=1.0):
     actors, bands = list(extra_actors), []
     excl = []
     for (a, fb) in pairs:
@@ -2804,9 +2872,11 @@ def seg_pairs(t0, t1, cam, pairs, extra_actors=(), wf=0.0, nb=0, seed=0, ledges=
             excl.append((float(p["pel"][0]), float(p["pel"][2]), 0.75))
     rng = np.random.default_rng(seed)
     fbands = [(cx + rng.uniform(-4, 4), rng.uniform(-0.6, 3.0), 0) for _ in range(nb)]
-    mill = dict(center=(cx, 8.0), radius=30.0, n=1300, seed=seed + 3, exclude=excl, zmin=1.0,
+    mill = dict(center=(cx, 8.0), radius=30.0, n=1400, seed=seed + 3, exclude=excl, zmin=zmin,
                 white_frac=wf, white_r=9.0)
-    return Seg(t0, t1, cam, actors, mill=mill, bands=bands, floor_bands=fbands, ledges=ledges)
+    if cliff is not None:
+        fbands = [fb for fb in fbands if fb[0] < cliff[0] - 0.3]
+    return Seg(t0, t1, cam, actors, mill=mill, bands=bands, floor_bands=fbands, ledges=ledges, cliff=cliff)
 
 
 def stand_actor(name, x, z, yaw, head=0.05, look=0.0):
@@ -2820,24 +2890,24 @@ SEG_K = seg_pairs(24.95, 27.00, A.CamTrack([(24.95, v(0.35, 3.10, -11.0), v(0.35
                                              (27.00, v(0.45, 3.00, -10.0), v(0.45, 0.45, 2.0), 30.0)]),
                   [PK], extra_actors=[stand_actor("W1k", 0.95, 0.25, LEFT + 0.4, look=0.6)], wf=0.0, nb=1, seed=11)
 # L 27,0–28,5: o 1.º libertado deitado noutro degrau puxa outro para cima
-L2X0, L2X1, L2H = -2.0, -0.60, LH
-GRIP2 = A.Curve([(27.0, (-0.30, 1.62, -0.05)), (27.6, (-0.35, 1.80, -0.05)), (28.1, (-0.45, 2.05, -0.05)),
-                 (28.5, (-0.55, 2.20, -0.05))])
-_LK = [(tk, ps_lie_reach(L2X1 - 0.02, 0.02, L2H, RIGHT, GRIP2(tk), lift=0.22 + 0.1 * ramp(tk, 27.8, 28.5)))
+L2X1 = -0.60                     # 2.º salvamento: outra vez na borda do precipício
+GRIP2 = A.Curve([(27.0, (-0.38, -0.02, -0.05)), (27.6, (-0.42, 0.18, -0.05)), (28.1, (-0.50, 0.45, -0.05)),
+                 (28.5, (-0.58, 0.62, -0.05))])
+_LK = [(tk, ps_lie_reach(L2X1 + 0.10, 0.02, 0.0, RIGHT, GRIP2(tk), lift=0.20 + 0.15 * ramp(tk, 27.8, 28.5)))
        for tk in (27.0, 27.4, 27.8, 28.2, 28.5)]
-_VL = [(27.0, ps_stand(-0.15, -0.05, LEFT, head=-0.35, hands=dict(handL=GRIP2(27.0), handR=v(-0.55, 1.10, -0.30)))),
-       (27.6, P((-0.25, 0.98, -0.05), LEFT, (-0.15, 0.07, 0.07), (-0.55, 0.60, -0.17), GRIP2(27.6),
-                (-0.55, 1.20, -0.30), lean=0.20, head=-0.3, kR=(-0.45, 0.95, -0.17))),
-       (28.1, P((-0.40, 1.40, -0.05), LEFT, (-0.55, 0.70, 0.07), (-0.58, 1.00, -0.17), GRIP2(28.1),
-                (-0.70, L2H + 0.03, -0.30), lean=0.35, head=-0.2, kR=(-0.50, 1.35, -0.17), kL=(-0.45, 1.10, 0.07))),
-       (28.5, P((-0.58, L2H + 0.35, -0.05), LEFT, (-0.45, 1.00, 0.07), (-0.72, L2H + 0.10, -0.17), GRIP2(28.5),
-                (-0.90, L2H + 0.03, -0.30), lean=0.60, head=-0.1, kR=(-0.78, L2H + 0.05, -0.17),
-                kL=(-0.70, L2H + 0.10, 0.07)))]
+_VL = [(27.0, hang_pose(GRIP2(27.0), 27.0, wall=L2X1)), (27.4, hang_pose(GRIP2(27.4), 27.4, wall=L2X1)),
+       (27.8, P((L2X1 + 0.26, -0.45, -0.05), YAW_HANG, (L2X1 + 0.28, -1.25, 0.07), (L2X1 + 0.05, -0.65, -0.17),
+                GRIP2(27.8), (L2X1 - 0.20, 0.03, -0.30), lean=0.40, head=-0.2,
+                kR=(L2X1 + 0.12, -0.20, -0.17), kL=(L2X1 + 0.12, -0.80, 0.07))),
+       (28.2, P((L2X1 + 0.06, 0.30, -0.05), YAW_HANG, (L2X1 + 0.20, -0.40, 0.07), (L2X1 + 0.18, -0.12, -0.17),
+                GRIP2(28.2), (L2X1 - 0.40, 0.03, -0.30), lean=0.65, head=-0.1,
+                kR=(L2X1 - 0.18, 0.05, -0.17), kL=(L2X1 + 0.05, 0.02, 0.07))),
+       (28.5, ps_kneel(L2X1 - 0.28, -0.02, YAW_HANG, lean=0.30, head=0.0, hands=dict(handL=GRIP2(28.5))))]
 _L_lib, _L_vic = A.PoseTrack(_LK), A.PoseTrack(_VL)
-SEG_L = seg_pairs(27.00, 28.50, A.CamTrack([(27.00, v(-0.55, 2.80, -8.80), v(-0.60, 0.95, 2.0), 30.0),
-                                             (28.50, v(-0.70, 2.90, -9.00), v(-0.70, 1.05, 2.0), 30.0)]),
+SEG_L = seg_pairs(27.00, 28.50, A.CamTrack([(27.00, v(0.25, 1.85, -7.60), v(-0.85, 0.00, 2.0), 30.0),
+                                             (28.50, v(0.20, 1.95, -7.80), v(-0.85, 0.15, 2.0), 30.0)]),
                   [], extra_actors=[Actor("w1L", _L_lib), Actor("gL", _L_vic, white=lambda t: 1.0)],
-                  wf=0.05, nb=1, seed=12, ledges=[(L2X0, L2X1, -0.85, 1.4, L2H)], cx=-0.7)
+                  wf=0.05, nb=1, seed=12, cx=-1.5, cliff=(L2X1, 0.0), zmin=0.75)
 # M 28,5–29,35: agachado libertado (brilho)
 PM = free_pair(28.95, (0.35, 0.0), (-0.15, 0.10), lmode="stand", vmode="crouch", seed=103, t_start=28.3)
 SEG_M = seg_pairs(28.50, 29.35, cam_at(28.5, 29.35, 0.1, 1.3, 11.7), [PM],

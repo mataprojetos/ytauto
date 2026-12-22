@@ -580,6 +580,15 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (teleobjetiva ~30°, a olhar um pouco para baixo, a multidão a encher o fundo); as nossas primeiras tentativas
   estavam sempre perto e baixas demais.
 
+  **v3 (22/12/2026) — o dono: "onde está a borda onde os personagens caem? estás a usar um cubo"**: a multidão está num
+  PLANALTO com PRECIPÍCIO; o cinzento anda às cegas, passa a borda e cai, e o herói atira-se ao chão na borda e
+  segura-o pela mão (fica pendurado no vazio, sem chão por baixo, só a parede a descer para o negro) e puxa-o para
+  cima; o 2.º salvamento (27–28,5 s) é igual noutra borda. No script: `Seg(cliff=(x_borda, 0))` + `draw_cliff`
+  (vazio escuro, tampo do planalto, parede a escurecer para baixo, fio de luz na aresta; a multidão só no planalto),
+  `hang_pose` (pendurado por uma mão, a outra na parede, pernas a baloiçar), câmara do lado do vazio a olhar para a
+  borda. Lição: ver a referência em tamanho grande nos momentos-chave e perceber O QUE É o cenário (borda de um
+  precipício ≠ degrau), não só a posição dos bonecos; não substituir por um objeto genérico.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo

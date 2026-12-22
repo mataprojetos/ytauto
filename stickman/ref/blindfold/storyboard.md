@@ -3,8 +3,9 @@
 > **v2 (22/12/2026, pedido do dono: "QUERO UMA CÓPIA IGUAL")**: a v1 abaixo afastava-se da referência (história,
 > tempos e câmaras nossos). A v2 copia a referência plano a plano, COM OS TEMPOS DELA (60,4 s): fábrica 0–6,2 ·
 > marcha/plano geral/volta 6,2–12,1 · às apalpadelas, encontrão e queda no chão 12,1–14,3 · grande plano a arrancar
-> a venda e a atirá-la 14,3–15,25 · de pé 15,25–16 · agacha-se, sobe ao degrau ALTO (~1,25 m) e deita-se 16–18,1 ·
-> puxa o cinzento pela mão (contrapicado 19,3–20,7) 18,1–22 · em cima do degrau, de joelhos, tira-lhe a venda e ela
+> a venda e a atirá-la 14,3–15,25 · de pé 15,25–16 · agacha-se e vai atrás de um cinzento que caminha para a borda 16–18,1 ·
+> **(v3: borda de um PRECIPÍCIO, não um degrau)** o cinzento passa a borda às cegas e cai; o herói atira-se ao chão
+> na borda, agarra-lhe a mão e ele fica pendurado no vazio; puxa-o para cima (contrapicado 19,3–20,7) 18,1–22 · em cima do degrau, de joelhos, tira-lhe a venda e ela
 > voa (24,4) 22–24,95 · pares a libertar (agachados/de joelhos/de pé, 2.º degrau 27–28,5, grande plano 33–34,5,
 > fila 36–40) 24,95–47,45 · plano geral do bloco com brancos à frente 47,45–48,1 · de cima: bloco e triângulo branco
 > do canto de baixo-esquerda 48,1–54,55 · o herói de perfil com a fila de brancos atrás, a venda vira avião de papel
