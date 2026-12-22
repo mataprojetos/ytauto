@@ -42,6 +42,13 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 
 - **Capas para "Testar e comparar" do YouTube (14/12/2026):** 3 capas muito diferentes entre si (uma hipótese por capa), imagem toda por IA (nano_banana_pro, 2 créditos cada; 693,18 → 687,18) e texto por código (`estudos/capas_teste/compor.py`). Regras de capa: 1 ponto focal com a cara a 40–60 % do quadro, emoção extrema, ≤3 palavras gigantes, contraste quente/frio com uma cor de destaque, canto inferior direito livre (duração), capa e título contam metades diferentes. LF001: A "51 TIMES." (choro + calendário de X), B "NOT TODAY." (reflexo maléfico no telemóvel), C "I'LL START MONDAY." (pânico + despertador).
 
+## LF002 · School vs Self-taught longo (em preparação, 22/12/2026)
+- Pedido do dono: versão longa (8–10 min) da história do Short #025 (um aceite em medicina, o outro rejeitado), mais pormenorizada, **com narração e legendas**. Exceção às decisões "sem voz" e "~3 min" acima, só para este formato de história narrada.
+- Estilo: **motor do Short #025** (`stickman/lib2/`: r3d, dress, sets…) melhorado, com sítios novos e uma história contada ao longo do vídeo todo.
+- Narração: **narrador externo**. Voz: **Kokoro `am_michael`** (escolha do dono), gerada por código, zero créditos: `pip install kokoro-onnx soundfile`; modelos `kokoro-v1.0.onnx` e `voices-v1.0.bin` das releases `model-files-v1.0` de github.com/thewh1teagle/kokoro-onnx; `Kokoro(...).create(texto, voice="am_michael", speed=0.95, lang="en-us")`. Licença Apache 2.0.
+- Som: sem música; só som ambiente **baixo e nada intrusivo** (pedido do dono).
+- Esqueleto da história proposto (8 capítulos, ~9 min, nomes Ethan/azul e Ryan/vermelho): à espera de resposta do dono.
+
 ## Por decidir
 - Aprovação da personagem/estilo v2 (cena 1 do LF001 em revisão).
 
