@@ -77,3 +77,9 @@ Dia a dia dos dois em planos de ecrã inteiro alternados (nome no canto), a most
 
 ## Por fazer
 - Aprovação da narração pelo dono → voz final → animação por capítulos (várias sessões; ~1 min de vídeo por sessão).
+
+## Voz final (22/12/2026, pedido do dono)
+- A narração final é na voz **Bram** do Whatifaholic (`elevenlabs_v4_turbo`, preset `549ff70a-3ee7-4f04-a4d9-89a24fab7709`), não na Kokoro.
+- Um ficheiro por capítulo em `voz_bram/cap1.mp3` … `cap8.mp3` (cap1 43,9 s · cap2 47,3 · cap3 80,4 · cap4 67,7 · cap5 54,5 · cap6 32,5 · cap7 14,8 · cap8 45,7 = 6:27 de voz).
+- Montagem para ouvir: `LF002_narracao_bram.mp3` (7:01, com 12 s de abertura, 1,5 s entre capítulos e 9 s de acidente). As pausas dentro dos capítulos (ex.: "The chair turned.") afinam-se na montagem, cortando o ficheiro do capítulo.
+- Custo: 17,7 créditos Higgsfield (687,18 → 673,08 → saldo final a confirmar).
