@@ -535,6 +535,36 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   Lições: em 9:16 a câmara de um plano geral numa sala tem de estar por trás/acima do personagem a olhar ao longo
   da sala (de lado ele sai do quadro); reflexo no vidro (`mirror_z`) resolve "de costas mas com a gravata à vista".
 
+- **#026 blindfold (`videos/026_blindfold.py`, 22/12/2026)**: refazer com o nosso motor o Short de referência
+  "Don't Blindly Follow the Crowd" (`ref/blindfold/`, mesma história, planos, ritmo e estilo; SEM a marca deles e com
+  fecho nosso). 12 planos (`ref/blindfold/storyboard.md`, folha `out/026_storyboard.png` lado a lado com a referência,
+  `--sb`): fábrica escura com garras que põem vendas vermelhas → marcha em sincronia (1 passo por batida) → plano muito
+  geral → empurrão e queda num degrau → arranca a venda no quase-silêncio → puxa um cinzento degrau acima e no DROP
+  (21,595 s) arranca-lhe a venda (fica branco) → reação em cadeia → onda branca vista de cima → "DON'T FOLLOW / THE
+  CROWD." → "THINK FOR / YOURSELF." com a venda a desfazer-se num olho aberto. 60,0 s, X-COOL ultra slowed no 0.
+  Bonecos como na referência: `r3d.HEAD_R = 0.15` e tubos finos quase iguais (`r3d.R.update(...)` no script),
+  brancos (herói/libertados) e cinzento-azulados (`crowd.GREY`) com contorno escuro; nevoeiro da cor do horizonte.
+  Peças novas reutilizáveis:
+  - `lib2/blindfold.py`: `Band` (venda num boneco: `on` 0 = nos olhos .. 1 = fora, a sair pela frente; pontas com
+    baloiço, vento e atraso pela velocidade; `tail_k` = comprimento das pontas), `draw_person` (boneco do `r3d` com a
+    venda na ordem certa: metade de trás e pontas antes do corpo, frente e nó logo a seguir à cabeça; `after_head`),
+    `FreeBand`/`draw_free` (venda solta: balística com arrasto, a rodar e ondular, cai e fica deitada no chão),
+    `draw_ring` (anel aberto preso numa garra/mão, metade de trás/frente), `ribbon` (fita com contorno e ponta em V).
+  - `lib2/crowd.py`: `Crowd` = milhares de bonecos em sincronia como sprites (1 pose por frame, moldes por ângulo de
+    ecrã × nível de nevoeiro × cor, colados escalados; perto = desenho completo); `white_k` por boneco (cinzento com venda
+    → branco sem venda); `extra` = itens próprios ordenados pela profundidade no meio da multidão; `skip`.
+    ~2–3 s/frame com 9 800 bonecos.
+  - `lib2/anim.py`: as ferramentas do #025 passadas para a biblioteca (`norm_pose`, `pmix`, `PoseTrack`, `Curve`,
+    `CamTrack`, `Walk` com `t0/t1/dt` para trajetos curtos baratos, `stand`, `shoulder`, `hang`, `swing`, `with_`).
+  No script: manada que marcha e PÁRA com os dois pés assentes (`_march_s`: s trava até n + 0,5), reação em cadeia
+  SIMULADA antes do render (`_simulate`: cada libertado espera ~1 s, vai pelo corredor entre filas até ficar 0,42 m à
+  frente da cinzenta livre mais perto e tira-lhe a venda; 184 libertações até 44,5 s) e onda (tempo de libertação por
+  distância) para o resto; câmaras dos planos da cadeia calculadas a partir da simulação (`HERO_XZ`, `_pick_close`).
+  Lições: (1) 9:16 tem só ~31° de campo horizontal: verificar sempre se o herói cabe antes de afinar a câmara; (2) num
+  boneco virado para -z o lado L está em +x (trocar os sinais das chaves); (3) quem é desenhado à parte (herói) tem de
+  sair da multidão de sprites em TODOS os frames, senão aparece cinzento; (4) bonecos colados à câmara escondem-se
+  com `skip` por profundidade.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
@@ -563,3 +593,6 @@ Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post
   baixo aos 24,2–24,7 s da música (20,2–20,7 s do vídeo) e regresso forte logo a seguir (boa 2.ª entrada); outro
   corte do baixo aos ~33,9 s da música (= 30,0 s do vídeo: o corte seco final cai lá).
 - `x_cool.mp3` · **X-COOL** (nome a procurar na app; nome definido pelo dono) · **82,6 BPM** (≈165 em tempo duplo; medido no #010) · drop aos **14,69 s** (o `beats.py` deteta-o sozinho), pausa 13,4–14,4 s · 40,8 s. O drop está cedo na faixa: com a música a começar no 0, cai aos 14,7 s do vídeo. Serve para histórias com drop entre ~13 e 15 s (para drops mais tarde, o vídeo pode abrir com 1–3 s de ambiente antes de a música entrar).
+- `x_cool_ultra_slowed.mp3` · **X-COOL a 0,68×** ("ultra slowed", feita por nós com `asetrate=44100*0.68,aresample,aecho`;
+  na app procurar "X-COOL! (Instrumental - Ultra Slowed)") · **112,35 BPM** em tempo duplo (batida 0,534 s) · drop aos
+  **21,595 s** · quase-silêncio ~15,6–21,5 s · 60,1 s. Usada no #026 a começar no 0 (drop = a 1.ª venda arrancada a outro).
