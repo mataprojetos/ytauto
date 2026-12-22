@@ -22,7 +22,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
-from lib2 import r3d, anim as A, blindfold as BF, crowd as CR, sets as S, topdown as td   # noqa: E402
+from lib2 import r3d, anim as A, blindfold as BF, crowd as CR, sets as S, topdown as td, dress as D   # noqa: E402
 from lib2.r3d import v, norm                                                             # noqa: E402
 
 # bonecos como na referência: cabeça grande, tronco e membros em tubos finos quase iguais
@@ -288,7 +288,7 @@ CUR_T = [0.0]
 
 def solve(pose, name=None):
     pose = A.norm_pose(pose)
-    J = td.solve(pose)
+    J = D.solve(pose)
     if CHECK is not None and name:
         err = max(float(np.linalg.norm(J["ankL"] - pose["footL"])), float(np.linalg.norm(J["ankR"] - pose["footR"])))
         CHECK.setdefault(name, []).append((CUR_T[0], {k: J[k].copy() for k in ("pel", "head", "handL", "handR", "ankL", "ankR",
@@ -419,7 +419,7 @@ def shot1(t):
     cr = CR.Crowd(cam, fog_col=FOG, fog_near=4.0, fog_far=48.0, fog_max=0.88)
     s_pose = idle(0.0, 0.0, 0.0, t, 0.0, head=0.10)
     s_pose["pel"] = v(0, s_pose["pel"][1], 0)
-    J0 = td.solve(A.norm_pose(s_pose))
+    J0 = D.solve(A.norm_pose(s_pose))
     offs, active = [], []
     for k, x in enumerate(RANKS):
         for j in range(NJ):
@@ -570,7 +570,7 @@ GXo[HERO_IDX], GZo[HERO_IDX] = 0.0, HERO_IJ[1] * GZ
 
 def hero_march_pose(t):
     pl = army_pose_local(t)
-    J = td.solve(pl)
+    J = D.solve(pl)
     return pl
 
 
@@ -608,7 +608,7 @@ def draw_army(ctx, cam, t, extra=(), skip=None, white=None, full_px=230, hero=Tr
               fog_near=7.0, fog_far=52.0):
     cr = CR.Crowd(cam, fog_col=FOG, fog_near=fog_near, fog_far=fog_far, fog_max=0.97)
     pl = army_pose_local(t)
-    J0 = td.solve(pl)
+    J0 = D.solve(pl)
     xa = army_x(t)
     offs = np.stack([GXo + xa, np.zeros_like(GXo), GZo], 1)
     wk = np.zeros(len(offs)) if white is None else white
@@ -687,7 +687,7 @@ def hero_walk_pose(t):
     # braços à frente às apalpadelas (cego), um pouco abertos
     sh_l, sh_r = A.shoulder(q, "L"), A.shoulder(q, "R")
     f, r = r3d.basis(q["yaw"])
-    k = ramp(t, T_BREAK, T_BREAK + 0.25)
+    k = ramp(t, T_BREAK + 0.05, T_BREAK + 0.50)
     wob = 0.05 * math.sin(t * 9.0)
     hl = sh_l + f * 0.46 + v(0, -0.12 + wob, 0) - r * 0.08
     hr = sh_r + f * 0.48 + v(0, -0.10 - wob, 0) + r * 0.08
@@ -696,7 +696,7 @@ def hero_walk_pose(t):
     q["lean"] = 0.10 + 0.08 * k
     q["head"] = -0.05
     # mistura a partir da pose da manada (empurrão): 0,15 s
-    m = ramp(t, T_BREAK, T_BREAK + 0.15)
+    m = ramp(t, T_BREAK, T_BREAK + 0.32)
     if m < 1:
         army = world_pose(army_pose_local(t), LEFT, v(XB if t >= T_BREAK else army_x(t), 0, 0))
         army["pel"] = army["pel"] + v(0, 0, -0.10 * m)
@@ -744,6 +744,8 @@ def _hero_rip_keys():
     side = lambda s_, lift, fw=0.03: hc + r * (s_ * (R + 0.035)) + up * lift + f * fw
     keys = []
     keys.append((15.20, A.with_(base, head=0.12)))
+    keys.append((15.38, A.with_(base, handL=A.shoulder(base, "L") + f * 0.40 - r * 0.10 - up * 0.05,
+                                handR=A.shoulder(base, "R") + f * 0.40 + r * 0.10 - up * 0.05, head=0.08)))
     keys.append((15.55, A.with_(base, handL=side(-1, 0.0), handR=side(1, 0.0), head=0.05)))
     keys.append((15.80, A.with_(base, handL=side(-1, 0.01), handR=side(1, 0.01), head=0.02)))
     keys.append((16.05, A.with_(base, handL=side(-1, 0.10, 0.06), handR=side(1, 0.10, 0.06), head=-0.05)))
@@ -754,7 +756,7 @@ def _hero_rip_keys():
     keys.append((16.45, A.with_(base, handL=shl - r * 0.42 + up * 0.20 + f * -0.10, handR=side(0.5, 0.05, 0.10),
                                 head=-0.05, roll=-0.08)))
     keys.append((16.62, A.with_(base, handL=shl - r * 0.38 + up * 0.30 + f * 0.30,
-                                handR=A.hang(base, "R", fwd=0.10, down=0.45), head=0.0, roll=0.05)))
+                                handR=A.shoulder(base, "R") + f * 0.38 + r * 0.12 - up * 0.20, head=0.0, roll=0.05)))
     keys.append((16.90, A.with_(base, handL=A.hang(base, "L", fwd=0.12, down=0.48),
                                 handR=A.hang(base, "R", fwd=0.12, down=0.46), head=0.02, roll=0.0)))
     keys.append((17.15, A.with_(base, handL=A.hang(base, "L", fwd=0.14, down=0.47),
@@ -780,7 +782,7 @@ HERO_FB = None
 def _hero_fb():
     """Venda atirada: parte da mão esquerda no instante do lançamento (para a direita do ecrã e para cima)."""
     p = HERO_FALL(T_THROW)
-    J = td.solve(A.norm_pose(p))
+    J = D.solve(A.norm_pose(p))
     return BF.FreeBand(T_THROW, J["handL"] + v(0, 0.02, 0), v(3.2, 3.0, 0.6), spin=(5.0, 8.0), seed=4, floor=TOP_Y,
                        drag=0.5)
 
@@ -964,10 +966,10 @@ def _g1_keys():
             (20.12, P((x, 0.98, -0.86), -PI, (x + 0.10, 0.07, -0.95), (x - 0.10, Y + 0.20, -1.10),
                       (XF + 0.18, 1.28, -1.22), (x - 0.25, 0.95, -0.90), lean=0.30, head=-0.10,
                       kR=(x - 0.10, Y + 0.55, -1.30))),
-            (20.30, P((x, 1.06, -0.98), -PI, (x + 0.10, 0.10, -0.95), (x - 0.10, Y + 0.07, -1.25),
+            (20.30, P((x, 0.97, -0.98), -PI, (x + 0.10, 0.12, -0.97), (x - 0.10, Y + 0.07, -1.25),
                       (XF + 0.17, 1.35, -1.30), (x - 0.25, 1.00, -0.98), lean=0.40, head=-0.05,
                       kR=(x - 0.10, Y + 0.55, -1.42))),
-            (20.48, P((x, 1.25, -1.14), -PI, (x + 0.10, Y + 0.25, -1.08), (x - 0.10, Y + 0.07, -1.25),
+            (20.48, P((x, 1.20, -1.14), -PI, (x + 0.10, Y + 0.25, -1.10), (x - 0.10, Y + 0.07, -1.25),
                       (XF + 0.16, 1.45, -1.36), (x - 0.22, 1.08, -1.10), lean=0.30, head=0.0,
                       kL=(x + 0.10, Y + 0.50, -1.38))),
             (20.66, P((x, Y + 0.925, -1.20), -PI, (x + 0.10, Y + 0.07, -1.18), (x - 0.10, Y + 0.07, -1.25),
@@ -1167,12 +1169,12 @@ def _simulate():
         dur = max(0.75, L / 1.15)
         t_go = ag.ready
         t_arr = t_go + dur
-        t0 = t_arr + 0.30
+        t0 = t_arr + 0.45
         tf = t0 + 0.25
         ag.segs.append((t_go, t_arr, "walk", dict(path=path, yaw0=ag.yaw)))
-        ag.segs.append((t_arr, tf + 0.55, "rescue", dict(vi=vi, t0=t0, sx=sx, sz=sz)))
+        ag.segs.append((t_arr, tf + 0.60, "rescue", dict(vi=vi, t0=t0, sx=sx, sz=sz)))
         ag.x, ag.z, ag.yaw = sx, sz, PI / 2
-        ag.ready = tf + 0.55
+        ag.ready = tf + 0.60
         events.append((t0, ag.name, vi))
         nv = Agent("v%d" % vi, tf, vx, vz, LEFT, slot=vi)
         nv.ready = tf + 1.05 + rng.uniform(0, 0.35)
@@ -1240,12 +1242,32 @@ def slot_pose(i, t):
 _TRK = {}
 
 
+def _round_path(path, step=0.12):
+    """Cantos arredondados (Chaikin) e pontos a cada ~12 cm: a marcha não pára nas esquinas."""
+    P = np.array(path, float)
+    if len(P) > 2:
+        for _ in range(3):
+            Q = [P[0]]
+            for a, b in zip(P[:-1], P[1:]):
+                Q.append(a * 0.75 + b * 0.25)
+                Q.append(a * 0.25 + b * 0.75)
+            Q.append(P[-1])
+            P = np.array(Q)
+    seg = np.hypot(*np.diff(P, axis=0).T)
+    cum = np.concatenate([[0], np.cumsum(seg)])
+    if cum[-1] < 1e-6:
+        return [tuple(P[0]), tuple(P[-1] + 1e-3)]
+    m = max(2, int(cum[-1] / step) + 1)
+    u = np.linspace(0, cum[-1], m)
+    return [(float(np.interp(x, cum, P[:, 0])), float(np.interp(x, cum, P[:, 1]))) for x in u]
+
+
 def _walk_for(ag, k):
     key = (ag.name, k)
     if key in _TRK:
         return _TRK[key]
     t_go, t_arr, _, d = ag.segs[k]
-    path = d["path"]
+    path = _round_path(d["path"])
     n = len(path)
     ts = np.linspace(t_go, t_arr, n)
     # tempo proporcional ao comprimento dos troços
@@ -1254,21 +1276,20 @@ def _walk_for(ag, k):
     ts = t_go + (t_arr - t_go) * cum / max(cum[-1], 1e-6)
     pos = [(float(tk), px_, pz_) for tk, (px_, pz_) in zip(ts, path)]
     yaws = [(t_go, d["yaw0"])]
-    for j in range(n - 1):
-        a, b = path[j], path[j + 1]
-        yd = math.atan2(b[0] - a[0], b[1] - a[1])
-        yaws.append((min(ts[j] + 0.22, ts[j + 1] - 0.01), yd))
+    for j in range(0, n - 1, 3):
+        a, b = path[j], path[min(n - 1, j + 3)]
+        if math.hypot(b[0] - a[0], b[1] - a[1]) < 1e-4:
+            continue
+        tk = ts[j] + 0.20
+        if tk < t_arr - 0.45:
+            yaws.append((tk, math.atan2(b[0] - a[0], b[1] - a[1])))
     yaws.append((t_arr, PI / 2))
-    # rumo contínuo (sem saltos de 2π)
     yv = np.unwrap([y for _, y in yaws])
-    yaws = [(tk, float(y)) for (tk, _), y in zip(yaws, yv)]
-    yaws.sort()
     dedup = []
-    for tk, y in yaws:
+    for (tk, _), y in zip(yaws, yv):
         if dedup and tk <= dedup[-1][0] + 1e-3:
-            dedup[-1] = (tk, y)
-        else:
-            dedup.append((tk, y))
+            continue
+        dedup.append((tk, float(y)))
     w = A.Walk(pos, dedup, stride=0.55, t_start=t_go, t_stop=t_arr, t0=t_go - 0.6, t1=t_arr + 0.6, dt=1 / 240)
     _TRK[key] = w
     return w
@@ -1281,19 +1302,45 @@ def _rescue_for(ag, k):
     t_arr, t_end, _, d = ag.segs[k]
     vi, t0 = d["vi"], d["t0"]
     w = _walk_for(ag, k - 1)
-    p0 = w.pose(t_arr)
-    p0 = A.with_(p0, handL=A.hang(p0, "L"), handR=A.hang(p0, "R"))
+    p0 = A.norm_pose(w.pose(t_arr))
     hv = head_c(slot_pose(vi, t0))
     R = r3d.HEAD_R
     zl, zr = v(0, 0, R + 0.045), v(0, 0, -(R + 0.045))
     up = v(0, 1, 0)
-    keys = [(t_arr, p0),
-            (t0 - 0.10, A.with_(p0, handL=hv + zl, handR=hv + zr, lean=0.08, head=0.05)),
-            (t0 + 0.10, A.with_(p0, handL=hv + zl * 0.9 + up * 0.17, handR=hv + zr * 0.9 + up * 0.17, lean=0.04,
+    # pés: o de trás dá um passinho para ficar lado a lado (a próxima marcha começa assim, sem saltos)
+    sx, sz = d["sx"], d["sz"]
+    tgtL, tgtR = v(sx, 0.07, sz + 0.10), v(sx, 0.07, sz - 0.10)
+    if k + 1 < len(ag.segs) and ag.segs[k + 1][2] == "walk":
+        tgtL, tgtR = _walk_for(ag, k + 1).feet(ag.segs[k + 1][0])
+    dl = float(np.linalg.norm(p0["footL"] - tgtL))
+    dr = float(np.linalg.norm(p0["footR"] - tgtR))
+    mid = dict(p0)
+    if dl >= dr:
+        mid["footL"] = (p0["footL"] + tgtL) / 2 + v(0, 0.09, 0)
+        mid["footR"] = tgtR * 0.5 + p0["footR"] * 0.5
+    else:
+        mid["footR"] = (p0["footR"] + tgtR) / 2 + v(0, 0.09, 0)
+        mid["footL"] = tgtL * 0.5 + p0["footL"] * 0.5
+    pc = dict(p0)
+    pc["pel"] = v((tgtL[0] + tgtR[0]) / 2, p0["pel"][1], (tgtL[2] + tgtR[2]) / 2)
+    pc["footL"], pc["footR"] = tgtL, tgtR
+    for kk in ("knee_tL", "knee_tR"):
+        pc.pop(kk, None)
+        mid.pop(kk, None)
+    mid["pel"] = (p0["pel"] + pc["pel"]) / 2
+    mid["handL"] = A.lerpv(p0["handL"], hv + zl, 0.45) + v(0.24, -0.05, 0.04)
+    mid["handR"] = A.lerpv(p0["handR"], hv + zr, 0.45) + v(0.24, -0.05, -0.04)
+    p0b = A.norm_pose(pc)
+    t_mid = t_arr + 0.5 * (t0 - 0.10 - t_arr)
+    keys = [(t_arr, p0), (t_mid, A.norm_pose(mid)),
+            (t0 - 0.10, A.with_(p0b, handL=hv + zl, handR=hv + zr, lean=0.08, head=0.05)),
+            (t0 + 0.10, A.with_(p0b, handL=hv + zl * 0.9 + up * 0.17, handR=hv + zr * 0.9 + up * 0.17, lean=0.04,
                                 head=-0.05)),
-            (t0 + 0.26, A.with_(p0, handL=hv + v(-0.08, 0.40, 0.12), handR=hv + v(-0.08, 0.40, -0.12), lean=-0.04,
+            (t0 + 0.26, A.with_(p0b, handL=hv + v(-0.08, 0.40, 0.12), handR=hv + v(-0.08, 0.40, -0.12), lean=-0.04,
                                 head=-0.25)),
-            (t0 + 0.60, A.with_(p0, handL=A.hang(p0, "L", fwd=0.08), handR=A.hang(p0, "R", fwd=0.08), lean=0.0,
+            (t0 + 0.52, A.with_(p0b, handL=A.shoulder(p0b, "L") + v(0.42, -0.12, 0.16),
+                                handR=A.shoulder(p0b, "R") + v(0.42, -0.12, -0.16), lean=-0.02, head=-0.08)),
+            (t0 + 0.85, A.with_(p0b, handL=A.hang(p0b, "L", fwd=0.08), handR=A.hang(p0b, "R", fwd=0.08), lean=0.0,
                                 head=0.0))]
     tr = A.PoseTrack(keys)
     _TRK[key] = tr
@@ -1334,7 +1381,13 @@ def agent_pose(ag, t):
             return _rescue_for(ag, k - 1)(b_prev)
         if t < b:
             if kind == "walk":
-                return _walk_for(ag, k).pose(t)
+                wp = _walk_for(ag, k).pose(t)
+                if k > 0 and t < a + 0.35:
+                    prev = A.norm_pose(_rescue_for(ag, k - 1)(a))
+                    wp = A.norm_pose(wp)
+                    prev["yaw"] = wp["yaw"] + ((prev["yaw"] - wp["yaw"] + PI) % (2 * PI) - PI)
+                    return A.pmix(prev, wp, ramp(t, a, a + 0.35))
+                return wp
             return _rescue_for(ag, k)(t)
         b_prev = b
     if segs:
@@ -1377,11 +1430,11 @@ def victim_state(i, t):
 
 
 def draw_chain(ctx, cam, t, extra=(), full_px=200, max_agents_full=400, bands_reach=30.0, fog_near=8.0, fog_far=55.0,
-               hide_fn=None, no_hero=False, hide_xz=None):
+               hide_fn=None, no_hero=False, hide_xz=None, near_cut=1.0):
     """Manada parada + agentes (livres a andar/libertar) + vendas a voar/no chão."""
     cr = CR.Crowd(cam, fog_col=FOG, fog_near=fog_near, fog_far=fog_far, fog_max=0.97)
     pl = crowd_idle_local()
-    J0 = td.solve(pl)
+    J0 = D.solve(pl)
     offs = np.stack([SLOT_X, np.zeros_like(SLOT_X), SLOT_Z], 1)
     wk = np.array([clamp((t - freed_time(i)) / 0.25) for i in range(len(SLOT_X))])
     band = BF.Band(on=0.0, phase=0.0)
@@ -1405,7 +1458,9 @@ def draw_chain(ctx, cam, t, extra=(), full_px=200, max_agents_full=400, bands_re
         if ag.slot is not None:
             indiv.add(ag.slot)
         dep = cam.depth(np.asarray(p["pel"]) + v(0, 0.45, 0))
-        if dep < 0.3:
+        if dep < near_cut:
+            if ag.slot is not None:
+                indiv.add(ag.slot)
             continue
 
         def fn(c, p=p, nm=ag.name, dep=dep):
@@ -1433,10 +1488,11 @@ def draw_chain(ctx, cam, t, extra=(), full_px=200, max_agents_full=400, bands_re
                 if 0.4 < d < bands_reach:
                     ex.append((d, lambda c, fb=fb: BF.draw_free(c, cam, fb, t)))
     hide = indiv | {HERO_IDX, G1_IDX}
+    near = lambda i: cam.depth(v(SLOT_X[i], 1.2, SLOT_Z[i])) < near_cut
     if hide_fn is None:
-        sk = lambda gi, i: i in hide
+        sk = lambda gi, i: i in hide or near(i)
     else:
-        sk = lambda gi, i: i in hide or hide_fn(i)
+        sk = lambda gi, i: i in hide or hide_fn(i) or near(i)
     cr.draw(ctx, t, full_px=full_px, extra=ex, skip=sk)
     return cr
 
@@ -1537,11 +1593,12 @@ HERO_XZ = _smooth_track(_hero_xz, 24.6, 47.4)
 
 
 def _pick_close():
+    """Libertação para o grande plano do plano 8: perto dos 33 s, de preferência na linha da frente."""
     best = None
     for t0, nm, vi in EVENTS:
-        if SLOT_Z[vi] > 0.3 or not (32.6 < t0 < 33.8):
+        if not (31.2 < t0 < 35.2):
             continue
-        sc = abs(t0 - 33.1) + 0.15 * abs(SLOT_X[vi] - HERO_XZ(33.0)[0])
+        sc = abs(t0 - 33.1) + 3.0 * max(0.0, SLOT_Z[vi] - 0.4) + 0.1 * abs(SLOT_X[vi] - HERO_XZ(33.0)[0])
         if best is None or sc < best[0]:
             best = (sc, t0, vi)
     return best[1], best[2]
@@ -1559,11 +1616,11 @@ def cam7(t):
 
 
 def cam8(t):
-    vx, vz = SLOT_X[CLOSE_VI] - STAND_D / 2, SLOT_Z[CLOSE_VI]
+    vx, vz = SLOT_X[CLOSE_VI] - 0.08, SLOT_Z[CLOSE_VI]
     k_in = ramp(t, 30.6, CLOSE_T0 - 0.2)
     k_out = ramp(t, CLOSE_T0 + 1.2, 36.4)
     far = (v(vx + 1.2, 2.2, vz - 4.2), v(vx, 1.3, vz + 0.6), 50.0)
-    near = (v(vx + 0.15, 1.72, vz - 1.45), v(vx, 1.62, vz), 44.0)
+    near = (v(vx + 0.35, 1.80, vz - 2.45), v(vx, 1.55, vz), 46.0)
     end = (v(vx - 0.8, 3.4, vz - 5.6), v(vx - 0.5, 1.0, vz + 1.5), 50.0)
     if t < CLOSE_T0 + 1.2:
         a, b, k = far, near, k_in
@@ -1589,13 +1646,13 @@ def cam10(t):
     return S.look(pos, tgt, fov=50.0 + 2 * u2)
 
 
-def chain_shot(t, cam, fog_near=8.0, fog_far=55.0):
+def chain_shot(t, cam, fog_near=8.0, fog_far=55.0, hide_xz=None, near_cut=1.0):
     surf, ctx = new_surface()
     sky(ctx, cam, t)
     skyline(ctx, cam)
     floor(ctx, cam, tile=1.0, reach=50)
     platform(ctx, cam, fog=0.2)
-    draw_chain(ctx, cam, t, fog_near=fog_near, fog_far=fog_far)
+    draw_chain(ctx, cam, t, fog_near=fog_near, fog_far=fog_far, hide_xz=hide_xz, near_cut=near_cut)
     embers(ctx, t, 0.6, drift=(cam.pos[0] * 30, 0))
     vignette(ctx, 0.5)
     return surf
@@ -1606,7 +1663,10 @@ def shot7(t):
 
 
 def shot8(t):
-    return chain_shot(t, cam8(t))
+    vx, vz = SLOT_X[CLOSE_VI], SLOT_Z[CLOSE_VI]
+    cam = cam8(t)
+    hz = lambda x, z: abs(x - (vx - 0.2)) < 1.1 and z < vz - 0.35
+    return chain_shot(t, cam, hide_xz=hz, near_cut=1.5)
 
 
 def shot9(t):
@@ -1720,7 +1780,7 @@ def cam12(t):
 
 def end_band_pos(t, cam):
     """Venda atirada pela mão direita direto à câmara."""
-    J = td.solve(END_HERO(T_THROW_END))
+    J = D.solve(END_HERO(T_THROW_END))
     p0 = J["handR"]
     tgt = cam12(T_THROW_END).pos + v(0.05, 0.05, 0)
     u = clamp((t - T_THROW_END) / 0.42)

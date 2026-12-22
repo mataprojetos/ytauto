@@ -178,6 +178,7 @@ class Walk(td.Track):
         fL, fR = self.feet(t, lift)
         st = stand(x, z, yaw, hip=0.905, lean=0.02, head=head)
         st["footL"], st["footR"] = fL, fR                      # parado: pés onde os passos os deixaram
+        st["pel"] = v((fL[0] + fR[0]) / 2, st["pel"][1], (fL[2] + fR[2]) / 2)   # bacia entre os pés (alcance)
         st = norm_pose(st)
         if k <= 0.001:
             return st
