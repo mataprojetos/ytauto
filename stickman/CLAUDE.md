@@ -589,6 +589,9 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   borda. Lição: ver a referência em tamanho grande nos momentos-chave e perceber O QUE É o cenário (borda de um
   precipício ≠ degrau), não só a posição dos bonecos; não substituir por um objeto genérico.
 
+  **ABANDONADO pelo dono (22/12/2026, depois da v3): "esquece isto, não sabes fazer".** Não retomar o #026 nem
+  propor cópias plano a plano de vídeos de referência com este motor sem o dono pedir explicitamente.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
