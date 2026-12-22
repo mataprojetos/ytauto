@@ -470,6 +470,10 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   Lições: com câmara por trás e por cima, a parede da frente de uma casa tapa uma faixa atrás dela: pôr a ação
   ≥1,5 m para dentro; bonecos de perfil para a câmara leem-se melhor (mão estendida, puxão); em grande plano
   geral do prédio os dois ficam pequenos: acabar com a câmara a aproximar-se deles no telhado.
+  **v1 REJEITADA pelo dono (22/12/2026)**: "o ângulo de visão não está bom", "os designs gráficos não convencem",
+  "fica tudo dentro do mesmo plano". Prefere **ambientes diferentes** (várias cenas/cortes, não um só plano
+  contínuo) e **uma história melhor contada**, sem ficar presa a segundos predefinidos (o ritmo segue a história,
+  não uma grelha de tempos imposta). Não repetir: vista de cima quase zenital, cenário de caixas cinzentas lisas.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
