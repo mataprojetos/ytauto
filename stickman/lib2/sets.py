@@ -365,29 +365,35 @@ def chair(ctx, cam, x, z, yaw, col=(0.35, 0.36, 0.40), seat=0.46, lw=1.6, back=T
             obox(ctx, cam, p, (r, u, f), (0.21, 0.21, 0.02), col, lw=lw)
 
 
-def office_chair(ctx, cam, x, z, yaw, col=(0.10, 0.10, 0.12), lw=1.6, back_h=0.80):
+def office_chair(ctx, cam, x, z, yaw, col=(0.10, 0.10, 0.12), lw=1.6, back_h=0.80, parts=("base", "seat", "back")):
+    """Cadeira de escritório (5 raios, coluna, assento, encosto). parts escolhe o que desenhar (o encosto pode ir
+    depois de quem está sentado quando fica entre ele e a câmara)."""
     r, u, f = rot_y(yaw)
     base = v(x, 0.05, z)
-    items = []
-    for i in range(5):
-        a = i / 5 * 2 * math.pi
-        d = v(math.cos(a), 0, math.sin(a))
-        items.append((cam.depth(base + d * 0.25), "spoke", d))
-    items.sort(key=lambda p: -p[0])
-    for _, _, d in items:
-        seg(ctx, cam, base, base + d * 0.28, LINE, 0.05 * cam.scale(base) + 2)
-        seg(ctx, cam, base, base + d * 0.28, (0.2, 0.2, 0.22), 0.05 * cam.scale(base))
-    seg(ctx, cam, base, v(x, 0.42, z), LINE, 0.06 * cam.scale(base) + 2)
-    seg(ctx, cam, base, v(x, 0.42, z), (0.45, 0.46, 0.5), 0.06 * cam.scale(base))
+    if "base" in parts:
+        items = []
+        for i in range(5):
+            a = i / 5 * 2 * math.pi + 0.3   # a base não roda com o assento
+            d = v(math.cos(a), 0, math.sin(a))
+            items.append((cam.depth(base + d * 0.25), "spoke", d))
+        items.sort(key=lambda p: -p[0])
+        for _, _, d in items:
+            seg(ctx, cam, base, base + d * 0.28, LINE, 0.05 * cam.scale(base) + 2)
+            seg(ctx, cam, base, base + d * 0.28, (0.2, 0.2, 0.22), 0.05 * cam.scale(base))
+        seg(ctx, cam, base, v(x, 0.42, z), LINE, 0.06 * cam.scale(base) + 2)
+        seg(ctx, cam, base, v(x, 0.42, z), (0.45, 0.46, 0.5), 0.06 * cam.scale(base))
     seat = v(x, 0.47, z)
     bc = v(x, 0.47 + 0.06 + back_h / 2, z) - f * 0.24
     order = [("seat", seat), ("back", bc)]
     order.sort(key=lambda p: -cam.depth(p[1]))
     for kind, p in order:
+        if kind not in parts:
+            continue
         if kind == "seat":
             obox(ctx, cam, p, (r, u, f), (0.26, 0.05, 0.25), col, lw=lw)
         else:
             obox(ctx, cam, p, (r, u, f), (0.27, back_h / 2, 0.05), col, lw=lw)
+    return bc
 
 
 def laptop(ctx, cam, x, y, z, yaw, scr=(0.85, 0.92, 1.0), body=(0.68, 0.70, 0.74), ang=1.85, lw=1.4,

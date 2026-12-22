@@ -509,6 +509,25 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (ombros + peito + cintura + ancas numa só silhueta, pescoço); `only="arms"` para desenhar o corpo antes de um
   cobertor e só os braços por cima. Num enredo sem caras, o reconhecimento de uma personagem noutra fase da vida
   faz-se pela cor/acessório fixo (gravata azul), por um gesto de revelação e por rima visual com um plano anterior.
+  **Fase 2 (vídeo v1, 22/12/2026)**: animação em `videos/025_school.py` (16 planos em `SHOTS`; `--sb` storyboard com
+  frames do vídeo, `--frames`, `--strip a,b[,passo]` tira de frames seguidos, `--check` mede saltos das articulações e
+  pés fora do alvo em todos os frames, `--test a,b` troço com música, sem argumentos = vídeo completo ~2 min).
+  Técnicas reutilizáveis (no script, a passar para `lib2/` se voltarem a ser precisas): `norm_pose` (todas as chaves,
+  joelhos explícitos -> misturas sem saltos), `PoseTrack` (poses-chave por pchip), `Curve`, `CamTrack`, `Walk`
+  (`topdown.Track` com bacia 0,905 m e passada <= 0,66 m: a perna nunca estica de mais; `t_start/t_stop` arrancam e
+  param com os dois pés assentes e a pose parada usa esses pés), `swing` (mão de A para B por um arco à frente do
+  ombro), registo de articulações em `fig` para o `--check`.
+  Motor (`lib2/dress.py`): **cotovelos com pólo estável** (para baixo/fora/trás com a mão em baixo, para a frente com
+  a mão acima do ombro; o pólo do `r3d` invertia com a mão à frente do ombro e o cotovelo saltava 0,5 m num frame),
+  pescoço desenhado antes do tronco, lado de lá escurece de forma contínua, `only="body"`/`"arms"`, máscara contínua
+  (0 cara .. 1 queixo), estetoscópio com transparência. `lib2/sets.py`: `office_chair(parts=…)` (o encosto depois de
+  quem está sentado quando fica entre ele e a câmara), `desk(open_side=…)`, `city(base=…)`.
+  Lições: (1) medir o movimento antes de ver frames: o `--check` apanhou cotovelos a inverter, pés a escorregar ao
+  parar/arrancar e mãos a passar rente ao ombro, invisíveis em frames soltos; (2) objetos/pessoas entre a câmara e
+  alguém desenham-se pela profundidade de cada frame (banco, porta do cacifo, caneca à frente da cara vista de trás);
+  (3) caminhos das mãos não podem atravessar mesas: chaves intermédias por cima da borda; (4) verificar alcances
+  (braço 0,57 m) antes de animar: aperto de mão por cima de uma mesa larga e mãos na mesa a partir de uma cadeira
+  afastada não chegam.
   Lições: em 9:16 a câmara de um plano geral numa sala tem de estar por trás/acima do personagem a olhar ao longo
   da sala (de lado ele sai do quadro); reflexo no vidro (`mirror_z`) resolve "de costas mas com a gravata à vista".
 

@@ -65,3 +65,21 @@ Os bonecos não têm caras distintas, por isso o reconhecimento faz-se com as pi
   por cima das coxas (antes o tronco era um tubo e a bata parecia um corpo gordo).
 - No quarto de hospital: o corpo do dono desenha-se antes do cobertor e só os braços por cima (a bacia já não aparece
   por cima do cobertor).
+
+## Fase 2 · vídeo v1 (22/12/2026)
+`out/025_school_v1.mp4` (efeitos mínimos), `_mudo.mp4`, `_preview_musica.mp4` (Stakillaz no 0), capa `out/025_thumb.jpg`,
+texto `out/025_school_post.md`. O storyboard (`out/025_storyboard.png`, `--sb`) passou a ser feito com frames do
+próprio vídeo, por isso coincide sempre com ele. Diferenças em relação aos frames da fase 1:
+- Sala de reuniões: mesa com 1,0 m de largura (com 1,24 m as mãos não chegavam ao aperto) e a cadeira da cabeceira
+  encostada à mesa (z 7,95). O drop revela a cara dele com um aperto da câmara (21,0–21,5 s). Depois o contrato
+  desliza 6 m pela mesa e a câmara sobe e passa para a direita para se ver o braço do médico a assinar.
+- Planos extra: 8b (contrato e assinatura), 11b (a passadeira, câmara baixa); o 11 é o plano geral dele a sair pela
+  porta automática ao telemóvel (ao ouvido -> a olhar para o ecrã).
+- Vestiário: o banco passou para a esquerda (ele sai pela direita sem o atravessar), mãos nas lapelas da bata, tira o
+  estetoscópio do cacifo, fecha a porta e põe-no ao pescoço; fica de bata com a gravata azul.
+- Faróis: o carro nunca entra no quadro; a luz entra pela borda esquerda, a sombra dele estica-se na estrada,
+  ele vira a cabeça e ergue o braço, e a imagem fica branca até ao negro (33,95 s).
+- Final: 13 = máscara puxada para o queixo, o dono arregala os olhos; 13b = o mesmo aperto do plano 9 com um flash
+  de 0,2 s do plano 9 congelado (38,25–38,45 s).
+Verificação do movimento (`--check`): maior deslocamento de uma articulação entre frames seguidos ~0,2 m e só em
+gestos rápidos verdadeiros (salto, barretes, cadeira a rodar); nenhum pé longe do alvo (>3,5 cm).

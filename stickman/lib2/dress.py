@@ -45,8 +45,22 @@ class Outfit(dict):
         return self.get(k)
 
 
+def _elbows(J):
+    """Cotovelos com pólo estável: preferência "para baixo, um pouco para fora e para trás", projetada no plano
+    perpendicular ao braço. Nunca fica paralela ao braço nas posições comuns (mão à cara, por cima da cabeça,
+    em frente), por isso o cotovelo não salta de lado (o pólo do r3d invertia com a mão à frente do ombro)."""
+    f, r = J["f"], J["r"]
+    tu = J["tu"]
+    for side, sg in (("L", -1), ("R", 1)):
+        d = r3d.norm(J["hand" + side] - J["sh" + side])
+        up = max(0.0, min(1.0, float(np.dot(d, tu)) + 0.2))      # mão acima do ombro -> cotovelo para a frente
+        pole = -tu * 0.8 + r * (0.35 * sg) + f * (-0.5 + 0.9 * up)
+        J["elb" + side], J["hand" + side] = r3d.ik3(J["sh" + side], J["hand" + side], r3d.L_UA, r3d.L_FA, pole)
+
+
 def solve(pose):
     J = r3d.solve(pose)
+    _elbows(J)
     hf, _ = r3d.basis(pose["yaw"] + pose.get("head_yaw", 0.0))
     hu = r3d.norm(J["head"] - J["ntop"])
     J["hf"] = r3d.norm(hf - hu * float(np.dot(hf, hu)))
@@ -129,18 +143,22 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
          before_hands=None, only=None):
     """Boneco vestido. hands = {"L": (fwd_vec|None, curl), "R": ...}; None = mão solta a apontar ao longo do antebraço.
     before_hands(ctx) = objeto agarrado (carta, pasta…) desenhado por cima do corpo e por baixo das mãos.
-    only="legs" desenha só as pernas; only="upper" o resto (para meter uma mesa/cobertor entre as duas passagens)."""
+    only="legs" desenha só as pernas; only="upper" o resto (para meter uma mesa/cobertor entre as duas passagens);
+    only="body" = tronco + cabeça (sem braços nem pernas); only="arms" = só os braços."""
     o = Outfit(o or {})
     sc = cam.scale(J["chest"])
     w = lw * sc
     fs = far_side(cam, J)
+    dlr = cam.depth(J["hipL"]) - cam.depth(J["hipR"])
+    kfar = {"L": min(1.0, max(0.0, 0.5 + dlr / 0.10)), "R": min(1.0, max(0.0, 0.5 - dlr / 0.10))}
     items = []        # (depth, kind, payload)
     for side, a, ra, b, rb, col, grp in _segments(J, o):
-        if (only == "legs" and grp != "leg") or (only in ("upper", "arms") and grp == "leg"):
+        if (only == "legs" and grp != "leg") or (only in ("upper", "arms") and grp == "leg") or \
+                (only == "body" and grp in ("leg", "arm")):
             continue
         d = (cam.depth(a) + cam.depth(b)) / 2
-        if side == fs:
-            col = dk(col, 0.86)
+        if side in kfar:
+            col = dk(col, 1.0 - 0.14 * kfar[side])
         items.append((d, "cap", (a, ra, b, rb, col)))
     tu = J["tu"]
     pel, nb = J["pel"], J["nb"]
@@ -164,8 +182,6 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
         return
     dT = (cam.depth(pel) + cam.depth(nb)) / 2
     items.append((dT, "torso", tcol))
-    # pescoço (por trás da cabeça)
-    items.append((cam.depth(J["ntop"]) + 0.01, "cap", (nb - tu * 0.04, 0.042, J["ntop"], 0.040, SKIN)))
     front = _faces_cam(cam, J["chest"], J["f"])
     dfront = dT - 0.004
     if o.collar or o.tie or o.vcol:
@@ -182,7 +198,7 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
         if front:
             items.append((dfront - 0.003, "fn", lambda: _straps(ctx, cam, J, o.backpack, w)))
     if o.steth and front:
-        items.append((dfront - 0.004, "fn", lambda: _steth(ctx, cam, J, w)))
+        items.append((dfront - 0.004, "fn", lambda: _steth(ctx, cam, J, w, float(o.steth))))
     # cabeça
     hd = cam.depth(J["head"]) - 0.06
     items.append((hd, "head", None))
@@ -261,6 +277,13 @@ def _torso(ctx, cam, J, o, col, w, line, alpha):
     caps, polys = _torso_shapes(cam, J, o)
     ctx.save()
     ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    # pescoço primeiro: o tronco tapa-lhe a base (de costas e de cima já não aparece por cima das costas)
+    a, b = J["nb"] - J["tu"] * 0.04, J["ntop"]
+    for pad, c in ((w, line), (0.0, SKIN)):
+        ctx.new_path()
+        capsule(ctx, cam.px(a), 0.042 * cam.scale(a) + pad, cam.px(b), 0.040 * cam.scale(b) + pad)
+        ctx.set_source_rgba(*c, alpha)
+        ctx.fill()
     for pad, c in ((w, line), (0.0, col)):
         ctx.new_path()
         for a, ra, b, rb in caps:
@@ -410,7 +433,7 @@ def _straps(ctx, cam, J, col, w):
         ctx.fill()
 
 
-def _steth(ctx, cam, J, w):
+def _steth(ctx, cam, J, w, a=1.0):
     f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
     R = 0.118
     pts = []
@@ -423,22 +446,24 @@ def _steth(ctx, cam, J, w):
     path = list(reversed(left)) + pts + right
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+    if a <= 0.01:
+        return
     for col, lw in ((LINE, 0.022), ((0.30, 0.32, 0.36), 0.012)):
         ctx.new_path()
         ctx.move_to(*cam.px(path[0]))
         for p in path[1:]:
             ctx.line_to(*cam.px(p))
-        ctx.set_source_rgb(*col)
+        ctx.set_source_rgba(*col, a)
         ctx.set_line_width(lw * cam.scale(nb))
         ctx.stroke()
     disc = path[0]
     c = cam.px(disc)
     rr = 0.026 * cam.scale(disc)
     ctx.arc(c[0], c[1], rr + w * 0.6, 0, 2 * math.pi)
-    ctx.set_source_rgb(*LINE)
+    ctx.set_source_rgba(*LINE, a)
     ctx.fill()
     ctx.arc(c[0], c[1], rr, 0, 2 * math.pi)
-    ctx.set_source_rgb(0.78, 0.80, 0.84)
+    ctx.set_source_rgba(0.78, 0.80, 0.84, a)
     ctx.fill()
 
 
@@ -450,10 +475,10 @@ def _head_pt(J, fw, up, side):
 
 
 def _mask(ctx, cam, J, mode, w):
-    if mode == "face":
-        rows = [(-0.05, s) for s in np.linspace(-0.78, 0.78, 9)] + [(-0.62, s) for s in np.linspace(0.62, -0.62, 9)]
-    else:   # descida ao queixo
-        rows = [(-0.62, s) for s in np.linspace(-0.70, 0.70, 9)] + [(-0.95, s) for s in np.linspace(0.45, -0.45, 9)]
+    k = 0.0 if mode == "face" else (1.0 if mode == "neck" else float(mode))
+    u0, u1 = -0.05 + (-0.62 + 0.05) * k, -0.62 + (-0.95 + 0.62) * k
+    s0, s1 = 0.78 + (0.70 - 0.78) * k, 0.62 + (0.45 - 0.62) * k
+    rows = [(u0, s) for s in np.linspace(-s0, s0, 9)] + [(u1, s) for s in np.linspace(s1, -s1, 9)]
     P, ok = [], 0
     for up, side in rows:
         fw = math.sqrt(max(0.0, 1 - up * up - side * side * 0.6))
