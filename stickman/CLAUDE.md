@@ -485,6 +485,12 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   nascer do sol, punho com punho 32,58, corte 33,97. **Stakillaz no 0** (mudança: a história pedia mais tempo
   antes do drop). Script em classes `Shot` (câmara, chão numpy, céu em degradê, ambiente com névoa, luzes em ecrã,
   bonecos, primeiro plano); a v1 ficou em `videos/024_herd_v1.py`.
+  **v2 REJEITADA pelo dono (22/12/2026)**: "está horrível", "muitos pormenores mal feitos nos personagens, parece
+  que tem bugs a aparecer a todo o segundo". Causa: revi só frames parados e nunca o movimento; as poses mudavam
+  aos saltos (ligar/desligar mãos e alvos, viragens, troca andar/parado, níveis de detalhe da manada).
+  **Regra a partir daqui**: antes de entregar, ver o MOVIMENTO (tiras de frames seguidos nos momentos de
+  transição + medir saltos das articulações entre frames e corrigir todos) e enviar ao dono um teste curto
+  (3–5 s) antes do vídeo inteiro.
 
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
