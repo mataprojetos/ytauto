@@ -584,6 +584,9 @@ Sempre que um vídeo fica fechado e é hora de publicar, entregar SEMPRE, separa
    formato (stickman animation, shorts) e "ThePsychArena". Exemplo: `out/011_boss_post.md` (32 etiquetas, 472).
 4. **Comentário para fixar** (reflexivo: uma ideia/lição curta sobre o que o vencedor mostra, tom pessoal; não listar as personagens).
 Mais: vídeo sem música + pré-visualização com música, capa (`out/NNN_thumb.jpg`) e o segundo da música a usar na app.
+**Enviar SEMPRE os vídeos e a capa ao dono na conversa** (pedido do dono, 22/12/2026: "quero os vídeos sempre aqui para os
+poder abrir"): ferramenta `SendUserFile` com o final, a pré-visualização com música, a versão muda e a capa, logo que
+estiverem prontos (e também os testes curtos e cada versão nova). Não basta indicar o caminho no repositório.
 Guardar o texto em `stickman/out/NNN_nome_post.md`. Exemplo: `out/001_climb_post.md`.
 
 ## Biblioteca de músicas
