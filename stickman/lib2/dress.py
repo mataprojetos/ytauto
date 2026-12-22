@@ -81,6 +81,8 @@ def far_side(cam, J):
 
 # ---------------------------------------------------------------- partes com cor
 LEG_COUNT = {}
+HAND_SCALE = 0.70      # luva proporcional ao corpo (a de 1.0 tinha ~20 cm e o punho era maior que a cara)
+HANDS = False          # #025: o dono prefere bonecos SEM mãos (o braço acaba numa ponta redonda)
 
 
 def _segments(J, o):
@@ -99,7 +101,7 @@ def _segments(J, o):
         elif o.coat:
             m = r3d.lerp(hip, knee, 0.72)
             S.append((side, m, R["th"] * 0.98, knee, R["th"] * 0.95, pants))
-            S.append((side, hip, R["th"] * 1.18, m, R["th"] * 1.16, o.coat))
+            S.append((side, hip, R["th"] * 1.02, m, R["th"] * 1.0, o.coat))
             S.append((side, knee, R["sh"], ank, R["sh"] * 0.9, pants))
         else:
             S.append((side, hip, R["th"], knee, R["th"] * 0.95, pants))
@@ -112,9 +114,9 @@ def _segments(J, o):
         if o.sleeve == "long" or o.coat or o.gown:
             cuff = r3d.lerp(elb, hand, 0.86)
             S.append((side, elb, R["fa"] * 1.06, cuff, R["fa"] * 1.06, slv))
-            S.append((side, cuff, R["fa"] * 0.8, hand, R["fa"] * 0.8, SKIN))
+            S.append((side, cuff, R["fa"] * 0.9, hand, R["fa"] * (0.9 if HANDS else 1.12), SKIN))
         else:
-            S.append((side, elb, R["fa"], hand, R["fa"] * 1.05, SKIN))
+            S.append((side, elb, R["fa"], hand, R["fa"] * (1.05 if HANDS else 1.15), SKIN))
         S[:] = [x if len(x) == 7 else x + ("arm",) for x in S]
     return S
 
@@ -134,7 +136,7 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
     fs = far_side(cam, J)
     items = []        # (depth, kind, payload)
     for side, a, ra, b, rb, col, grp in _segments(J, o):
-        if (only == "legs" and grp != "leg") or (only == "upper" and grp == "leg"):
+        if (only == "legs" and grp != "leg") or (only in ("upper", "arms") and grp == "leg"):
             continue
         d = (cam.depth(a) + cam.depth(b)) / 2
         if side == fs:
@@ -143,7 +145,7 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
     tu = J["tu"]
     pel, nb = J["pel"], J["nb"]
     tcol = _torso_col(o)
-    if only == "legs":
+    if only in ("legs", "arms"):
         items.sort(key=lambda it: -it[0])
         ctx.save()
         ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
@@ -161,12 +163,9 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
         ctx.restore()
         return
     dT = (cam.depth(pel) + cam.depth(nb)) / 2
-    items.append((dT, "cap", (pel - tu * 0.02, r3d.R["pel"] * (1.12 if (o.coat or o.gown) else 1.0),
-                              nb - tu * 0.03, r3d.R["chest"] * (1.06 if (o.coat or o.gown or o.hood) else 1.0), tcol)))
-    if o.coat or o.gown:
-        skirt_col = o.coat or o.gown
-        a, b = pel + tu * 0.02, pel - tu * 0.26
-        items.append(((cam.depth(a) + cam.depth(b)) / 2 + 0.02, "cap", (a, 0.118, b, 0.122, skirt_col)))
+    items.append((dT, "torso", tcol))
+    # pescoço (por trás da cabeça)
+    items.append((cam.depth(J["ntop"]) + 0.01, "cap", (nb - tu * 0.04, 0.042, J["ntop"], 0.040, SKIN)))
     front = _faces_cam(cam, J["chest"], J["f"])
     dfront = dT - 0.004
     if o.collar or o.tie or o.vcol:
@@ -195,7 +194,7 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
         if cam.depth(J["hand" + side]) > dch + 0.06:
             back_hands.append(side)
     items.sort(key=lambda it: -it[0])
-    for side in back_hands:
+    for side in (back_hands if HANDS else ()):
         _one_hand(ctx, cam, J, side, hands.get(side), fs)
     ctx.save()
     ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
@@ -214,13 +213,15 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
             ctx.fill()
         elif kind == "fn":
             pl()
+        elif kind == "torso":
+            _torso(ctx, cam, J, o, pl, w, line, alpha)
         else:
             _head(ctx, cam, J, o, w, line, alpha, eyes_state, look)
     ctx.restore()
     if before_hands is not None:
         before_hands(ctx)
     # mãos (as da frente)
-    for side in ("L", "R"):
+    for side in (("L", "R") if HANDS else ()):
         if side not in back_hands:
             _one_hand(ctx, cam, J, side, hands.get(side), fs)
 
@@ -230,7 +231,57 @@ def _one_hand(ctx, cam, J, side, spec, fs):
     if fwd is None:
         fwd = r3d.norm(J["hand" + side] - J["elb" + side])
     col = (0.95, 0.96, 0.97) if side != fs else (0.88, 0.89, 0.90)
-    draw_hand(ctx, cam, J, side, fwd, curl, col=col)
+    draw_hand(ctx, cam, J, side, fwd, curl, col=col, scale=HAND_SCALE, seps_on=False)
+
+
+def _torso_shapes(cam, J, o):
+    """Peças do tronco (cápsulas em ecrã + polígonos): ombros, peito, cintura, ancas, aba da bata."""
+    f, r, tu = J["f"], J["r"], J["tu"]
+    pel, nb = J["pel"], J["nb"]
+    caps = [
+        (J["shL"] + r * 0.01, 0.060, J["shR"] - r * 0.01, 0.060),                 # linha dos ombros
+        (nb - tu * 0.07, 0.112, pel + tu * 0.24, 0.094),                          # peito -> cintura
+        (pel + tu * 0.24, 0.092, pel + tu * 0.02, 0.098),                          # cintura -> bacia
+        (J["hipL"], 0.070, J["hipR"], 0.070),                                      # ancas
+    ]
+    polys = []
+    if o.coat or o.gown:
+        ln = 0.36 if o.coat else 0.50
+        a0, a1 = pel - r * 0.17 + tu * 0.04, pel + r * 0.17 + tu * 0.04
+        b0, b1 = pel - r * 0.21 - tu * ln, pel + r * 0.21 - tu * ln
+        # um pouco para a frente acompanhando as coxas
+        k = (J["kneeL"] + J["kneeR"]) / 2 - pel
+        k = k - tu * float(np.dot(k, tu))
+        fwd = r3d.norm(k) * min(0.18, float(np.linalg.norm(k)) * 0.45) if np.linalg.norm(k) > 1e-3 else f * 0
+        polys.append([a0, a1, b1 + fwd, b0 + fwd])
+    return caps, polys
+
+
+def _torso(ctx, cam, J, o, col, w, line, alpha):
+    caps, polys = _torso_shapes(cam, J, o)
+    ctx.save()
+    ctx.set_fill_rule(cairo.FILL_RULE_WINDING)
+    for pad, c in ((w, line), (0.0, col)):
+        ctx.new_path()
+        for a, ra, b, rb in caps:
+            capsule(ctx, cam.px(a), ra * cam.scale(a) + pad, cam.px(b), rb * cam.scale(b) + pad)
+        ctx.set_source_rgba(*c, alpha)
+        ctx.fill()
+        for P in polys:
+            ctx.new_path()
+            pts = [cam.px(p) for p in P]
+            ctx.move_to(*pts[0])
+            for q in pts[1:]:
+                ctx.line_to(*q)
+            ctx.close_path()
+            if pad:
+                ctx.set_line_width(2 * pad)
+                ctx.set_line_join(cairo.LINE_JOIN_ROUND)
+                ctx.set_source_rgba(*line, alpha)
+                ctx.stroke_preserve()
+            ctx.set_source_rgba(*c, alpha)
+            ctx.fill()
+    ctx.restore()
 
 
 def _head(ctx, cam, J, o, w, line, alpha, eyes_state, look):
@@ -258,7 +309,7 @@ def _shirt_v(ctx, cam, J, o, w):
     if not _faces_cam(cam, J["chest"], J["f"]):
         return
     f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
-    R = r3d.R["chest"] * 1.04
+    R = 0.118
     a = nb - tu * 0.035 + f * R * 0.70 - r * 0.07
     b = nb - tu * 0.035 + f * R * 0.70 + r * 0.07
     c = nb - tu * 0.22 + f * R * 1.0
@@ -268,7 +319,7 @@ def _shirt_v(ctx, cam, J, o, w):
 
 def _tie(ctx, cam, J, col, w):
     f, r, tu, nb, pel = J["f"], J["r"], J["tu"], J["nb"], J["pel"]
-    R = r3d.R["chest"] * 1.04
+    R = 0.118
     k0 = nb - tu * 0.055 + f * (R * 0.85)
     k1 = nb - tu * 0.095 + f * (R * 0.95)
     tip = pel + tu * 0.17 + f * (r3d.R["pel"] * 1.15)
@@ -300,7 +351,7 @@ def _hood(ctx, cam, J, col, w):
 
 def _strings(ctx, cam, J, w):
     f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
-    R = r3d.R["chest"] * 1.06
+    R = 0.118
     ctx.set_line_cap(cairo.LINE_CAP_ROUND)
     for sg in (-1, 1):
         a = nb - tu * 0.05 + f * R * 0.8 + r * 0.03 * sg
@@ -343,7 +394,7 @@ def _backpack(ctx, cam, J, col, w):
 
 def _straps(ctx, cam, J, col, w):
     f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
-    R = r3d.R["chest"]
+    R = 0.118
     for sg in (-1, 1):
         a = nb - tu * 0.03 + r * 0.10 * sg + f * 0.03
         b = J["chest"] - tu * 0.10 + r * 0.085 * sg + f * R * 0.85
@@ -361,7 +412,7 @@ def _straps(ctx, cam, J, col, w):
 
 def _steth(ctx, cam, J, w):
     f, r, tu, nb = J["f"], J["r"], J["tu"], J["nb"]
-    R = r3d.R["chest"] * 1.06
+    R = 0.118
     pts = []
     for k in np.linspace(-1, 1, 15):
         ang = k * math.pi * 0.5

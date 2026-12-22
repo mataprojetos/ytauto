@@ -505,6 +505,10 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
     3D recortada pelo vidro, `city` com base em altura para vistas do alto, mobiliário, hospital: cama articulada,
     monitor com ECG, soro, maca, esqueleto, marquesa, cacifos; exterior: árvores, carro, ambulância, grua,
     prédio em construção; `letter` com carimbo; luz por `light_mul` (multiplica por mapa radial), `glow`, `vignette`).
+  **Bonecos (pedido do dono)**: SEM MÃOS (`dress.HANDS = False`, braço com ponta redonda); tronco anatómico
+  (ombros + peito + cintura + ancas numa só silhueta, pescoço); `only="arms"` para desenhar o corpo antes de um
+  cobertor e só os braços por cima. Num enredo sem caras, o reconhecimento de uma personagem noutra fase da vida
+  faz-se pela cor/acessório fixo (gravata azul), por um gesto de revelação e por rima visual com um plano anterior.
   Lições: em 9:16 a câmara de um plano geral numa sala tem de estar por trás/acima do personagem a olhar ao longo
   da sala (de lado ele sai do quadro); reflexo no vidro (`mirror_z`) resolve "de costas mas com a gravata à vista".
 

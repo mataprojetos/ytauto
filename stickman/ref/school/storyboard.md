@@ -30,7 +30,8 @@ dois momentos/sítios por metade, por isso há dois frames (3 e 3b, 4 e 4b).
 | 10 | 24,7–28 s | Plano de conjunto, à altura do peito | Pequena panorâmica do cacifo para ele | De farda azul, acaba de vestir a bata branca (puxa a lapela, o braço a entrar na manga), estetoscópio ao pescoço, crachá azul | **Vestiário**: fila de cacifos azuis, um aberto com o fato pendurado e a gravata azul, banco de madeira, saco azul, azulejos |
 | 11 | 28–33,9 s | Plano geral baixo, do passeio de cá, contrapicado (mesma passadeira do plano 6, ao fim da tarde) | Fixa; ~33,0 s os faróis entram pela esquerda e a imagem fica branca; 33,9 s corte para negro (não se vê o embate) | O dono sai pela porta principal a olhar para o telemóvel e atravessa a passadeira sem olhar | Exterior do hospital ao fim da tarde: janelas acesas, luzes da ambulância, candeeiros, carro a chegar com os faróis |
 | 12 | 33,9–35 s | Negro | — | — | Só um traço verde de batimento a meio (prepara o monitor do plano 13) e o bip |
-| 13 | 35–39,36 s | Plano de conjunto ¾ do lado do médico, aos pés da cama, ligeiramente picado (os dois inteiros, janela e monitor ao fundo) | Aproximação lenta às mãos; corte seco no fim da faixa | O dono abre os olhos (regresso do baixo ~35,6 s), ligadura na cabeça, soro no braço; ao lado, um médico de máscara tira-a para o queixo: é ele. Olham-se; o dono estende a mão da cama e repetem o aperto de mão do plano 9 | **Quarto de hospital**: cama articulada com grades e rodas, cobertor azul, almofada, monitor com ECG (72), suporte de soro com saco e tubo, calha de gases, janela com luz da manhã e cortina |
+| 13 | 35–37,4 s | Plano de conjunto dos pés da cama (os dois inteiros: médico à esquerda, dono na cama ao centro, monitor e janela ao fundo) | Aproximação lenta | O dono abre os olhos (regresso do baixo ~35,6 s), ligadura na cabeça, soro no braço. O médico, de **bata branca por cima da camisa e da MESMA gravata azul da entrevista**, crachá e estetoscópio, puxa a máscara para o queixo: o dono **arregala os olhos** (traços de surpresa por cima da cabeça) | **Quarto de hospital**: cama articulada, cobertor azul, monitor com ECG (72), soro, calha de gases, janela com luz da manhã e cortina |
+| 13b | 37,4–39,36 s | Plano médio, os dois de perfil com as mãos ao centro do quadro, **à mesma altura e no mesmo lugar do ecrã que no plano 9** | Fixa; ~38,2 s **flash de 0,2 s do plano 9** (o aperto congelado da sala de reuniões) e volta; corte seco no fim da faixa | O dono estende a mão da cama e repetem o aperto de mão da entrevista | O mesmo quarto |
 
 ## Notas para a fase 2 (animação)
 - Poses e pegas a animar com IK, mãos sempre presas aos objetos (carta, caneta, caixa, pasta, telemóvel, mão do
@@ -50,3 +51,17 @@ dois momentos/sítios por metade, por isso há dois frames (3 e 3b, 4 e 4b).
 - Vestiário: mãos nas lapelas, de lado, sem tapar o estetoscópio.
 - Quarto de hospital: câmara do lado do médico; antes ele ficava atrás da cama e parecia sentado em cima dela;
   monitor virado para a câmara.
+
+## Reconhecimento no fim (pedido do dono, 22/12/2026: "tem de se perceber que o médico que o salva é o que ele contratou")
+Os bonecos não têm caras distintas, por isso o reconhecimento faz-se com as pistas que o vídeo já ensinou:
+1. **Gravata azul**: no vestiário (plano 10) ele tira só o casaco do fato (fica pendurado no cacifo) e veste a bata por
+   cima da camisa e da gravata azul; no quarto (13) a gravata azul vê-se sob a bata. Azul = o médico desde o 1.º plano.
+2. **Revelação**: tira a máscara à frente dele, e o dono arregala os olhos.
+3. **Rima visual**: o aperto de mão do 13b tem o enquadramento do plano 9, com um flash de 0,2 s do plano 9 pelo meio.
+
+## Bonecos (revisão de 22/12/2026, pedido do dono)
+- **Sem mãos**: o braço acaba numa ponta redonda; objetos presos a essa ponta.
+- Tronco com ombros, peito, cintura e ancas numa só silhueta, pescoço visível; a aba da bata/beca é uma peça plana
+  por cima das coxas (antes o tronco era um tubo e a bata parecia um corpo gordo).
+- No quarto de hospital: o corpo do dono desenha-se antes do cobertor e só os braços por cima (a bacia já não aparece
+  por cima do cobertor).

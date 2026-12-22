@@ -34,6 +34,9 @@ DOC_GOWN = dict(gown=D.GOWN, pants=D.JEANS, shoes=D.SHOE, gradcap=D.GOWN, tie=D.
 DOC_SUIT = dict(top=(0.26, 0.36, 0.58), sleeve="long", pants=(0.26, 0.36, 0.58), shoes=D.SHOE, tie=D.BLUE,
                 collar=True)
 DOC_COAT = dict(coat=D.COAT, top=D.SCRUB, pants=D.SCRUB, shoes=D.SNEAK, steth=True, vcol=D.SCRUB)
+# médico do hospital: bata por cima da camisa e da MESMA gravata azul da entrevista (pista para o reconhecimento)
+DOC_COAT_TIE = dict(coat=D.COAT, pants=(0.26, 0.36, 0.58), shoes=D.SHOE, steth=True, tie=D.BLUE, collar=True,
+                    vcol=(0.80, 0.88, 0.98))
 ENT_HOOD = dict(top=D.RED, sleeve="long", pants=D.JEANS, shoes=D.SNEAK, hood=D.RED)
 ENT_SHIRT = dict(top=(0.95, 0.95, 0.96), sleeve="long", pants=D.KHAKI, shoes=D.SHOE, tie=D.RED, collar=True)
 ENT_SUIT = dict(top=D.SUIT, sleeve="long", pants=D.SUIT, shoes=D.SHOE, tie=D.RED, collar=True)
@@ -1264,7 +1267,7 @@ def p9(t):
     for x, yaw, outfit in ((-0.92, PI / 2, DOC_SUIT), (0.92, -PI / 2, ENT_SUIT)):
         q = stand(x, 2.05, yaw, lean=0.22, head=0.05)
         f, r = r3d.basis(yaw)
-        q["handR"] = hs + f * -0.05
+        q["handR"] = hs - f * 0.012
         q["handL"] = shoulder(q, "L") + v(0, -0.55, 0) + f * 0.05
         figs.append((q, outfit, f, r))
     for q, outfit, f, r in figs:
@@ -1299,8 +1302,6 @@ def p10(t):
     S.seg(ctx, cam, v(0.0, 1.75, 2.95), v(0.36, 1.75, 2.95), (0.8, 0.8, 0.8), 3)
     S.poly(ctx, cam, [v(0.05, 1.70, 2.94), v(0.33, 1.70, 2.94), v(0.30, 1.05, 2.94), v(0.08, 1.05, 2.94)],
            D.SUIT_B, LINE, 1.2)
-    S.poly(ctx, cam, [v(0.16, 1.70, 2.93), v(0.22, 1.70, 2.93), v(0.21, 1.30, 2.93), v(0.17, 1.30, 2.93)],
-           D.BLUE, LINE, 1.0)
     S.lockers(ctx, cam, ("x", -2.6), -2.0, 10, col=(0.42, 0.55, 0.68))
     S.bench(ctx, cam, -1.6, 1.6, 1.25, 1.6)
     S.box(ctx, cam, 0.8, 1.3, 0.45, 0.70, 1.28, 1.55, D.BLUE, lw=1.4)   # saco azul em cima do banco
@@ -1310,7 +1311,7 @@ def p10(t):
     q["handR"] = shoulder(q, "R") + f * 0.13 + v(0, -0.26, 0) - r * 0.02
     q["handL"] = shoulder(q, "L") + f * 0.13 + v(0, -0.26, 0) + r * 0.02
     J = D.solve(q)
-    D.draw(ctx, cam, J, DOC_COAT, eyes_state="open", look=r3d.norm(v(0, -0.5, 0) + J["f"]),
+    D.draw(ctx, cam, J, DOC_COAT_TIE, eyes_state="open", look=r3d.norm(v(0, -0.5, 0) + J["f"]),
            hands={"R": (v(0, 1, 0), 0.8), "L": (v(0, 1, 0), 0.8)})
     # crachá azul ao peito
     bp = J["chest"] + J["f"] * 0.11 + J["r"] * 0.06 - J["tu"] * 0.06
@@ -1321,9 +1322,10 @@ def p10(t):
 
 
 # ================================================================ PLANO 13 · quarto de hospital
-def p13(t):
+def hosp_room(cam, reveal, doc_first=False):
+    """Quarto de hospital. reveal=True: o médico tira a máscara e o dono arregala os olhos (ainda sem aperto);
+    reveal=False: o aperto de mão, enquadrado como o do plano 9."""
     surf, ctx = new_surface()
-    cam = S.look(v(-2.35, 2.0, -1.5), v(-0.20, 1.05, 2.55), fov=54)
     S.room(ctx, cam, -2.6, 2.6, -2.5, 3.5, 2.8, (0.90, 0.93, 0.90), (0.70, 0.74, 0.74), ceil=(0.96, 0.97, 0.96))
     S.tiles(ctx, cam, -2.6, 2.6, -2.5, 3.5, step=0.6, a=0.10)
 
@@ -1334,52 +1336,81 @@ def p13(t):
         S.glow(c, sx, sy, 260, (1.0, 0.85, 0.5), 0.9)
     S.window(ctx, cam, ("z", 3.5), 0.75, 2.35, 0.95, 2.35, view, mullions=(1, 0))
     S.poly(ctx, cam, S.wall_rect(("z", 3.5), 0.45, 0.72, 0.8, 2.5, 0.03), (0.62, 0.80, 0.82), LINE, 1.2)
-    # calha de gases por cima da cama
     S.box(ctx, cam, -1.0, 0.7, 1.35, 1.55, 3.4, 3.5, (0.86, 0.88, 0.90), lw=1.2)
-    # monitor num braço + soro
     S.seg(ctx, cam, v(0.85, 1.45, 3.45), v(0.85, 1.45, 3.15), LINE, 5)
     S.monitor(ctx, cam, v(0.85, 1.60, 3.10), 0.75, phase=0.3)
     bag_bottom = S.iv_stand(ctx, cam, 0.90, 2.35)
-    # médico do lado de lá da cama: as pernas desenham-se antes da cama
-    q2 = stand(-1.00, 2.90, PI / 2 + 0.45, lean=0.10, head=0.10)
+    top = 0.72
+    HS = v(-0.56, 1.18, 2.15)
+    # O MÉDICO: bata branca por cima da camisa e da gravata AZUL da entrevista
+    q2 = stand(-1.00, 2.75, PI / 2 + 0.35, lean=0.08, head=0.12)
     f2, r2 = r3d.basis(q2["yaw"])
-    q2["handR"] = v(-0.56, 1.20, 2.03)
     q2["handL"] = shoulder(q2, "L") + v(0, -0.55, 0) + f2 * 0.05
     J2 = D.solve(q2)
-    # cama: cabeceira em z = 3.4, pés em z = 1.0
+    if reveal:
+        # a mão direita acabou de puxar a máscara para o queixo
+        q2["handR"] = J2["head"] + J2["hf"] * 0.08 + v(0, -0.24, 0) + r2 * 0.13
+    else:
+        q2["handR"] = HS - v(0.012, 0, 0)
+    J2 = D.solve(q2)
+    if doc_first:
+        D.draw(ctx, cam, J2, dict(DOC_COAT_TIE, mask="neck"), eyes_state="open",
+               look=r3d.norm(v(0.0, 1.30, 2.85) - J2["head"]), hands={"R": (v(0, 1, 0), 0.6)})
     S.hosp_bed(ctx, cam, -0.48, 0.48, 1.0, 3.35, parts=("frame",))
     top, (hz, ytop, ztop) = S.hosp_bed(ctx, cam, -0.48, 0.48, 1.0, 3.35, raise_head=0.95, parts=("mattress",))
     S.box(ctx, cam, -0.30, 0.30, ytop - 0.12, ytop + 0.02, ztop - 0.25, ztop + 0.05, (0.99, 0.99, 0.99), lw=1.2)
-    # O DONO meio sentado na cama, de bata, ligadura na cabeça, a estender a mão
-    q = dict(pel=v(0.0, top + 0.10, 2.55), yaw=PI, lean=-0.62, roll=0.0, head=0.45)
-    f, r = r3d.basis(q["yaw"])
+    # O DONO meio sentado (encostado ao encosto levantado), bata, ligadura, soro no braço esquerdo
+    q = dict(pel=v(0.0, top + 0.10, 2.55), yaw=PI - (0.0 if reveal else 0.35), lean=-0.62 + (0.0 if reveal else 0.2),
+             roll=0.0, head=0.30 if reveal else 0.40)
+    q["head_yaw"] = -0.30 if reveal else -0.20
     for side, sg in (("R", 1), ("L", -1)):
         q["foot" + side] = v(0.11 * sg * -1, top + 0.06, 1.35)
         q["knee_t" + side] = v(0.11 * sg * -1, top + 0.35, 1.9)
-    q["handR"] = v(-0.52, 1.20, 2.05)
+    q["handR"] = v(-0.22, top + 0.34, 2.20) if reveal else HS + v(0.012, 0, 0)
     q["handL"] = v(0.10, top + 0.30, 2.10)
     J = D.solve(q)
-    D.draw(ctx, cam, J, ENT_GOWN, only="legs")
-    # cobertor por cima das pernas
-    S.box(ctx, cam, -0.47, 0.47, top - 0.02, top + 0.24, 1.02, 2.30, (0.62, 0.78, 0.90), lw=1.6)
-    S.box(ctx, cam, -0.47, 0.47, top + 0.20, top + 0.27, 2.10, 2.30, (0.96, 0.97, 0.98), lw=1.2)
-    # tubo do soro até ao braço esquerdo
+    look_ent = r3d.norm(r3d.norm(v(-1.0, 1.55, 2.75) - J["head"]) + r3d.norm(cam.pos - J["head"]) * 0.8)
+    D.draw(ctx, cam, J, ENT_GOWN, eyes_state="wide" if reveal else "open", look=look_ent)
+    S.box(ctx, cam, -0.47, 0.47, top - 0.02, top + 0.26, 1.02, 2.62, (0.62, 0.78, 0.90), lw=1.6)
     tip = J["elbL"] * 0.3 + J["handL"] * 0.7
     ctx.move_to(*cam.px(bag_bottom))
     ctx.curve_to(*cam.px(bag_bottom + v(-0.1, -0.6, 0)), *cam.px(tip + v(0.3, 0.1, 0)), *cam.px(tip))
     ctx.set_source_rgba(0.85, 0.92, 0.98, 0.9)
     ctx.set_line_width(2.5)
     ctx.stroke()
-    D.draw(ctx, cam, J, ENT_GOWN, eyes_state="open", look=r3d.norm(v(-1, 0.1, -0.4)), only="upper",
-           hands={"R": (v(-1, 0.1, 0), 0.85), "L": (v(0, -0.3, -1), 0.2)})
-    # O MÉDICO ao lado da cama (bata branca, máscara descida no queixo) a apertar a mão
-    D.draw(ctx, cam, J2, dict(DOC_COAT, mask="neck"), eyes_state="open", look=r3d.norm(v(1, -0.2, 0.2)),
-           hands={"R": (f2, 0.85)})
+    look_doc = r3d.norm(J2["head"] - J["head"])
+    D.draw(ctx, cam, J, ENT_GOWN, only="arms",
+           hands={"R": ((v(0, -0.3, -1), 0.3) if reveal else (v(-1, 0.1, 0), 0.85)), "L": (v(0, -0.3, -1), 0.2)})
+
+    if not doc_first:
+        D.draw(ctx, cam, J2, dict(DOC_COAT_TIE, mask="neck"), eyes_state="open",
+               look=r3d.norm(J["head"] - J2["head"]), hands={"R": ((v(0, 1, 0), 0.6) if reveal else (f2, 0.85))})
+    if reveal:
+        # sinal de surpresa por cima da cabeça do dono (3 traços)
+        hc = J["head"] + v(0, r3d.HEAD_R * 1.3, 0)
+        x, y = cam.px(hc)
+        sc = cam.scale(hc) * 0.1
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for ang in (-0.5, 0.0, 0.5):
+            ctx.move_to(x + math.sin(ang) * sc * 0.6, y - math.cos(ang) * sc * 0.6)
+            ctx.line_to(x + math.sin(ang) * sc * 1.3, y - math.cos(ang) * sc * 1.3)
+        ctx.set_source_rgb(*LINE)
+        ctx.set_line_width(max(2.5, sc * 0.12))
+        ctx.stroke()
     sx, sy = cam.px(v(1.6, 1.6, 3.4))
     S.light_mul(ctx, W, H, [(sx, sy, 1200, (0.20, 0.16, 0.06), 1.0)], (0.88, 0.89, 0.90))
     S.glow(ctx, sx, sy, 500, (1.0, 0.85, 0.55), 0.20)
     S.vignette(ctx, W, H, 0.30)
     return surf
+
+
+def p13(t):
+    return hosp_room(S.look(v(-0.15, 1.55, -1.9), v(-0.40, 1.20, 2.6), fov=46), reveal=True)
+
+
+def p13b(t):
+    # o mesmo aperto do plano 9: dois de perfil, mãos ao centro do quadro, à mesma altura
+    return hosp_room(S.look(v(-0.45, 1.32, -0.85), v(-0.48, 1.20, 2.4), fov=44), reveal=False)
 
 
 # ================================================================ registo dos planos
@@ -1398,7 +1429,8 @@ PLANS = [
     (10, 26.5, "24,7–28 s · vestiário: veste a bata", p10),
     (11, 32.8, "28–33,9 s · passadeira, telemóvel, faróis", plan11),
     (12, 34.4, "33,9–35 s · negro + bip do monitor", plan12),
-    (13, 37.5, "35–39 s · quarto de hospital: salvo por ele", p13),
+    (13, 36.6, "35–37,4 s · hospital: tira a máscara, é ele", p13),
+    ("13b", 38.6, "37,4–39,4 s · o mesmo aperto de mão do plano 9", p13b),
 ]
 
 
