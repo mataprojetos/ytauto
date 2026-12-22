@@ -57,13 +57,19 @@ def hand_parts(J, side, fwd, curl, wrist=None):
     return parts, seps
 
 
-def draw_hand(ctx, cam, J, side, fwd, curl=0.0, lw=0.016, col=None, wrist=None, line=(0.02, 0.02, 0.025)):
+def draw_hand(ctx, cam, J, side, fwd, curl=0.0, lw=0.016, col=None, wrist=None, line=(0.02, 0.02, 0.025),
+              scale=1.0, seps_on=True):
     """Luva chapada: contorno preto de toda a mão primeiro, depois o branco por cima (um só contorno exterior),
     e traços finos a separar os dedos. Escala com a perspetiva; muito pequena não se desenha."""
     w = J["hand" + side] if wrist is None else np.asarray(wrist, float)
     if cam.depth(w) < 0.15 or 0.05 * cam.scale(w) < 2.5:
         return
     parts, seps = hand_parts(J, side, fwd, curl, wrist)
+    if scale != 1.0:
+        parts = [(w + (a - w) * scale, ra * scale, w + (b - w) * scale, rb * scale) for a, ra, b, rb in parts]
+        seps = [(w + (a - w) * scale, w + (b - w) * scale) for a, b in seps]
+    if not seps_on:
+        seps = []
     ww = lw * cam.scale(J["chest"])
     col = HAND_COL if col is None else col
     ctx.save()

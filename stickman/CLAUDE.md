@@ -446,6 +446,91 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   (`HILL` 0,42 m com câmara a 7,4 m); a câmara segue alvo + velocidade x 2/omega (fica ao centro e não arranca antes
   dele); objetos ligados à água (a mão) fixam-se no mundo, não no ecrã.
 
+- **#024 the herd (`videos/024_herd.py`, 21/12/2026)**: **câmara NOVA de cima** (quase zenital, ~60° para baixo,
+  um só plano contínuo). Manada de bonecos cinzentos a marchar em sincronia (1 passo por batida) numa estrada reta;
+  YOU (branco) e BRO (branco + **boné vermelho virado para trás**, `topdown.cap`) param no meio dela (0,29 s), batem
+  os punhos (2,45), saem para a erva (alguns da manada viram a cabeça, apontam e riem). Ordem (mudada para a
+  garagem que cresce ser a da desistência): porta "INVESTORS" que abre para fora e bate (7,49) → dormir à chuva
+  num cartão à porta da garagem → garagem (corte sem telhado) com portátil e lâmpada → luzes apagam-se (12,53),
+  YOU senta-se no chão, BRO estende a mão na pausa (13,4–14,4) e puxa-o no 14,4 → drop 14,69: a garagem dispara
+  até arranha-céus "OFFROAD" (logótipo no telhado e na fachada) com eles no telhado, a câmara sobe com eles e
+  recua; a estrada da manada passa a acabar na porta deles (troca escondida pelo clarão do drop). Fim: punho com
+  punho no topo (21,17) e corte seco 21,89. Imagem limpa (só rótulos em objetos). X-COOL no 0. 21,9 s, render
+  4 processos ~2 min. Entrega: final com efeitos mínimos (passos da manada num só som contínuo, porta, chuva,
+  acorde + impacto no drop), muda e pré-visualização.
+  Peça nova reutilizável `lib2/topdown.py`: `TopCam` (rumo + inclinação, funciona quase a pique, `pxs`
+  vetorizado, `rays`, recorte no plano próximo `clip`/`poly`), `ground_coords` (chão em numpy por raios a meia
+  resolução: textura de erva/estrada e mapa de luz), `Track` (marcha por chaves de posição e rumo, pés assentes,
+  mistura com pose de pé ao parar), `walk_local` + `transform` (manada em sincronia: 1 `solve` por frame copiado
+  para centenas), `draw_crowd_member` (LOD: silhueta quando pequeno), `cap`, `plane_text` (texto pintado em
+  telhados/paredes), `Box` (faces visíveis sombreadas, `in_front` para ordenar bonecos/caixas), `Rain` (riscos 3D
+  que fogem do nadir + `splashes` na camada do chão) e `light_map` (ambiente × luzes pontuais no chão: dia →
+  noite → luzes apagadas → dourado). No script: encontrões simulados antes do render (molas + repulsão, igual em
+  todos os processos), ordenação topológica caixas/bonecos (`order_draw`).
+  Lições: com câmara por trás e por cima, a parede da frente de uma casa tapa uma faixa atrás dela: pôr a ação
+  ≥1,5 m para dentro; bonecos de perfil para a câmara leem-se melhor (mão estendida, puxão); em grande plano
+  geral do prédio os dois ficam pequenos: acabar com a câmara a aproximar-se deles no telhado.
+  **v1 REJEITADA pelo dono (22/12/2026)**: "o ângulo de visão não está bom", "os designs gráficos não convencem",
+  "fica tudo dentro do mesmo plano". Prefere **ambientes diferentes** (várias cenas/cortes, não um só plano
+  contínuo) e **uma história melhor contada**, sem ficar presa a segundos predefinidos (o ritmo segue a história,
+  não uma grelha de tempos imposta). Não repetir: vista de cima quase zenital, cenário de caixas cinzentas lisas.
+  **v2 (22/12/2026)**: história em **9 cenas com cortes** e um plano de cinema por cena; **ambientes escuros em
+  cinzento** (escolha do dono) e bonecos brancos desenhados DEPOIS do mapa de luz (ficam brancos sobre o escuro).
+  Abre com a imagem dos **dois caminhos** (pedido do dono): estrada larga para a direita com a manada e a cidade
+  cinzenta, trilho estreito para a esquerda até uma garagem com luz, placa EASY/HARD. Depois: garagem (noites, quadro
+  "OFFROAD" com seta, relógio a rodar, chávenas a somar) · 3 portas de vidro a bater na cara (a 3.ª com CLOSED) ·
+  paragem de autocarro à chuva e carro a salpicá-los · apagão (lâmpada estala, portátil apaga) · YOU no chão, BRO
+  entra no luar e estende a mão no quase-silêncio · drop 20,97: puxa-o e a garagem cresce até torre OFFROAD ao
+  amanhecer · mini-break: os dois caminhos outra vez, a manada vai pelo trilho até à torre deles · telhado ao
+  nascer do sol, punho com punho 32,58, corte 33,97. **Stakillaz no 0** (mudança: a história pedia mais tempo
+  antes do drop). Script em classes `Shot` (câmara, chão numpy, céu em degradê, ambiente com névoa, luzes em ecrã,
+  bonecos, primeiro plano); a v1 ficou em `videos/024_herd_v1.py`.
+  **v2 REJEITADA pelo dono (22/12/2026)**: "está horrível", "muitos pormenores mal feitos nos personagens, parece
+  que tem bugs a aparecer a todo o segundo". Causa: revi só frames parados e nunca o movimento; as poses mudavam
+  aos saltos (ligar/desligar mãos e alvos, viragens, troca andar/parado, níveis de detalhe da manada).
+  **Regra a partir daqui**: antes de entregar, ver o MOVIMENTO (tiras de frames seguidos nos momentos de
+  transição + medir saltos das articulações entre frames e corrigir todos) e enviar ao dono um teste curto
+  (3–5 s) antes do vídeo inteiro.
+
+- **#025 school vs self-taught (`videos/025_school.py`, 22/12/2026)**: história em 13 planos (guião
+  `ref/school/roteiro.md`, storyboard `ref/school/storyboard.md`, folha `out/025_storyboard.png`). Fase 1 =
+  storyboard com o motor final (`--sb`), à espera de aprovação do dono antes de animar.
+  Peças novas reutilizáveis:
+  - `lib2/dress.py`: bonecos do `r3d` COM ROUPA (cor por segmento: camisola, mangas curtas/compridas, calças,
+    sapatos, bata/beca com aba, gravata + gola em V, capuz com cordões, mochila, estetoscópio, máscara na cara ou
+    no queixo, barrete de formatura, ligadura), olhos (`open`/`wide`/`closed`/`sleep`), `before_hands` para o
+    objeto agarrado ficar entre o corpo e as mãos, `only="legs"/"upper"` para meter mesa/cobertor entre as duas
+    passagens; mãos por trás do tronco desenham-se antes do corpo.
+  - `lib2/sets.py`: cenários 3D em ilustração plana (câmara `look`, `room` com tábuas/mosaico, `window` com vista
+    3D recortada pelo vidro, `city` com base em altura para vistas do alto, mobiliário, hospital: cama articulada,
+    monitor com ECG, soro, maca, esqueleto, marquesa, cacifos; exterior: árvores, carro, ambulância, grua,
+    prédio em construção; `letter` com carimbo; luz por `light_mul` (multiplica por mapa radial), `glow`, `vignette`).
+  **Bonecos (pedido do dono)**: SEM MÃOS (`dress.HANDS = False`, braço com ponta redonda); tronco anatómico
+  (ombros + peito + cintura + ancas numa só silhueta, pescoço); `only="arms"` para desenhar o corpo antes de um
+  cobertor e só os braços por cima. Num enredo sem caras, o reconhecimento de uma personagem noutra fase da vida
+  faz-se pela cor/acessório fixo (gravata azul), por um gesto de revelação e por rima visual com um plano anterior.
+  **Fase 2 (vídeo v1, 22/12/2026)**: animação em `videos/025_school.py` (16 planos em `SHOTS`; `--sb` storyboard com
+  frames do vídeo, `--frames`, `--strip a,b[,passo]` tira de frames seguidos, `--check` mede saltos das articulações e
+  pés fora do alvo em todos os frames, `--test a,b` troço com música, sem argumentos = vídeo completo ~2 min).
+  Técnicas reutilizáveis (no script, a passar para `lib2/` se voltarem a ser precisas): `norm_pose` (todas as chaves,
+  joelhos explícitos -> misturas sem saltos), `PoseTrack` (poses-chave por pchip), `Curve`, `CamTrack`, `Walk`
+  (`topdown.Track` com bacia 0,905 m e passada <= 0,66 m: a perna nunca estica de mais; `t_start/t_stop` arrancam e
+  param com os dois pés assentes e a pose parada usa esses pés), `swing` (mão de A para B por um arco à frente do
+  ombro), registo de articulações em `fig` para o `--check`.
+  Motor (`lib2/dress.py`): **cotovelos com pólo estável** (para baixo/fora/trás com a mão em baixo, para a frente com
+  a mão acima do ombro; o pólo do `r3d` invertia com a mão à frente do ombro e o cotovelo saltava 0,5 m num frame),
+  pescoço desenhado antes do tronco, lado de lá escurece de forma contínua, `only="body"`/`"arms"`, máscara contínua
+  (0 cara .. 1 queixo), estetoscópio com transparência. `lib2/sets.py`: `office_chair(parts=…)` (o encosto depois de
+  quem está sentado quando fica entre ele e a câmara), `desk(open_side=…)`, `city(base=…)`.
+  Lições: (1) medir o movimento antes de ver frames: o `--check` apanhou cotovelos a inverter, pés a escorregar ao
+  parar/arrancar e mãos a passar rente ao ombro, invisíveis em frames soltos; (2) objetos/pessoas entre a câmara e
+  alguém desenham-se pela profundidade de cada frame (banco, porta do cacifo, caneca à frente da cara vista de trás);
+  (3) caminhos das mãos não podem atravessar mesas: chaves intermédias por cima da borda; (4) verificar alcances
+  (braço 0,57 m) antes de animar: aperto de mão por cima de uma mesa larga e mãos na mesa a partir de uma cadeira
+  afastada não chegam.
+  Lições: em 9:16 a câmara de um plano geral numa sala tem de estar por trás/acima do personagem a olhar ao longo
+  da sala (de lado ele sai do quadro); reflexo no vidro (`mirror_z`) resolve "de costas mas com a gravata à vista".
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
