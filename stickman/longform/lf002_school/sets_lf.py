@@ -329,29 +329,50 @@ def night_sky(ctx, cam, seed=3):
 
 
 def city_night(ctx, cam, t=0.0, base=-18.0):
-    """Cidade iluminada vista do alto (o telhado está a y = 0; a rua fica a y = base)."""
+    """Cidade iluminada vista do alto (o telhado está a y = 0; o chão da cidade fica a y = base).
+    Ordem: chão escuro -> neblina quente no horizonte -> ruas com candeeiros (no chão, tapados pelos prédios)
+    -> prédios do mais longe para o mais perto, todos assentes no mesmo chão."""
+    # chão da cidade (antes não havia: os prédios flutuavam no céu escuro)
+    S.poly(ctx, cam, [v(-2500, base, 4), v(2500, base, 4), v(2500, base, 2500), v(-2500, base, 2500)],
+           (0.055, 0.055, 0.085), None, 0)
+    # neblina quente das luzes da cidade junto ao horizonte
+    hx, hy = cam.px(v(0, base, 2500))
+    band = 0.22 * cam.H
+    g = cairo.LinearGradient(0, hy - band, 0, hy + band * 1.4)
+    g.add_color_stop_rgba(0.0, 0.40, 0.24, 0.22, 0.0)
+    g.add_color_stop_rgba(0.42, 0.40, 0.24, 0.22, 0.32)
+    g.add_color_stop_rgba(1.0, 0.30, 0.18, 0.16, 0.0)
+    ctx.rectangle(0, hy - band, cam.W, band * 2.4)
+    ctx.set_source(g)
+    ctx.fill()
+    # ruas: grelha de avenidas com um brilho alaranjado ténue e candeeiros em fila (desenhadas no chão)
+    rng = np.random.default_rng(4)
+    for z in np.arange(16, 700, 22):
+        a, b = v(-700, base + 0.02, z), v(700, base + 0.02, z)
+        S.seg(ctx, cam, a, b, (0.55, 0.34, 0.18), max(0.6, 2.2 * 40 / z), alpha=min(0.55, 12 / z + 0.12))
+    for x in np.arange(-690, 700, 30):
+        S.seg(ctx, cam, v(x, base + 0.02, 10), v(x, base + 0.02, 700), (0.55, 0.34, 0.18), 0.8, alpha=0.18)
+    for z in np.arange(16, 420, 22):
+        for x in np.arange(-300, 300, 7):
+            if rng.random() < 0.45:
+                continue
+            p = v(x + rng.uniform(-1, 1), base + 0.3, z)
+            if cam.depth(p) < 1:
+                continue
+            px, py = cam.px(p)
+            if -20 < px < cam.W + 20 and -20 < py < cam.H + 20:
+                r = max(0.7, 0.30 * cam.scale(p))
+                ctx.arc(px, py, r, 0, 2 * PI)
+                ctx.set_source_rgba(1.0, 0.72, 0.35, 0.80)
+                ctx.fill()
+    # prédios, todos com a base no chão
     S.city(ctx, cam, 340, -500, 500, seed=71, col=(0.10, 0.11, 0.18), hmin=-10, hmax=30, lit=0.45,
-           win=(1.0, 0.82, 0.48), wcol=(0.07, 0.08, 0.13), depth=120, base=base - 8)
+           win=(1.0, 0.82, 0.48), wcol=(0.07, 0.08, 0.13), depth=120, base=base)
     old_hospital(ctx, cam, t)
     S.city(ctx, cam, 120, -260, 260, seed=72, col=(0.09, 0.10, 0.16), hmin=-6, hmax=12, lit=0.5,
            win=(1.0, 0.82, 0.48), wcol=(0.06, 0.07, 0.12), depth=150, base=base)
     S.city(ctx, cam, 70, -140, 140, seed=73, col=(0.08, 0.08, 0.13), hmin=-14, hmax=-5, lit=0.55,
            win=(1.0, 0.84, 0.52), wcol=(0.05, 0.06, 0.10), depth=50, base=base)
-    # luzes das ruas: pontos laranja em fila
-    rng = np.random.default_rng(4)
-    for z in np.arange(30, 330, 18):
-        for x in np.arange(-260, 260, 9):
-            if rng.random() < 0.55:
-                continue
-            p = v(x + rng.uniform(-2, 2), base + 0.5, z)
-            if cam.depth(p) < 1:
-                continue
-            px, py = cam.px(p)
-            if -20 < px < cam.W + 20 and -20 < py < cam.H + 20:
-                r = max(0.8, 0.35 * cam.scale(p))
-                ctx.arc(px, py, r, 0, 2 * PI)
-                ctx.set_source_rgba(1.0, 0.72, 0.35, 0.85)
-                ctx.fill()
 
 
 def old_hospital(ctx, cam, t=0.0):
