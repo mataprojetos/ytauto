@@ -148,7 +148,7 @@ def cap00_audio(m):
     mix.add(hospital_hum(n) * env_between(n, 3.2, 10.4, 0.5), 0.0, gain_db=-38)
     mix.add(door_latch(), 5.62, gain_db=-28, pan=-0.5)
     mix.add(door_swish(0.9), 5.65, gain_db=-34, pan=-0.5)
-    steps_from_walk(mix, m.DOC_WALK, 6.6, 9.5, -33)
+    # sem passos do médico (pedido do dono: o som dos passos no hospital incomodava)
     return mix
 
 
