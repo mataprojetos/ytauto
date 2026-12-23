@@ -112,9 +112,43 @@ def picket_fence(ctx, cam, x, za, zb, h=1.25, hole=None, col=WOOD_FENCE, step=0.
                    S.mul(col, 0.8), LINE, 0.9)
 
 
-def mailbox(ctx, cam, x, z, col=(0.30, 0.32, 0.36), flag=(0.86, 0.12, 0.14), flag_up=0.0):
+def envelope(ctx, cam, c, ex, ey, w=0.24, h=0.15, seal=(0.78, 0.10, 0.12), lw=1.2, back=True):
+    """Envelope branco (ex = comprido, ey = para baixo). back=True mostra a aba com o selo de lacre vermelho."""
+    c, ex, ey = np.asarray(c, float), r3d.norm(ex), r3d.norm(ey)
+    pts = [c - ex * w / 2 - ey * h / 2, c + ex * w / 2 - ey * h / 2, c + ex * w / 2 + ey * h / 2,
+           c - ex * w / 2 + ey * h / 2]
+    S.poly(ctx, cam, pts, (0.98, 0.98, 0.96), LINE, lw)
+    if back:
+        S.poly(ctx, cam, [pts[0], pts[1], c + ey * h * 0.08], (0.93, 0.93, 0.90), LINE, lw * 0.8)
+        x, y = cam.px(c + ey * h * 0.06)
+        rr = max(2.0, 0.020 * cam.scale(c))
+        ctx.new_path()
+        ctx.arc(x, y, rr + 1, 0, 2 * PI)
+        ctx.set_source_rgb(*LINE)
+        ctx.fill()
+        ctx.arc(x, y, rr, 0, 2 * PI)
+        ctx.set_source_rgb(*seal)
+        ctx.fill()
+
+
+def mailbox(ctx, cam, x, z, col=(0.30, 0.32, 0.36), flag=(0.86, 0.12, 0.14), flag_up=0.0, open_=0.0,
+            letter=False):
+    """Caixa do correio americana num poste, aberta para a rua (-z). open_ 0..1 = tampa da frente a baixar;
+    letter = envelope lá dentro (vê-se quando está aberta)."""
     S.box(ctx, cam, x - 0.04, x + 0.04, 0, 1.05, z - 0.04, z + 0.04, (0.55, 0.42, 0.30), lw=1.0)
     S.box(ctx, cam, x - 0.16, x + 0.16, 1.05, 1.30, z - 0.26, z + 0.26, col, lw=1.2)
+    if open_ > 0:
+        zf = z - 0.262
+        S.poly(ctx, cam, [v(x - 0.14, 1.07, zf), v(x + 0.14, 1.07, zf), v(x + 0.14, 1.28, zf), v(x - 0.14, 1.28, zf)],
+               (0.08, 0.08, 0.09), LINE, 1.0)
+        if letter:
+            envelope(ctx, cam, v(x, 1.13, zf + 0.10), v(1, 0, 0), v(0, 0, 1), w=0.22, h=0.16, back=False)
+        a = open_ * PI * 0.55
+        hinge_y = 1.07
+        tip = v(0, math.cos(a), -math.sin(a)) * 0.21
+        S.poly(ctx, cam, [v(x - 0.15, hinge_y, zf), v(x + 0.15, hinge_y, zf),
+                          v(x + 0.15, hinge_y + tip[1], zf + tip[2]), v(x - 0.15, hinge_y + tip[1], zf + tip[2])],
+               S.mul(col, 1.15), LINE, 1.2)
     a = flag_up * PI / 2
     base = v(x + 0.17, 1.12, z + 0.12)
     tip = base + v(0, math.sin(a), -math.cos(a)) * 0.22
@@ -128,7 +162,11 @@ FENCE_X = 0.0
 HOLE = (-2.15, -1.30, 0.92)            # buraco na cerca (z0, z1, altura das estacas partidas)
 
 
-def street_day(ctx, cam, t=0.0, sky=None, night=False):
+E_MAIL = ((-11.0 + -2.2) / 2 - 1.4, -5.6)     # caixas do correio (x, z)
+R_MAIL = ((2.2 + 11.0) / 2 + 1.4, -5.6)
+
+
+def street_day(ctx, cam, t=0.0, sky=None, night=False, mail=None):
     """A rua: estrada (z -15..-8), passeio (-8..-6), relvados (-6..0), as duas casas e a cerca entre elas."""
     if sky is None:
         sky = [(0, (0.46, 0.68, 0.93)), (0.65, (0.78, 0.88, 0.97)), (1, (0.93, 0.95, 0.97))]
@@ -158,8 +196,9 @@ def street_day(ctx, cam, t=0.0, sky=None, night=False):
     for (x0, x1, z0, z1), trim, wall in houses:
         gable_house(ctx, cam, x0, x1, z0, z1, trim=trim, wall=wall, night=night, lit=0.5)
     # caixas do correio à beira do passeio
-    mailbox(ctx, cam, (ETHAN_HOUSE[0] + ETHAN_HOUSE[1]) / 2 - 1.4, -5.6, col=(0.20, 0.36, 0.66))
-    mailbox(ctx, cam, (RYAN_HOUSE[0] + RYAN_HOUSE[1]) / 2 + 1.4, -5.6, col=(0.70, 0.18, 0.16))
+    mb = mail or {}
+    mailbox(ctx, cam, *E_MAIL, col=(0.20, 0.36, 0.66), **mb.get("ethan", {}))
+    mailbox(ctx, cam, *R_MAIL, col=(0.70, 0.18, 0.16), **mb.get("ryan", {}))
 
 
 def fence(ctx, cam):
@@ -473,3 +512,92 @@ def soft_blanket(ctx, cam, x0, x1, z0, z1, y0, h=0.16, col=(0.50, 0.62, 0.74), f
     top = [v(x, y(x, z1), z1) for x in xs]
     S.poly(ctx, cam, top + [v(x, y(x, z1) + 0.02, z1 + 0.10) for x in xs[::-1]], fold, LINE, 1.4)
     ctx.new_path()
+
+
+# ---------------------------------------------------------------- cozinha (cap. 2)
+def kitchen(ctx, cam, warm=True, extra=None):
+    """Cozinha vista de dentro: bancada com armários na parede do fundo (z = 3), janela por cima do lava-loiça,
+    frigorífico à direita, mesa com cadeiras ao meio. warm = manhã luminosa (Ethan); senão fria e mais escura."""
+    wall = (0.95, 0.90, 0.78) if warm else (0.74, 0.78, 0.76)
+    floor = (0.78, 0.66, 0.52) if warm else (0.56, 0.56, 0.55)
+    S.room(ctx, cam, -3.0, 3.0, -3.0, 3.0, 2.6, wall, floor, ceil=S.mul(wall, 1.03), skirting=(0.95, 0.95, 0.93))
+    S.tiles(ctx, cam, -3.0, 3.0, -3.0, 3.0, step=0.45, a=0.12)
+    S.wall_tiles(ctx, cam, ("z", 3.0), -2.6, 1.6, 0.92, 1.45, step=0.15, a=0.10)
+
+    def view(c):
+        if warm:
+            S.vgrad(c, cam.W, cam.H, [(0, (0.55, 0.75, 0.95)), (1, (0.95, 0.92, 0.82))])
+        else:
+            S.vgrad(c, cam.W, cam.H, [(0, (0.55, 0.62, 0.70)), (1, (0.78, 0.80, 0.82))])
+        for k, x in enumerate((-8, -2, 5)):
+            S.tree(c, cam, x, 14 + k * 3, 5.5, 2.0, seed=k + 70)
+    S.window(ctx, cam, ("z", 3.0), -1.6, -0.2, 1.50, 2.30, view, mullions=(1, 0))
+    cab = (0.36, 0.52, 0.66) if warm else (0.40, 0.44, 0.46)
+    S.box(ctx, cam, -2.8, 1.6, 0, 0.88, 2.4, 3.0, cab, lw=1.4)                       # armários de baixo
+    S.box(ctx, cam, -2.85, 1.65, 0.88, 0.93, 2.35, 3.0, (0.90, 0.88, 0.84), lw=1.2)   # bancada
+    for u in np.arange(-2.7, 1.6, 0.55):
+        S.poly(ctx, cam, S.wall_rect(("z", 2.4), u + 0.03, u + 0.5, 0.08, 0.80, 0.004), S.mul(cab, 1.06), LINE, 1.0)
+    S.box(ctx, cam, -2.8, -1.8, 1.55, 2.25, 2.65, 3.0, cab, lw=1.3)                  # armários de cima
+    S.box(ctx, cam, 0.0, 1.6, 1.55, 2.25, 2.65, 3.0, cab, lw=1.3)
+    S.box(ctx, cam, -1.25, -0.55, 0.93, 0.95, 2.45, 2.85, (0.70, 0.72, 0.75), lw=1.0)  # lava-loiça
+    S.box(ctx, cam, 1.8, 2.7, 0, 1.95, 2.3, 3.0, (0.92, 0.93, 0.94), lw=1.5)          # frigorífico
+    S.seg(ctx, cam, v(1.85, 1.15, 2.29), v(2.65, 1.15, 2.29), LINE, 1.2)
+    # mesa e cadeiras
+    S.chair(ctx, cam, -0.65, 0.9, PI / 2, col=(0.55, 0.40, 0.28))
+    S.chair(ctx, cam, 0.65, 0.9, -PI / 2, col=(0.55, 0.40, 0.28))
+    if extra:
+        extra(ctx)
+    S.desk(ctx, cam, -0.55, 0.55, 0.45, 1.35, h=0.76, col=(0.72, 0.56, 0.40))
+
+
+# ---------------------------------------------------------------- estação de comboios (cap. 2)
+TRAIN_X = (-3.2, -1.6)       # comboio ao longo de z, à esquerda do cais
+PLAT = (-1.5, 3.0)           # cais: x de -1.5 a 3.0, altura 0 (os carris ficam mais em baixo)
+
+
+def station(ctx, cam, train_dz=0.0, train=True, people=None):
+    """Cais coberto ao longo de z, comboio à esquerda; à direita, ao fundo do cais, a entrada da estação
+    (escada a descer + porta iluminada)."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.62, 0.72, 0.84)), (1, (0.88, 0.90, 0.92))])
+    S.city(ctx, cam, 90, -150, 150, seed=81, col=(0.70, 0.74, 0.80), hmin=8, hmax=30, depth=30)
+    S.poly(ctx, cam, [v(-40, -1.1, -40), v(-1.5, -1.1, -40), v(-1.5, -1.1, 160), v(-40, -1.1, 160)],
+           (0.35, 0.33, 0.31), LINE, 1.0)                                      # leito da via
+    for xr in (-2.75, -2.05):
+        S.box(ctx, cam, xr - 0.04, xr + 0.04, -1.1, -0.98, -40, 160, (0.55, 0.55, 0.58), lw=0.8)
+    if train:
+        tx0, tx1 = TRAIN_X
+        for k in range(5):
+            z0 = -30 + k * 21 + train_dz
+            S.box(ctx, cam, tx0, tx1, -0.75, 2.85, z0, z0 + 20.2, (0.86, 0.88, 0.90), lw=1.6)
+            S.box(ctx, cam, tx0, tx1, 0.30, 0.55, z0, z0 + 20.2, (0.18, 0.42, 0.62), lw=0.0, faces=("east",))
+            for wz in np.arange(z0 + 1.0, z0 + 19.5, 1.8):
+                S.poly(ctx, cam, S.wall_rect(("x", tx1 + 0.002), wz, wz + 1.3, 1.05, 1.95, -0.004),
+                       (0.30, 0.38, 0.48), LINE, 1.0)
+            for dz in (3.0, 15.0):
+                S.poly(ctx, cam, S.wall_rect(("x", tx1 + 0.002), z0 + dz, z0 + dz + 1.3, -0.05, 2.1, -0.006),
+                       (0.70, 0.74, 0.78), LINE, 1.2)
+    # cais
+    x0, x1 = PLAT
+    S.box(ctx, cam, x0, x1, -1.1, 0.0, -40, 160, (0.74, 0.72, 0.68), top=(0.80, 0.78, 0.74), lw=1.2)
+    S.poly(ctx, cam, [v(x0 + 0.25, 0.003, -40), v(x0 + 0.40, 0.003, -40), v(x0 + 0.40, 0.003, 160),
+                      v(x0 + 0.25, 0.003, 160)], (0.98, 0.84, 0.20), None, 0)
+    S.tiles(ctx, cam, x0 + 0.5, x1, -40, 160, step=1.0, a=0.08)
+    # parede do fundo do cais (à direita) com a entrada: escada a descer e porta iluminada
+    S.box(ctx, cam, x1, x1 + 0.3, 0, 4.2, -40, 160, (0.84, 0.80, 0.72), lw=1.4)
+    ez = 26.0
+    S.poly(ctx, cam, S.wall_rect(("x", x1), ez - 1.6, ez + 1.6, 0, 2.9, 0.006), (0.98, 0.94, 0.80), LINE, 1.6)
+    for i in range(6):
+        S.poly(ctx, cam, S.wall_rect(("x", x1), ez - 1.5, ez + 1.5, 0.30 + i * 0.30, 0.34 + i * 0.30, 0.008),
+               (0.80, 0.74, 0.62), None, 0)
+    S.text3(ctx, cam, "WAY OUT", v(x1 - 0.01, 3.25, ez + 0.95), v(0, 0, -1), v(0, -1, 0), 0.32, (0.15, 0.30, 0.60))
+    gx, gy = cam.px(v(x1, 1.4, ez))
+    if cam.depth(v(x1, 1.4, ez)) > 0.5:
+        S.glow(ctx, gx, gy, 3.5 * cam.scale(v(x1, 1.4, ez)), (1.0, 0.92, 0.70), 0.35)
+    # cobertura com pilares
+    for zz in np.arange(-30, 150, 8.0):
+        S.box(ctx, cam, 1.6, 1.75, 0, 3.6, zz, zz + 0.15, (0.30, 0.34, 0.40), lw=1.0)
+    S.box(ctx, cam, -1.6, 3.3, 3.6, 3.75, -40, 160, (0.66, 0.68, 0.72), lw=1.2)
+    # bancos
+    for zz in (4.0, 12.0, 20.0):
+        S.box(ctx, cam, 2.2, 2.6, 0.42, 0.48, zz, zz + 1.6, (0.55, 0.40, 0.28), lw=1.0)
+        S.box(ctx, cam, 2.55, 2.62, 0.48, 0.90, zz, zz + 1.6, (0.55, 0.40, 0.28), lw=1.0)

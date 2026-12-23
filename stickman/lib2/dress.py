@@ -203,6 +203,12 @@ def draw(ctx, cam, J, o, hands=None, lw=0.016, line=LINE, alpha=1.0, eyes_state=
     # cabeça
     hd = cam.depth(J["head"]) - 0.06
     items.append((hd, "head", None))
+    if o.bun:
+        bc = J["head"] + r3d.norm(J["hu"] * 0.55 - J["hf"] * 0.85) * r3d.HEAD_R * 1.02
+        items.append((cam.depth(bc) - 0.06, "fn", lambda: _bun(ctx, cam, bc, o.bun if o.bun is not True else
+                                                               (o.hair or (0.2, 0.15, 0.1)), w)))
+    if o.satchel:
+        items.append((cam.depth(J["pel"] - J["r"] * 0.20), "fn", lambda: _satchel(ctx, cam, J, o.satchel, w)))
     # mãos por trás do tronco (mais longe da câmara do que o peito/bacia) desenham-se antes do corpo
     hands = hands or {}
     back_hands = []
@@ -319,6 +325,8 @@ def _head(ctx, cam, J, o, w, line, alpha, eyes_state, look):
     ctx.arc(c[0], c[1], r, 0, 2 * math.pi)
     ctx.set_source_rgba(*SKIN, alpha)
     ctx.fill()
+    if o.hair:
+        _hair(ctx, cam, J, o.hair, w, c, r)
     if eyes_state:
         eyes(ctx, cam, J, eyes_state, look)
     if o.bandage:
@@ -327,6 +335,8 @@ def _head(ctx, cam, J, o, w, line, alpha, eyes_state, look):
         _mask(ctx, cam, J, o.mask, w)
     if o.gradcap:
         _gradcap(ctx, cam, J, o.gradcap, w)
+    if o.cap:
+        _cap(ctx, cam, J, o.cap, w)
 
 
 # ---------------------------------------------------------------- acessórios
@@ -535,6 +545,100 @@ def _gradcap(ctx, cam, J, col, w):
     ctx.set_source_rgb(1.0, 0.78, 0.18)
     ctx.set_line_width(max(1.5, 0.012 * cam.scale(top)))
     ctx.stroke()
+
+
+def _sphere_cap(ctx, cam, J, col, elev, w, R=None):
+    """Pinta a parte da cabeça acima de uma linha de elevação elev(a) (a = azimute à volta do eixo da cabeça, 0 = cara):
+    quadrículas na esfera viradas para a câmara (funciona de qualquer ângulo), depois o contorno visível da linha."""
+    hf, hu = J["hf"], J["hu"]
+    rt = r3d.norm(np.cross(hu, hf))
+    R = R or r3d.HEAD_R * 1.01
+    c0 = J["head"]
+    A = np.linspace(0, 2 * math.pi, 37)
+    rows = 6
+
+    def pt(a, k):
+        e0 = elev(a)
+        e = e0 + (1.0 - e0) * k
+        ce = math.sqrt(max(0.0, 1 - e * e))
+        d = hf * (math.cos(a) * ce) + rt * (math.sin(a) * ce) + hu * e
+        return c0 + d * R, d
+    ctx.save()
+    for i in range(len(A) - 1):
+        for j in range(rows):
+            p00, d00 = pt(A[i], j / rows)
+            p10, _ = pt(A[i + 1], j / rows)
+            p11, _ = pt(A[i + 1], (j + 1) / rows)
+            p01, _ = pt(A[i], (j + 1) / rows)
+            mid = (p00 + p11) / 2
+            if float(np.dot(cam.pos - mid, mid - c0)) <= 0:
+                continue
+            _poly3(ctx, cam, [p00, p10, p11, p01])
+            ctx.set_source_rgb(*col)
+            ctx.fill_preserve()
+            ctx.set_line_width(1.0)
+            ctx.stroke()
+    ctx.set_source_rgb(*LINE)
+    ctx.set_line_width(max(1, w * 0.7))
+    for i in range(len(A) - 1):
+        a, b = pt(A[i], 0)[0], pt(A[i + 1], 0)[0]
+        mid = (a + b) / 2
+        if float(np.dot(cam.pos - mid, mid - c0)) > 0:
+            ctx.move_to(*cam.px(a))
+            ctx.line_to(*cam.px(b))
+    ctx.stroke()
+    ctx.restore()
+
+
+def _hair(ctx, cam, J, col, w, c, r):
+    """Cabelo: calote no alto e atrás da cabeça (linha do cabelo alta à frente, baixa atrás)."""
+    _sphere_cap(ctx, cam, J, col, lambda a: 0.15 + 0.38 * math.cos(a), w)
+
+
+def _bun(ctx, cam, bc, col, w):
+    x, y = cam.px(bc)
+    rr = r3d.HEAD_R * 0.45 * cam.scale(bc)
+    ctx.new_path()
+    ctx.arc(x, y, rr + w, 0, 2 * math.pi)
+    ctx.set_source_rgb(*LINE)
+    ctx.fill()
+    ctx.arc(x, y, rr, 0, 2 * math.pi)
+    ctx.set_source_rgb(*col)
+    ctx.fill()
+
+
+def _cap(ctx, cam, J, col, w):
+    """Boné de farda (carteiro): calote da cabeça acima de uma faixa horizontal (como o cabelo) + pala à frente."""
+    hu, hf = J["hu"], J["hf"]
+    rt = r3d.norm(np.cross(hu, hf))
+    R = r3d.HEAD_R
+    c = cam.px(J["head"])
+    r = R * cam.scale(J["head"])
+    vis = [J["head"] + hu * R * 0.36 + hf * R * 0.92 + rt * R * 0.72 * k for k in np.linspace(-1, 1, 7)]
+    vis += [J["head"] + hu * R * 0.26 + hf * R * (1.50 - 0.35 * k * k) + rt * R * 0.62 * k
+            for k in np.linspace(1, -1, 7)]
+    vis_front = float(np.dot(cam.pos - J["head"], hf)) > 0
+    if not vis_front:
+        _poly3(ctx, cam, vis)
+        _fill_stroke(ctx, dk(col, 0.7), max(1, w * 0.7))
+    _sphere_cap(ctx, cam, J, col, lambda a: 0.30, w, R=R * 1.04)
+    if vis_front:
+        _poly3(ctx, cam, vis)
+        _fill_stroke(ctx, dk(col, 0.7), max(1, w * 0.7))
+
+
+def _satchel(ctx, cam, J, col, w):
+    """Mala a tiracolo: alça do ombro direito à anca esquerda, mala na anca esquerda."""
+    f, r, tu = J["f"], J["r"], J["tu"]
+    c = J["pel"] - r * 0.20 + tu * 0.06 + f * 0.02
+    a = J["shR"] + f * 0.07 + tu * 0.02
+    b = c + tu * 0.10 + f * 0.04
+    for pad, cc in ((w * 0.6, LINE), (0, dk(col, 0.85))):
+        ctx.new_path()
+        capsule(ctx, cam.px(a), 0.014 * cam.scale(a) + pad, cam.px(b), 0.014 * cam.scale(b) + pad)
+        ctx.set_source_rgb(*cc)
+        ctx.fill()
+    _obox(ctx, cam, c - r * 0.04, (r, tu, f), (0.05, 0.13, 0.17), col, w)
 
 
 def eyes(ctx, cam, J, state="open", look=None, col=(0.03, 0.03, 0.035)):

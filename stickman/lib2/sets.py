@@ -825,6 +825,8 @@ def letter(ctx, cam, c, ex, ey, word, stamp, w=0.30, h=0.40, crumple=0.0, lw=1.4
     for k in range(4):
         a = c - ey * h * (0.20 - k * 0.07) - ex * w * 0.38
         seg(ctx, cam, a, a + ex * w * (0.76 - 0.2 * (k == 3)), (0.70, 0.70, 0.72), max(1.0, 0.007 * cam.scale(c)))
+    if not word:                       # carta ainda por ler (sem carimbo)
+        return
     # carimbo (ao meio do papel, para a mão que segura o canto não o tapar)
     sc = c + ey * h * 0.10
     bw, bh = w * 0.90, h * 0.22
@@ -837,4 +839,4 @@ def letter(ctx, cam, c, ex, ey, word, stamp, w=0.30, h=0.40, crumple=0.0, lw=1.4
     ctx.set_line_width(max(2.0, 0.012 * cam.scale(c)))
     ctx.stroke()
     ctx.restore()
-    text3(ctx, cam, word, sc, ex, ey, min(bh * 0.55, bw / (0.98 * len(word))), stamp, spacing=0.03)
+    text3(ctx, cam, word, sc, ex, ey, min(bh * 0.55, bw / (1.18 * len(word))), stamp, spacing=0.03)

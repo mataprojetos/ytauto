@@ -54,12 +54,18 @@ def sub_chunks(text, maxc=52):
         if cur:
             out.append(cur)
     # fundir restos minúsculos
-    res = []
+    res, carry = [], ""
     for c in out:
-        if res and len(c) < 12 and len(res[-1]) + len(c) < maxc + 8:
+        c = (carry + " " + c).strip() if carry else c
+        carry = ""
+        if len(c) < 12 and c.endswith(","):          # "Sometimes," vai com a frase seguinte
+            carry = c
+        elif res and len(c) < 12 and len(res[-1]) + len(c) < maxc + 8:
             res[-1] = res[-1] + " " + c
         else:
             res.append(c)
+    if carry:
+        res.append(carry)
     return res
 
 
