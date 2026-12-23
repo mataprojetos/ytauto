@@ -234,27 +234,41 @@ def shot36(t):
     laugh = ramp(t, 24.0, 24.4) * (1 - ramp(t, 26.0, 26.6))
     s, ctx = new_surface()
     L.cafe(ctx, cam)
-    sitters = [("ethan", cafe_sitter(PI + 0.5, t, laugh, 0.0), ETHAN_U),
-               ("fa", cafe_sitter(-0.9, t, laugh, 1.0), FRIEND_A), ("fb", cafe_sitter(1.3, t, laugh, 2.0), FRIEND_B)]
-    sitters.sort(key=lambda p: -cam.depth(p[1]["pel"]))
-    for name, q, o in sitters:
-        S.chair(ctx, cam, q["pel"][0], q["pel"][2], round((q["yaw"]) / (PI / 2)) * PI / 2, col=(0.35, 0.36, 0.40))
-    for name, q, o in sitters:
-        if cam.depth(q["pel"]) > cam.depth(v(*TABLE36[:1], 0.7, TABLE36[1])):
-            fig(ctx, cam, name, q, o, Y, eyes="sleep" if laugh > 0.5 else "open")
+    sitters = []
+    for name, ang, o, ph in (("ethan", PI + 0.5, ETHAN_U, 0.0), ("fa", -0.9, FRIEND_A, 1.0), ("fb", 1.3, FRIEND_B, 2.0)):
+        x = TABLE36[0] + math.sin(ang) * 0.78
+        z = TABLE36[1] + math.cos(ang) * 0.78
+        sitters.append((name, x, z, ang + PI, o, ph))
+    tdep = cam.depth(v(TABLE36[0], 0.7, TABLE36[1]))
+
+    def draw(name, x, z, yaw, o, ph):
+        def pf(q):
+            f, r = r3d.basis(yaw)
+            q["handR"] = v(TABLE36[0], 0.80, TABLE36[1]) - f * 0.0 + (v(x, 0, z) - v(TABLE36[0], 0, TABLE36[1])) * 0.55 \
+                + r * 0.10 + v(0, 0, 0)
+            q["handR"][1] = 0.80
+            q["head"] = 0.08 - 0.20 * laugh
+            q["pel"] = np.asarray(q["pel"]) + v(0, 0.012 * laugh * abs(math.sin(2 * PI * 3.0 * t + ph)), 0)
+            return q
+        seated_person(ctx, cam, name, x, z, yaw, o, Y, chair_col=(0.35, 0.36, 0.40), lean=0.10,
+                      eyes="sleep" if laugh > 0.5 else "open", pose_fn=pf)
+    order = sorted(sitters, key=lambda p: -cam.depth(v(p[1], 0.8, p[2])))
+    for it in order:
+        if cam.depth(v(it[1], 0.8, it[2])) > tdep:
+            draw(*it)
     L.round_table(ctx, cam, *TABLE36)
     for k, a in enumerate((PI + 0.5, -0.9, 1.3)):
         L.cup(ctx, cam, TABLE36[0] + math.sin(a) * 0.25, 0.74, TABLE36[1] + math.cos(a) * 0.25)
-    for name, q, o in sitters:
-        if cam.depth(q["pel"]) <= cam.depth(v(*TABLE36[:1], 0.7, TABLE36[1])):
-            fig(ctx, cam, name, q, o, Y, eyes="sleep" if laugh > 0.5 else "open")
+    for it in order:
+        if cam.depth(v(it[1], 0.8, it[2])) <= tdep:
+            draw(*it)
     grade(ctx, 0.35, 0.30)
     return s
 
 
 # ================================================================ 3.7 · RYAN: sozinho no autocarro (27.0–31.6)
-CAM37 = CamTrack([(27.0, v(-0.35, 1.50, -0.75), v(0.55, 0.95, 4.0), 46.0),
-                  (31.6, v(-0.35, 1.48, -0.30), v(0.55, 0.95, 4.0), 44.0)])
+CAM37 = CamTrack([(27.0, v(-0.45, 1.45, 0.20), v(1.6, 1.05, 3.4), 48.0),
+                  (31.6, v(-0.40, 1.43, 0.55), v(1.6, 1.05, 3.4), 46.0)])
 
 
 def bus_seat(x, row, head_yaw=0.0, head=0.10):
@@ -277,7 +291,7 @@ def shot37(t):
             S.laptop(c, cam, q["pel"][0], q["pel"][1] + 0.08, q["pel"][2] - 0.28, PI, ang=0.0,
                      body=(0.40, 0.42, 0.46))
     L.bus_interior(ctx, cam, t, seats, night=True)
-    grade(ctx, 0.0, 0.50, tint=(0.05, 0.06, 0.16, 0.30))
+    grade(ctx, 0.0, 0.45, tint=(0.05, 0.06, 0.16, 0.18))
     tag(ctx, "RYAN", t, 27.0, 31.6, side="R")
     return s
 
@@ -308,14 +322,15 @@ def heart_book(ctx, cam, c):
 
 def shot38(t):
     cam = CAM38(t)
-    q = seated(1.15, 0.55, PI / 2, seat=0.46, lean=0.35, head=0.45)
+    q = seated(1.12, 0.55, PI / 2, seat=0.46, lean=0.35, head=0.45)
     q["handL"] = v(1.62, 0.80, 0.48)
     q["handR"] = v(1.60, 0.80, 0.95) + v(0, 0.01 * math.sin(t * 3), 0)
     q["head"] = 0.45 + 0.04 * math.sin(t * 1.3)
     s, ctx = new_surface()
 
     def under(c):
-        S.chair(c, cam, 1.05, 0.55, PI / 2, col=(0.30, 0.32, 0.38))
+        chair_parts(c, cam, 1.08, 0.55, PI / 2, (0.30, 0.32, 0.38), part="base")
+        chair_parts(c, cam, 1.08, 0.55, PI / 2, (0.30, 0.32, 0.38), part="back")
         fig(c, cam, "ethan", q, ETHAN_U, Y, only="legs")
 
     def extra(c):
@@ -365,7 +380,8 @@ def shot39(t):
     s, ctx = new_surface()
 
     def under(c):
-        S.chair(c, cam, 1.05, 1.05, 0.0, col=(0.25, 0.26, 0.30))
+        chair_parts(c, cam, 1.05, 1.11, 0.0, (0.25, 0.26, 0.30), part="base")
+        chair_parts(c, cam, 1.05, 1.11, 0.0, (0.25, 0.26, 0.30), part="back")
         fig(c, cam, "ryan", q, RYAN_W, Y, only="legs")
 
     def extra(c):
@@ -422,8 +438,10 @@ def shot311(t):
     cam = CAM311(t)
     g = lying(-1.72, 1.55, BED_TOP, head=0.25)
     g["head_yaw"] = 0.5
-    rq = seated(-0.62, 1.25, -PI / 2, seat=0.46, lean=0.30, head=0.30)
-    rq["handR"] = v(-1.36, 0.70, 1.40)               # a mão dele pousada no cobertor, junto à dela
+    def rpf(q):
+        q["handR"] = v(-1.36, 0.70, 1.40)            # a mão dele pousada no cobertor, junto à dela
+        q["head"] = 0.30
+        return q
     s, ctx = new_surface()
 
     f, r = r3d.basis(g["yaw"])
@@ -434,8 +452,8 @@ def shot311(t):
         in_bed(c, cam, "granny", g, GRANNY_BED, "adult", (0.72, 0.58, 0.68), 0.0, eyes="closed")
 
     def extra(c):
-        S.chair(c, cam, -0.52, 1.25, -PI / 2, col=(0.45, 0.36, 0.28))
-        fig(c, cam, "ryan", rq, RYAN_W, "adult")
+        seated_person(c, cam, "ryan", -0.55, 1.25, -PI / 2, RYAN_W, "adult", chair_col=(0.45, 0.36, 0.28),
+                      lean=0.30, pose_fn=rpf)
     L.dorm(ctx, cam, dawn=0.6, under=under, extra=extra)
     # neve a cair lá fora (por cima de tudo, só na zona da janela)
     rng = np.random.default_rng(4)
@@ -450,60 +468,53 @@ def shot311(t):
 
 
 # ================================================================ 3.12 · a sala de espera (53.6–63.4)
-WAIT = []                                            # (nome, pose, roupa, idade, olhos)
-
-
-def _waiting_people():
-    rng = np.random.default_rng(21)
-    out = []
-    k = 0
-    for row_z in (0.6, 2.0):
-        for i in range(9):
-            x = -4.6 + i * 0.55
-            if row_z == 0.6 and i in (4, 5):
-                continue                             # lugares da avó e do Ryan
-            q = seated(x, row_z, PI, seat=0.46, lean=rng.uniform(0.05, 0.4), head=rng.uniform(0.0, 0.5))
-            out.append((f"w{k}", q, extra(k), "adult", "open" if rng.random() < 0.6 else "closed"))
-            k += 1
-    for (x, z, yaw) in ((-5.3, 3.4, PI / 2), (-4.2, 3.6, PI), (-1.8, 3.3, PI + 0.4), (0.6, 3.5, PI - 0.5)):
-        out.append((f"w{k}", floor_sit(x, z, yaw), extra(k + 3), "adult", "open"))
-        k += 1
-    out.append(("kid1", stand(-0.9, 3.0, PI + 0.3, hip=hip("10"), head=-0.1), dict(top=(0.95, 0.75, 0.30),
-                sleeve="short", pants=(0.30, 0.40, 0.70), shoes=D.SNEAK), "10", "sleep"))
-    out.append(("kid2", floor_sit(-3.0, 3.2, PI), dict(top=(0.60, 0.85, 0.65), sleeve="short",
-                pants=(0.40, 0.40, 0.45), shoes=D.SNEAK), "10", "open"))
-    old = floor_sit(-5.55, 1.6, PI / 2, against=True)
-    out.append(("oldman", old, dict(top=(0.52, 0.40, 0.30), sleeve="long", pants=(0.35, 0.34, 0.32), shoes=D.SHOE,
-                                    hair=(0.75, 0.75, 0.75)), "adult", "sleep"))
-    return out
-
-
-WAIT = _waiting_people()
-G_SEAT = (-4.6 + 4 * 0.55, 0.6)
-R_SEAT = (-4.6 + 5 * 0.55, 0.6)
-CAM312A = CamTrack([(53.6, v(1.5, 2.2, 5.4), v(-2.6, 0.7, 1.0), 48.0),
-                    (57.6, v(0.8, 2.1, 5.2), v(-2.8, 0.7, 1.4), 46.0)])
-CAM312B = CamTrack([(57.6, v(0.2, 1.75, 5.5), v(-1.6, 0.6, 3.0), 44.0),
-                    (60.0, v(-2.2, 1.70, 5.5), v(-3.4, 0.5, 2.6), 44.0),
-                    (63.4, v(-4.1, 1.40, 3.15), v(-5.6, 0.55, 1.6), 40.0)])
+# Refeita (pedido do dono): uma só fila de 6 cadeiras encostada à parede do fundo, todas ocupadas, e pouca gente à
+# volta, cada um num sítio livre (nada a atravessar cadeiras nem pessoas).
+ROW_Z, ROW_X0, ROW_DX = 5.25, -4.10, 0.58
+SEATED = [("w0", extra(1)), ("w1", extra(2)), ("granny", None), ("ryan", None), ("w2", extra(4)), ("w3", extra(0))]
+OLD_MAN = dict(top=(0.52, 0.40, 0.30), sleeve="long", pants=(0.35, 0.34, 0.32), shoes=D.SHOE, hair=(0.74, 0.74, 0.77))
+KID = dict(top=(0.95, 0.75, 0.30), sleeve="short", pants=(0.30, 0.40, 0.70), shoes=D.SNEAK)
+MOTHER = dict(top=(0.70, 0.45, 0.55), sleeve="long", pants=(0.30, 0.30, 0.36), shoes=D.SHOE, hair=(0.25, 0.16, 0.10),
+              bun=True)
+CAM312A = CamTrack([(53.6, v(0.9, 1.75, 0.6), v(-2.4, 0.85, 5.0), 46.0),
+                    (57.6, v(0.6, 1.70, 1.2), v(-2.6, 0.85, 5.0), 44.0)])
+CAM312B = CamTrack([(57.6, v(-1.0, 1.55, 2.2), v(-2.6, 0.75, 5.0), 42.0),
+                    (60.0, v(-2.4, 1.50, 2.0), v(-4.0, 0.70, 4.4), 42.0),
+                    (63.4, v(-3.6, 1.40, 1.4), v(-5.55, 0.55, 2.9), 40.0)])
 
 
 def waiting_scene(cam, t, clock_h=9.0):
     s, ctx = new_surface()
     L.waiting_room(ctx, cam)
     L.clock_face(ctx, cam, v(0.8, 2.3, 5.98), v(0, 0, -1), v(0, 1, 0), 0.28, clock_h)
-    for row_z in (0.6, 2.0):
-        L.plastic_chairs(ctx, cam, -4.6, row_z, 9)
-    people = list(WAIT)
-    people.append(("granny", seated(*G_SEAT, PI, seat=0.46, lean=0.30, head=0.40), GRANNY, "adult", "closed"))
-    people.append(("ryan", seated(*R_SEAT, PI, seat=0.46, lean=0.20, head=0.15), RYAN_W, "adult", "open"))
-    for name, q, o, age, eyes in sorted(people, key=lambda p: -cam.depth(p[1]["pel"])):
-        e = eyes
-        if name == "kid1":
-            J = fig(ctx, cam, name, q, o, age, eyes="sleep")
-            tears(ctx, cam, J, t)
-            continue
-        fig(ctx, cam, name, q, o, age, eyes=e)
+    items = []
+    for i, (name, o) in enumerate(SEATED):
+        x = ROW_X0 + i * ROW_DX
+        if name == "granny":
+            o, eyes, kw = GRANNY, "closed", dict(lean=0.35, head=0.40)
+        elif name == "ryan":
+            o, eyes, kw = RYAN_W, "open", dict(lean=0.25, head=0.15)
+        else:
+            eyes, kw = ("closed" if i % 2 else "open"), dict(lean=0.15 + 0.1 * (i % 3), head=0.2 + 0.1 * (i % 2))
+        items.append((cam.depth(v(x, 0.6, ROW_Z)),
+                      (lambda x=x, name=name, o=o, eyes=eyes, kw=kw:
+                       lambda: seated_person(ctx, cam, name, x, ROW_Z, PI, o, "adult", chair_col=(0.30, 0.52, 0.70),
+                                             eyes=eyes, **kw))()))
+    floor_q = floor_sit(-0.35, 5.45, PI, lean=-0.25, head=0.25)         # encostado à parede do fundo
+    old = floor_sit(-5.55, 2.9, PI / 2, against=True)                    # o velho a dormir encostado à parede
+    mom = stand(-0.95, 3.9, PI + 0.5, lean=0.04, head=0.30)
+    kid = stand(-0.60, 3.70, PI + 0.9, hip=hip("10"), head=-0.05)
+    f, r = r3d.basis(mom["yaw"])
+    mom["handL"] = np.asarray(kid["pel"]) + v(0, 0.45, 0) - f * 0.05    # a mão no ombro da criança
+    for name, q, o, age, eyes in (("floor", floor_q, extra(3), "adult", "open"), ("oldman", old, OLD_MAN, "adult", "sleep"),
+                                  ("mom", mom, MOTHER, "adult", "open"), ("kid", kid, KID, "10", "sleep")):
+        def fn(name=name, q=q, o=o, age=age, eyes=eyes):
+            J = fig(ctx, cam, name, q, o, age, eyes=eyes)
+            if name == "kid":
+                tears(ctx, cam, J, t)
+        items.append((cam.depth(q["pel"]), fn))
+    for _, fn in sorted(items, key=lambda it: -it[0]):
+        fn()
     return s, ctx
 
 
@@ -565,15 +576,23 @@ def shot314(t):
     wrist = shoulder(doc, "L") + f * 0.30 + v(0, -0.18, 0) + r * 0.05
     doc["handL"] = swing(doc, "L", hang(doc, "L"), wrist, watch, ctrl=0.35)
     doc["head"] = 0.10 + 0.40 * watch
-    g = seated(-0.20, 0.9, PI / 2 - 0.2, seat=0.46, lean=0.25, head=0.05)
-    g["head_yaw"] = 0.2
-    rq = stand(-0.75, 1.55, PI / 2 + 0.6, hip=hip("adult"), lean=0.02, head=0.15)
+    rq = stand(-0.85, 1.55, PI / 2 + 0.6, hip=hip("adult"), lean=0.02, head=0.15)
+    gx, gz, gyaw = -0.15, 0.85, PI / 2 - 0.25        # a cadeira e a avó com o MESMO sítio e rumo
+
+    def gpf(q):
+        f, r = r3d.basis(gyaw)
+        q["handL"] = np.asarray(q["pel"]) + f * 0.28 + r * -0.12 + v(0, 0.12, 0)     # mãos no colo
+        q["handR"] = np.asarray(q["pel"]) + f * 0.28 + r * 0.12 + v(0, 0.12, 0)
+        q["head_yaw"] = 0.15
+        return q
     s, ctx = new_surface()
     L.doctor_office(ctx, cam)
-    S.chair(ctx, cam, -0.25, 0.9, PI / 2, col=(0.50, 0.52, 0.56))
-    for name, q, o in sorted([("doc", doc, DOCTOR), ("granny", g, GRANNY), ("ryan", rq, RYAN_W)],
-                             key=lambda p: -cam.depth(p[1]["pel"])):
-        fig(ctx, cam, name, q, o, "adult")
+    items = [(cam.depth(doc["pel"]), lambda: fig(ctx, cam, "doc", doc, DOCTOR, "adult")),
+             (cam.depth(rq["pel"]), lambda: fig(ctx, cam, "ryan", rq, RYAN_W, "adult")),
+             (cam.depth(v(gx, 0.6, gz)), lambda: seated_person(ctx, cam, "granny", gx, gz, gyaw, GRANNY, "adult",
+                                                               chair_col=(0.50, 0.52, 0.56), lean=0.20, pose_fn=gpf))]
+    for _, fn in sorted(items, key=lambda it: -it[0]):
+        fn()
     grade(ctx, 0.0, 0.35, tint=(0.10, 0.12, 0.20, 0.10))
     return s
 
@@ -601,7 +620,7 @@ def shot315(t):
                                      key=lambda p: -cam.depth(p[1]["pel"])):
                 fig(c, cam, name, q, o, "adult", eyes="closed" if name == "granny" and t > 74.5 else "open")
     L.bus_interior(ctx, cam, t, seats, night=True)
-    grade(ctx, 0.0, 0.50, tint=(0.05, 0.06, 0.16, 0.28))
+    grade(ctx, 0.0, 0.45, tint=(0.05, 0.06, 0.16, 0.18))
     return s
 
 
@@ -621,7 +640,7 @@ def shot316(t):
             fig(c, cam, "granny", gq, GRANNY, "adult", eyes="closed")
             fig(c, cam, "ryan", rq, RYAN_W, "adult")
     L.bus_interior(ctx, cam, t, seats, night=True)
-    grade(ctx, 0.0, 0.55, tint=(0.05, 0.06, 0.16, 0.25))
+    grade(ctx, 0.0, 0.45, tint=(0.05, 0.06, 0.16, 0.16))
     if t > 85.9:
         ctx.set_source_rgba(0, 0, 0, ramp(t, 85.9, 86.95))
         ctx.paint()

@@ -480,23 +480,31 @@ def bus_interior(ctx, cam, t, seats_draw, night=False, city=False):
             z = k * 12.0 - off
             if night or city:
                 hh = 6 + (k * 7 + (3 if side > 0 else 0)) % 9
-                S.box(ctx, cam, xs + side * 4, xs + side * 12, 0, hh, z + 1, z + 10,
-                      (0.10, 0.11, 0.18) if night else (0.70, 0.72, 0.76), lw=1.0)
-                for yy in np.arange(1.2, hh - 1, 2.2):
-                    for zz in np.arange(z + 1.6, z + 9.5, 1.8):
-                        if night and rng.random() < 0.45:
-                            S.poly(ctx, cam, [v(xs + side * 4 - side * 0.02, yy, zz), v(xs + side * 4 - side * 0.02, yy, zz + 0.9),
-                                              v(xs + side * 4 - side * 0.02, yy + 1.0, zz + 0.9),
-                                              v(xs + side * 4 - side * 0.02, yy + 1.0, zz)], (1.0, 0.84, 0.5), None, 0)
-                lamp = v(xs + side * 1.0, 4.0, z + 6)
-                if night and cam.depth(lamp) > 0.5:
-                    px, py = cam.px(lamp)
-                    S.glow(ctx, px, py, 1.6 * cam.scale(lamp), (1.0, 0.75, 0.4), 0.6)
+                fx = xs + side * 2.5                          # fachada dos prédios, logo a seguir ao passeio
+                bcol = (0.32, 0.32, 0.44) if night else (0.70, 0.72, 0.76)
+                S.box(ctx, cam, min(fx, fx + side * 8), max(fx, fx + side * 8), -0.6, hh, z + 1, z + 10.6, bcol, lw=1.2)
+                for yy in np.arange(0.6, hh - 1, 2.0):         # montras em baixo, janelas por cima
+                    for zz in np.arange(z + 1.5, z + 10.0, 1.6):
+                        on = rng.random() < (0.85 if yy < 1 else 0.65)
+                        S.poly(ctx, cam, [v(fx - side * 0.02, yy, zz), v(fx - side * 0.02, yy, zz + 1.0),
+                                          v(fx - side * 0.02, yy + 1.1, zz + 1.0), v(fx - side * 0.02, yy + 1.1, zz)],
+                               (1.0, 0.84, 0.52) if (on and night) else S.mul(bcol, 0.7), LINE, 0.6)
+                # passeio e candeeiro com poça de luz
+                S.poly(ctx, cam, [v(xs - side * 1.2, -0.55, z), v(xs - side * 1.2, -0.55, z + 12),
+                                  v(fx, -0.55, z + 12), v(fx, -0.55, z)], (0.32, 0.32, 0.36) if night else PAVE,
+                       None, 0)
+                pole_b, pole_t = v(xs - side * 0.9, -0.55, z + 6), v(xs - side * 0.9, 4.0, z + 6)
+                S.seg(ctx, cam, pole_b, pole_t, (0.20, 0.20, 0.22), 3)
+                if night and cam.depth(pole_t) > 0.5:
+                    px, py = cam.px(pole_t)
+                    S.glow(ctx, px, py, 2.4 * cam.scale(pole_t), (1.0, 0.78, 0.45), 0.75)
+                    gx, gy = cam.px(v(xs - side * 0.9, -0.55, z + 6))
+                    S.glow(ctx, gx, gy, 2.0 * cam.scale(pole_b), (1.0, 0.70, 0.40), 0.30, sq=0.4)
             else:
                 S.tree(ctx, cam, xs + side * 2.0, z, 5.0, 1.8, seed=k + 2 + (10 if side > 0 else 0))
                 S.box(ctx, cam, xs + side * 6, xs + side * 12, 0, 5.0, z + 4, z + 10, (0.86, 0.82, 0.74), lw=1.0)
     S.poly(ctx, cam, [v(-40, -0.6, -20), v(40, -0.6, -20), v(40, -0.6, 60), v(-40, -0.6, 60)],
-           (0.12, 0.12, 0.15) if night else GRASS, None, 0)
+           (0.16, 0.16, 0.19) if night else GRASS, None, 0)
     yel = (0.98, 0.78, 0.20)
     wall = (0.88, 0.86, 0.80)
     z0, z1, hh = -1.0, 9.0, 2.15
@@ -604,43 +612,47 @@ def night_sky(ctx, cam, seed=3):
         ctx.fill()
 
 
+def city_ground(ctx, cam, base=-18.0, k=0.0):
+    """Chão da cidade vista do alto com ruas, candeeiros e neblina quente no horizonte (k = 0 noite .. 1 dia)."""
+    S.poly(ctx, cam, [v(-2500, base, 4), v(2500, base, 4), v(2500, base, 2500), v(-2500, base, 2500)],
+           S.mix((0.055, 0.055, 0.085), (0.34, 0.32, 0.36), k), None, 0)
+    hx, hy = cam.px(v(0, base, 2500))
+    band = 0.22 * cam.H
+    g = cairo.LinearGradient(0, hy - band, 0, hy + band * 1.4)
+    hz = S.mix((0.40, 0.24, 0.22), (0.98, 0.70, 0.50), k)
+    g.add_color_stop_rgba(0.0, *hz, 0.0)
+    g.add_color_stop_rgba(0.42, *hz, 0.32)
+    g.add_color_stop_rgba(1.0, *hz, 0.0)
+    ctx.rectangle(0, hy - band, cam.W, band * 2.4)
+    ctx.set_source(g)
+    ctx.fill()
+    rng = np.random.default_rng(4)
+    road = S.mix((0.55, 0.34, 0.18), (0.25, 0.24, 0.27), k)
+    for z in np.arange(16, 700, 22):
+        S.seg(ctx, cam, v(-700, base + 0.02, z), v(700, base + 0.02, z), road, max(0.6, 2.2 * 40 / z),
+              alpha=min(0.55, 12 / z + 0.12))
+    for x in np.arange(-690, 700, 30):
+        S.seg(ctx, cam, v(x, base + 0.02, 10), v(x, base + 0.02, 700), road, 0.8, alpha=0.18)
+    if k < 0.8:
+        for z in np.arange(16, 420, 22):
+            for x in np.arange(-300, 300, 7):
+                if rng.random() < 0.45:
+                    continue
+                p = v(x + rng.uniform(-1, 1), base + 0.3, z)
+                if cam.depth(p) < 1:
+                    continue
+                px, py = cam.px(p)
+                if -20 < px < cam.W + 20 and -20 < py < cam.H + 20:
+                    ctx.arc(px, py, max(0.7, 0.30 * cam.scale(p)), 0, 2 * PI)
+                    ctx.set_source_rgba(1.0, 0.72, 0.35, 0.80 * (1 - k))
+                    ctx.fill()
+
+
 def city_night(ctx, cam, t=0.0, base=-18.0):
     """Cidade iluminada vista do alto (o telhado está a y = 0; o chão da cidade fica a y = base).
     Ordem: chão escuro -> neblina quente no horizonte -> ruas com candeeiros (no chão, tapados pelos prédios)
     -> prédios do mais longe para o mais perto, todos assentes no mesmo chão."""
-    # chão da cidade (antes não havia: os prédios flutuavam no céu escuro)
-    S.poly(ctx, cam, [v(-2500, base, 4), v(2500, base, 4), v(2500, base, 2500), v(-2500, base, 2500)],
-           (0.055, 0.055, 0.085), None, 0)
-    # neblina quente das luzes da cidade junto ao horizonte
-    hx, hy = cam.px(v(0, base, 2500))
-    band = 0.22 * cam.H
-    g = cairo.LinearGradient(0, hy - band, 0, hy + band * 1.4)
-    g.add_color_stop_rgba(0.0, 0.40, 0.24, 0.22, 0.0)
-    g.add_color_stop_rgba(0.42, 0.40, 0.24, 0.22, 0.32)
-    g.add_color_stop_rgba(1.0, 0.30, 0.18, 0.16, 0.0)
-    ctx.rectangle(0, hy - band, cam.W, band * 2.4)
-    ctx.set_source(g)
-    ctx.fill()
-    # ruas: grelha de avenidas com um brilho alaranjado ténue e candeeiros em fila (desenhadas no chão)
-    rng = np.random.default_rng(4)
-    for z in np.arange(16, 700, 22):
-        a, b = v(-700, base + 0.02, z), v(700, base + 0.02, z)
-        S.seg(ctx, cam, a, b, (0.55, 0.34, 0.18), max(0.6, 2.2 * 40 / z), alpha=min(0.55, 12 / z + 0.12))
-    for x in np.arange(-690, 700, 30):
-        S.seg(ctx, cam, v(x, base + 0.02, 10), v(x, base + 0.02, 700), (0.55, 0.34, 0.18), 0.8, alpha=0.18)
-    for z in np.arange(16, 420, 22):
-        for x in np.arange(-300, 300, 7):
-            if rng.random() < 0.45:
-                continue
-            p = v(x + rng.uniform(-1, 1), base + 0.3, z)
-            if cam.depth(p) < 1:
-                continue
-            px, py = cam.px(p)
-            if -20 < px < cam.W + 20 and -20 < py < cam.H + 20:
-                r = max(0.7, 0.30 * cam.scale(p))
-                ctx.arc(px, py, r, 0, 2 * PI)
-                ctx.set_source_rgba(1.0, 0.72, 0.35, 0.80)
-                ctx.fill()
+    city_ground(ctx, cam, base, 0.0)
     # prédios, todos com a base no chão
     S.city(ctx, cam, 340, -500, 500, seed=71, col=(0.10, 0.11, 0.18), hmin=-10, hmax=30, lit=0.45,
            win=(1.0, 0.82, 0.48), wcol=(0.07, 0.08, 0.13), depth=120, base=base)
@@ -979,8 +991,9 @@ def lecture_hall(ctx, cam, slide=None):
         z0 = 1.0 + i * 1.3
         y = i * 0.40
         S.box(ctx, cam, -6.8, 6.8, 0, y, z0, 12.0, S.mul(floor, 1.0 - 0.02 * i), lw=1.2)
-        S.box(ctx, cam, -6.2, 6.2, y + 0.70, y + 0.76, z0 - 0.05, z0 + 0.40, S.WOOD, lw=1.2)
-        S.box(ctx, cam, -6.2, 6.2, y, y + 0.70, z0 + 0.32, z0 + 0.40, S.mul(S.WOOD, 0.85), lw=1.0)
+        S.box(ctx, cam, -6.2, 6.2, y, y + 0.70, z0 - 0.05, z0 + 0.03, S.mul(S.WOOD, 0.85), lw=1.0)   # painel da frente
+        S.box(ctx, cam, -6.2, 6.2, y + 0.70, y + 0.76, z0 - 0.05, z0 + 0.40, S.WOOD, lw=1.2)        # tampo
+        S.box(ctx, cam, -6.2, 6.2, y, y + 0.44, z0 + 0.62, z0 + 0.98, S.mul(S.WOOD, 0.92), lw=1.0)   # banco
 
 
 def skeleton_slide(ctx, cam, t=0.0):
@@ -1089,8 +1102,7 @@ def dawn_city(ctx, cam, k=0.5):
                                 (0.55, S.mix((0.20, 0.16, 0.30), (0.98, 0.66, 0.46), k)),
                                 (1, S.mix((0.25, 0.18, 0.25), (1.0, 0.85, 0.62), k))])
     base = -18.0
-    S.poly(ctx, cam, [v(-2500, base, 4), v(2500, base, 4), v(2500, base, 2500), v(-2500, base, 2500)],
-           S.mix((0.06, 0.06, 0.09), (0.30, 0.28, 0.32), k), None, 0)
+    city_ground(ctx, cam, base, k)                    # o mesmo chão da cidade da noite (ruas, candeeiros, neblina)
     for z, sd, hmin, hmax, dep in ((340, 71, -10, 30, 120), (120, 72, -6, 12, 150), (70, 73, -14, -5, 50)):
         S.city(ctx, cam, z, -500 if z > 300 else -260, 500 if z > 300 else 260, seed=sd,
                col=S.mix((0.10, 0.11, 0.18), (0.48, 0.46, 0.52), k), hmin=hmin, hmax=hmax, lit=0.35 * (1 - k),

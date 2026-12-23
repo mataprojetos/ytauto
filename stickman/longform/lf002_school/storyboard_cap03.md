@@ -26,3 +26,13 @@ são adultos. Cenários novos em `sets_lf.py`: `dorm`, `warehouse`, `lecture_hal
 | 3.14 | 3:07.4–3:10.6 | Consultório | O médico olha para o relógio; a consulta acaba | — |
 | 3.15 | 3:10.6–3:18.6 | Autocarro à noite | A avó segura-lhe a mão: «Somebody should fix that place.»; ele olha pela janela | motor |
 | 3.16 | 3:18.6–3:28 | RYAN à janela | As luzes da cidade a passar; fade | motor a apagar |
+
+## Revisão (pedidos do dono, 23/12/2026)
+- Cidade da madrugada com o mesmo chão, ruas, candeeiros e neblina da cidade à noite (`sets_lf.city_ground`).
+- Sentados sem atravessar cadeiras: `lf_core.seated_person` / `chair_parts` (cadeira no sítio e rumo exatos da
+  bacia; o encosto desenha-se antes ou depois da pessoa conforme está atrás ou à frente dela, vista da câmara).
+  Café, secretárias, quarto da avó e consultório passaram a usá-lo.
+- Sala de espera refeita: uma fila de 6 cadeiras encostada à parede, todas ocupadas, e pouca gente à volta (mãe com a
+  criança a chorar, uma pessoa sentada no chão, o velho a dormir encostado à parede); câmaras fora das pessoas.
+- Anfiteatro: painel da bancada à frente e bancos (os alunos já não ficam sentados no ar nem com as pernas no painel).
+- Autocarro à noite: prédios com montras e janelas acesas, passeio e candeeiros a passar lá fora.

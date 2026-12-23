@@ -316,3 +316,45 @@ def sheet(frames, title="", cols=3):
             ctx.move_to(cx + 150, cy + 22 + 20 * li)
             ctx.show_text(txt)
     return surf
+
+
+# ---------------------------------------------------------------- sentado numa cadeira (sem atravessar a cadeira)
+def chair_parts(ctx, cam, x, z, yaw, col=(0.35, 0.36, 0.40), seat=0.46, part="base", lw=1.4):
+    """Cadeira em (x, z) virada para yaw (qualquer ângulo): part="base" = pernas + assento, "back" = encosto."""
+    r, u, f = S.rot_y(yaw)
+    if part == "base":
+        legs = []
+        for sx, sz in ((-1, -1), (1, -1), (-1, 1), (1, 1)):
+            p = v(x, 0, z) + r * (0.19 * sx) + f * (0.19 * sz)
+            legs.append((cam.depth(p), p))
+        for _, p in sorted(legs, key=lambda it: -it[0]):
+            S.obox(ctx, cam, p + v(0, (seat - 0.04) / 2, 0), (r, u, f), (0.018, (seat - 0.04) / 2, 0.018),
+                   S.mul(col, 0.8), lw=lw)
+        S.obox(ctx, cam, v(x, seat - 0.02, z), (r, u, f), (0.22, 0.025, 0.22), col, lw=lw)
+    else:
+        bc = v(x, seat + 0.25, z) - f * 0.20
+        for sx in (-1, 1):                                       # montantes do encosto
+            S.obox(ctx, cam, v(x, seat + 0.12, z) - f * 0.20 + r * (0.19 * sx), (r, u, f), (0.018, 0.14, 0.018),
+                   S.mul(col, 0.8), lw=lw)
+        S.obox(ctx, cam, bc, (r, u, f), (0.21, 0.16, 0.02), col, lw=lw)
+
+
+def seated_person(ctx, cam, name, x, z, yaw, outfit, age="adult", chair_col=(0.35, 0.36, 0.40), seat=0.46,
+                  eyes="open", look=None, pose_fn=None, chair=True, **kw):
+    """Pessoa sentada numa cadeira: a bacia em cima do assento (um pouco à frente do centro), as costas junto ao
+    encosto; o encosto desenha-se antes da pessoa se estiver atrás dela (vista da câmara) e depois se estiver à
+    frente. pose_fn(q) altera a pose (mãos, cabeça). Devolve as articulações."""
+    f, _ = r3d.basis(yaw)
+    q = sit(x + f[0] * 0.04, z + f[2] * 0.04, yaw, seat=seat, **kw)
+    if pose_fn:
+        q = pose_fn(q) or q
+    back_c = v(x, seat + 0.25, z) - f * 0.20
+    back_in_front = cam.depth(back_c) < cam.depth(np.asarray(q["pel"]) + v(0, 0.25, 0))
+    if chair:
+        chair_parts(ctx, cam, x, z, yaw, chair_col, seat, "base")
+        if not back_in_front:
+            chair_parts(ctx, cam, x, z, yaw, chair_col, seat, "back")
+    J = fig(ctx, cam, name, q, outfit, age, eyes=eyes, look=look)
+    if chair and back_in_front:
+        chair_parts(ctx, cam, x, z, yaw, chair_col, seat, "back")
+    return J
