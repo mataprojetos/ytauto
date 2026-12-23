@@ -592,7 +592,7 @@ def _sphere_cap(ctx, cam, J, col, elev, w, R=None):
 
 def _hair(ctx, cam, J, col, w, c, r):
     """Cabelo: calote no alto e atrás da cabeça (linha do cabelo alta à frente, baixa atrás)."""
-    _sphere_cap(ctx, cam, J, col, lambda a: 0.15 + 0.38 * math.cos(a), w)
+    _sphere_cap(ctx, cam, J, col, lambda a: 0.48 + 0.24 * math.cos(a), w)     # testa alta, lados bem acima dos olhos
 
 
 def _bun(ctx, cam, bc, col, w):
@@ -679,7 +679,7 @@ def eyes(ctx, cam, J, state="open", look=None, col=(0.03, 0.03, 0.035)):
 
 
 # ---------------------------------------------------------------- idades (LF002: 16 e 18 anos)
-AGES = {"adult": (1.0, 1.0), "18": (0.96, 0.91), "16": (0.92, 0.85)}   # (altura dos ossos, grossura)
+AGES = {"adult": (1.0, 1.0), "18": (0.96, 0.91), "16": (0.92, 0.85), "10": (0.66, 0.72)}   # (altura dos ossos, grossura)
 _BONES = ("L_TH", "L_SH", "L_UA", "L_FA", "HIP_W", "SH_W", "TORSO", "NECK")
 
 

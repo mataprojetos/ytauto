@@ -1,0 +1,279 @@
+{
+ "cap": 3,
+ "dur": 85.549,
+ "lines": [
+  {
+   "t0": 0.138,
+   "t1": 4.577,
+   "text": "From that day on, they lived in the same world... but in two different lives.",
+   "subs": [
+    {
+     "t0": 0.138,
+     "t1": 3.0,
+     "text": "From that day on, they lived in the same world..."
+    },
+    {
+     "t0": 3.0,
+     "t1": 4.577,
+     "text": "but in two different lives."
+    }
+   ]
+  },
+  {
+   "t0": 5.216,
+   "t1": 10.609,
+   "text": "Ethan's alarm rang at six. At six, Ryan's night shift was just ending.",
+   "subs": [
+    {
+     "t0": 5.216,
+     "t1": 7.248,
+     "text": "Ethan's alarm rang at six."
+    },
+    {
+     "t0": 7.248,
+     "t1": 10.609,
+     "text": "At six, Ryan's night shift was just ending."
+    }
+   ]
+  },
+  {
+   "t0": 11.289,
+   "t1": 16.827,
+   "text": "Ethan spent his days in lecture halls, learning the names of two hundred and six bones.",
+   "subs": [
+    {
+     "t0": 11.289,
+     "t1": 13.736,
+     "text": "Ethan spent his days in lecture halls,"
+    },
+    {
+     "t0": 13.736,
+     "t1": 16.827,
+     "text": "learning the names of two hundred and six bones."
+    }
+   ]
+  },
+  {
+   "t0": 17.446,
+   "t1": 21.792,
+   "text": "Ryan spent his nights in a warehouse, lifting other people's boxes.",
+   "subs": [
+    {
+     "t0": 17.446,
+     "t1": 19.882,
+     "text": "Ryan spent his nights in a warehouse,"
+    },
+    {
+     "t0": 19.882,
+     "t1": 21.792,
+     "text": "lifting other people's boxes."
+    }
+   ]
+  },
+  {
+   "t0": 22.399,
+   "t1": 26.027,
+   "text": "Ethan had study groups, exams, and coffee with friends.",
+   "subs": [
+    {
+     "t0": 22.399,
+     "t1": 24.415,
+     "text": "Ethan had study groups, exams,"
+    },
+    {
+     "t0": 24.415,
+     "t1": 26.027,
+     "text": "and coffee with friends."
+    }
+   ]
+  },
+  {
+   "t0": 26.671,
+   "t1": 30.531,
+   "text": "Ryan had a bus ride home, alone... and an old laptop.",
+   "subs": [
+    {
+     "t0": 26.671,
+     "t1": 29.195,
+     "text": "Ryan had a bus ride home, alone..."
+    },
+    {
+     "t0": 29.195,
+     "t1": 30.531,
+     "text": "and an old laptop."
+    }
+   ]
+  },
+  {
+   "t0": 31.325,
+   "t1": 45.229,
+   "text": "And every night, while Ethan memorised the human heart, Ryan typed the questions nobody had ever answered for him. How do you start a business? How do you read a balance sheet? How do you build something... from nothing?",
+   "subs": [
+    {
+     "t0": 31.325,
+     "t1": 32.365,
+     "text": "And every night,"
+    },
+    {
+     "t0": 32.365,
+     "t1": 34.834,
+     "text": "while Ethan memorised the human heart,"
+    },
+    {
+     "t0": 34.834,
+     "t1": 38.602,
+     "text": "Ryan typed the questions nobody had ever answered for him."
+    },
+    {
+     "t0": 38.602,
+     "t1": 40.421,
+     "text": "How do you start a business?"
+    },
+    {
+     "t0": 40.421,
+     "t1": 42.5,
+     "text": "How do you read a balance sheet?"
+    },
+    {
+     "t0": 42.5,
+     "t1": 44.384,
+     "text": "How do you build something..."
+    },
+    {
+     "t0": 44.384,
+     "t1": 45.229,
+     "text": "from nothing?"
+    }
+   ]
+  },
+  {
+   "t0": 46.106,
+   "t1": 49.107,
+   "text": "Days became months. Months became years.",
+   "subs": [
+    {
+     "t0": 46.106,
+     "t1": 47.568,
+     "text": "Days became months."
+    },
+    {
+     "t0": 47.568,
+     "t1": 49.107,
+     "text": "Months became years."
+    }
+   ]
+  },
+  {
+   "t0": 49.747,
+   "t1": 52.433,
+   "text": "Then, one winter, his grandmother fell ill.",
+   "subs": [
+    {
+     "t0": 49.747,
+     "t1": 52.433,
+     "text": "Then, one winter, his grandmother fell ill."
+    }
+   ]
+  },
+  {
+   "t0": 53.151,
+   "t1": 62.428,
+   "text": "He took her to the city clinic. The waiting room was full. People sitting on the floor. Children crying. An old man asleep against the wall.",
+   "subs": [
+    {
+     "t0": 53.151,
+     "t1": 55.265,
+     "text": "He took her to the city clinic."
+    },
+    {
+     "t0": 55.265,
+     "t1": 57.039,
+     "text": "The waiting room was full."
+    },
+    {
+     "t0": 57.039,
+     "t1": 58.949,
+     "text": "People sitting on the floor."
+    },
+    {
+     "t0": 58.949,
+     "t1": 60.04,
+     "text": "Children crying."
+    },
+    {
+     "t0": 60.04,
+     "t1": 62.428,
+     "text": "An old man asleep against the wall."
+    }
+   ]
+  },
+  {
+   "t0": 63.083,
+   "t1": 68.498,
+   "text": "They waited eleven hours. Eleven hours... for a doctor who gave her four minutes.",
+   "subs": [
+    {
+     "t0": 63.083,
+     "t1": 64.797,
+     "text": "They waited eleven hours."
+    },
+    {
+     "t0": 64.797,
+     "t1": 65.825,
+     "text": "Eleven hours..."
+    },
+    {
+     "t0": 65.825,
+     "t1": 68.498,
+     "text": "for a doctor who gave her four minutes."
+    }
+   ]
+  },
+  {
+   "t0": 69.207,
+   "t1": 73.786,
+   "text": "On the bus home, she held his hand and said, \"Somebody should fix that place.\"",
+   "subs": [
+    {
+     "t0": 69.207,
+     "t1": 71.824,
+     "text": "On the bus home, she held his hand and said,"
+    },
+    {
+     "t0": 71.824,
+     "t1": 73.786,
+     "text": "\"Somebody should fix that place.\""
+    }
+   ]
+  },
+  {
+   "t0": 74.506,
+   "t1": 76.872,
+   "text": "Ryan looked out of the window for a long time.",
+   "subs": [
+    {
+     "t0": 74.506,
+     "t1": 76.872,
+     "text": "Ryan looked out of the window for a long time."
+    }
+   ]
+  },
+  {
+   "t0": 77.713,
+   "t1": 84.962,
+   "text": "He had been rejected by the people who make doctors. But nobody could stop him from building the place where doctors work.",
+   "subs": [
+    {
+     "t0": 77.713,
+     "t1": 80.828,
+     "text": "He had been rejected by the people who make doctors."
+    },
+    {
+     "t0": 80.828,
+     "t1": 84.962,
+     "text": "But nobody could stop him from building the place where doctors work."
+    }
+   ]
+  }
+ ]
+}

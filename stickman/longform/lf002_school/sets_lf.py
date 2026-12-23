@@ -463,20 +463,40 @@ def school_ext(ctx, cam):
 BUS_W = 2.3
 
 
-def bus_interior(ctx, cam, t, seats_draw):
+def bus_interior(ctx, cam, t, seats_draw, night=False, city=False):
     """Autocarro por dentro (eixo ao longo de +z, câmara à frente a olhar para trás ou de lado).
-    seats_draw(ctx, row) desenha os passageiros da fila `row` (para ficarem entre os bancos)."""
+    seats_draw(ctx, row) desenha os passageiros da fila `row` (para ficarem entre os bancos).
+    night = de noite (prédios com janelas acesas e candeeiros a passar lá fora; interior mais escuro)."""
     x0, x1 = -BUS_W / 2, BUS_W / 2
-    S.vgrad(ctx, cam.W, cam.H, [(0, (0.70, 0.84, 0.96)), (1, (0.92, 0.95, 0.97))])
-    # paisagem a passar (vista pelas janelas): árvores e casas que andam para -z
+    if night:
+        S.vgrad(ctx, cam.W, cam.H, [(0, (0.03, 0.04, 0.10)), (1, (0.10, 0.10, 0.20))])
+    else:
+        S.vgrad(ctx, cam.W, cam.H, [(0, (0.70, 0.84, 0.96)), (1, (0.92, 0.95, 0.97))])
     off = (t * 9.0) % 12.0
+    rng = np.random.default_rng(8)
     for side in (-1, 1):
         xs = side * 6.0
         for k in range(-2, 8):
             z = k * 12.0 - off
-            S.tree(ctx, cam, xs + side * 2.0, z, 5.0, 1.8, seed=k + 2 + (10 if side > 0 else 0))
-            S.box(ctx, cam, xs + side * 6, xs + side * 12, 0, 5.0, z + 4, z + 10, (0.86, 0.82, 0.74), lw=1.0)
-    S.poly(ctx, cam, [v(-40, -0.6, -20), v(40, -0.6, -20), v(40, -0.6, 60), v(-40, -0.6, 60)], GRASS, None, 0)
+            if night or city:
+                hh = 6 + (k * 7 + (3 if side > 0 else 0)) % 9
+                S.box(ctx, cam, xs + side * 4, xs + side * 12, 0, hh, z + 1, z + 10,
+                      (0.10, 0.11, 0.18) if night else (0.70, 0.72, 0.76), lw=1.0)
+                for yy in np.arange(1.2, hh - 1, 2.2):
+                    for zz in np.arange(z + 1.6, z + 9.5, 1.8):
+                        if night and rng.random() < 0.45:
+                            S.poly(ctx, cam, [v(xs + side * 4 - side * 0.02, yy, zz), v(xs + side * 4 - side * 0.02, yy, zz + 0.9),
+                                              v(xs + side * 4 - side * 0.02, yy + 1.0, zz + 0.9),
+                                              v(xs + side * 4 - side * 0.02, yy + 1.0, zz)], (1.0, 0.84, 0.5), None, 0)
+                lamp = v(xs + side * 1.0, 4.0, z + 6)
+                if night and cam.depth(lamp) > 0.5:
+                    px, py = cam.px(lamp)
+                    S.glow(ctx, px, py, 1.6 * cam.scale(lamp), (1.0, 0.75, 0.4), 0.6)
+            else:
+                S.tree(ctx, cam, xs + side * 2.0, z, 5.0, 1.8, seed=k + 2 + (10 if side > 0 else 0))
+                S.box(ctx, cam, xs + side * 6, xs + side * 12, 0, 5.0, z + 4, z + 10, (0.86, 0.82, 0.74), lw=1.0)
+    S.poly(ctx, cam, [v(-40, -0.6, -20), v(40, -0.6, -20), v(40, -0.6, 60), v(-40, -0.6, 60)],
+           (0.12, 0.12, 0.15) if night else GRASS, None, 0)
     yel = (0.98, 0.78, 0.20)
     wall = (0.88, 0.86, 0.80)
     z0, z1, hh = -1.0, 9.0, 2.15
@@ -825,3 +845,253 @@ def station(ctx, cam, train_dz=0.0, train=True, people=None):
     for zz in (4.0, 12.0, 20.0):
         S.box(ctx, cam, 2.2, 2.6, 0.42, 0.48, zz, zz + 1.6, (0.55, 0.40, 0.28), lw=1.0)
         S.box(ctx, cam, 2.55, 2.62, 0.48, 0.90, zz, zz + 1.6, (0.55, 0.40, 0.28), lw=1.0)
+
+
+# ================================================================ cap. 3 · cenários
+def clock_face(ctx, cam, c, n, up, r, t_hours, col=(0.97, 0.97, 0.95), rim=(0.25, 0.25, 0.28)):
+    """Relógio de parede (centro c, normal n): ponteiros pela hora t_hours (0..24, contínuo)."""
+    c, n, up = np.asarray(c, float), r3d.norm(n), r3d.norm(up)
+    rt = r3d.norm(np.cross(up, n))
+    pts = [c + (rt * math.cos(a) + up * math.sin(a)) * r for a in np.linspace(0, 2 * PI, 33)[:-1]]
+    if float(np.dot(cam.pos - c, n)) <= 0:
+        return
+    S.poly(ctx, cam, [c + (q - c) * 1.12 for q in pts], rim, LINE, 1.4)
+    S.poly(ctx, cam, pts, col, LINE, 1.0)
+    for k in range(12):
+        a = PI / 2 - k * PI / 6
+        d = rt * math.cos(a) + up * math.sin(a)
+        S.seg(ctx, cam, c + d * r * 0.80, c + d * r * 0.92, LINE, 1.6)
+    for frac, L_, w in ((t_hours % 12 / 12, 0.50, 4.0), ((t_hours * 60) % 60 / 60, 0.78, 2.6)):
+        a = PI / 2 - frac * 2 * PI
+        S.seg(ctx, cam, c, c + (rt * math.cos(a) + up * math.sin(a)) * r * L_, LINE, w)
+
+
+def alarm_clock(ctx, cam, x, y, z, ring=0.0, t=0.0):
+    """Despertador na mesa de cabeceira, com o mostrador 6:00 e tremor quando toca."""
+    sh = 0.006 * ring * math.sin(t * 90)
+    c = v(x + sh, y + 0.08, z)
+    S.box(ctx, cam, x - 0.09 + sh, x + 0.09 + sh, y, y + 0.16, z - 0.05, z + 0.05, (0.85, 0.20, 0.18), lw=1.2)
+    S.poly(ctx, cam, [v(x - 0.07 + sh, y + 0.03, z - 0.052), v(x + 0.07 + sh, y + 0.03, z - 0.052),
+                      v(x + 0.07 + sh, y + 0.13, z - 0.052), v(x - 0.07 + sh, y + 0.13, z - 0.052)], (0.08, 0.08, 0.09),
+           LINE, 1.0)
+    S.text3(ctx, cam, "6:00", v(x - 0.055 + sh, y + 0.115, z - 0.054), v(1, 0, 0), v(0, -1, 0), 0.07,
+            (0.35, 1.0, 0.45))
+    if ring > 0:
+        px, py = cam.px(c + v(0, 0.12, 0))
+        s = 0.12 * cam.scale(c)
+        ctx.set_line_cap(cairo.LINE_CAP_ROUND)
+        for k, ang in enumerate((-0.9, -0.45, 0.45, 0.9)):
+            ctx.move_to(px + math.sin(ang) * s * 0.9, py - math.cos(ang) * s * 0.6)
+            ctx.line_to(px + math.sin(ang) * s * 1.4, py - math.cos(ang) * s * 1.0)
+        ctx.set_source_rgba(*LINE, ring)
+        ctx.set_line_width(max(2, s * 0.10))
+        ctx.stroke()
+
+
+def dorm(ctx, cam, dawn=0.0, night=False, under=None, extra=None):
+    """Quarto da residência do Ethan: cama à esquerda, mesa de cabeceira, secretária com candeeiro, janela."""
+    wall, floor = (0.80, 0.85, 0.92), (0.62, 0.50, 0.40)
+    S.room(ctx, cam, -2.2, 2.2, -2.5, 2.4, 2.6, wall, floor, skirting=(0.95, 0.95, 0.93))
+    S.planks(ctx, cam, -2.2, 2.2, -2.5, 2.4, step=0.18, a=0.15)
+
+    def view(c):
+        if night:
+            S.vgrad(c, cam.W, cam.H, [(0, (0.03, 0.05, 0.14)), (1, (0.10, 0.12, 0.26))])
+            S.city(c, cam, 30, -40, 40, seed=91, col=(0.08, 0.10, 0.18), lit=0.4, win=(1.0, 0.85, 0.5),
+                   wcol=(0.06, 0.07, 0.13), hmin=4, hmax=18)
+        else:
+            S.vgrad(c, cam.W, cam.H, [(0, S.mix((0.10, 0.12, 0.28), (0.55, 0.65, 0.88), dawn)),
+                                      (1, S.mix((0.30, 0.22, 0.32), (1.0, 0.78, 0.55), dawn))])
+            S.city(c, cam, 30, -40, 40, seed=91, col=S.mix((0.15, 0.15, 0.22), (0.60, 0.62, 0.72), dawn),
+                   hmin=4, hmax=18)
+    S.window(ctx, cam, ("z", 2.4), -0.6, 0.6, 1.0, 2.1, view, mullions=(1, 0))
+    for u0, u1 in ((-0.95, -0.66), (0.66, 0.95)):
+        S.poly(ctx, cam, S.wall_rect(("z", 2.4), u0, u1, 0.9, 2.3, 0.03), (0.20, 0.36, 0.66), LINE, 1.3)
+    S.poster(ctx, cam, ("z", 2.4), 1.25, 1.95, 1.35, 2.15, (0.96, 0.95, 0.90))      # cartaz de anatomia
+    S.shelf(ctx, cam, 1.3, 2.2, 1.55, 1.2, 2.1)
+    S.books(ctx, cam, 1.65, 1.55, 1.6, n=4, seed=17, w=0.22)
+    S.bed(ctx, cam, -2.2, -1.25, -0.6, 2.35, blanket=(0.45, 0.58, 0.82))
+    S.box(ctx, cam, -1.2, -0.75, 0, 0.55, 1.7, 2.3, S.WOOD_L, lw=1.4)                 # mesa de cabeceira
+    if under:
+        under(ctx)
+    S.desk(ctx, cam, 1.35, 2.2, 0.0, 1.2, col=S.WOOD_L)
+    if extra:
+        extra(ctx)
+
+
+def warehouse(ctx, cam, night=True, door_open=0.0):
+    """Armazém: estantes altas com caixas, chão de betão com faixas amarelas, luzes industriais."""
+    wall, floor = (0.55, 0.57, 0.60), (0.52, 0.52, 0.50)
+    S.room(ctx, cam, -6.0, 6.0, -6.0, 12.0, 6.0, wall, floor, ceil=(0.40, 0.42, 0.45))
+    S.tiles(ctx, cam, -6, 6, -6, 12, step=2.0, a=0.06)
+    for x in (-2.0, 2.0):
+        S.poly(ctx, cam, [v(x - 0.06, 0.003, -6), v(x + 0.06, 0.003, -6), v(x + 0.06, 0.003, 12), v(x - 0.06, 0.003, 12)],
+               (0.95, 0.80, 0.18), None, 0)
+    rng = np.random.default_rng(5)
+    for xr in (-5.2, 3.2):
+        for zr in (0.0, 4.5):
+            x0, x1, z0, z1 = xr, xr + 2.0, zr, zr + 4.0
+            for y in (0.0, 1.4, 2.8, 4.2):
+                S.box(ctx, cam, x0, x1, y, y + 0.08, z0, z1, (0.85, 0.45, 0.15), lw=1.0)
+            for (a, b) in ((x0, z0), (x1 - 0.08, z0), (x0, z1 - 0.08), (x1 - 0.08, z1 - 0.08)):
+                S.box(ctx, cam, a, a + 0.08, 0, 5.0, b, b + 0.08, (0.20, 0.36, 0.62), lw=1.0)
+            for y in (0.08, 1.48, 2.88, 4.28):
+                zz = z0 + 0.1
+                while zz < z1 - 0.6:
+                    w = rng.uniform(0.5, 0.9)
+                    hb = rng.uniform(0.5, 1.1)
+                    S.box(ctx, cam, x0 + 0.15, x1 - 0.15, y, y + hb, zz, zz + w, (0.76, 0.60, 0.40), lw=1.0)
+                    zz += w + 0.08
+    for z in (0.0, 5.0, 10.0):                      # luzes industriais
+        for x in (-2.0, 2.0):
+            p = v(x, 5.6, z)
+            S.box(ctx, cam, x - 0.4, x + 0.4, 5.55, 5.7, z - 0.2, z + 0.2, (0.30, 0.30, 0.33), lw=1.0)
+            px, py = cam.px(p + v(0, -0.1, 0))
+            if cam.depth(p) > 0.5:
+                S.glow(ctx, px, py, 3.0 * cam.scale(p), (1.0, 0.92, 0.75), 0.35)
+    # portão de enrolar ao fundo (aberto mostra a madrugada)
+    S.poly(ctx, cam, S.wall_rect(("z", 12.0), -1.6, 1.6, 0, 3.2, 0.01), (0.80, 0.62, 0.48) if door_open > 0 else
+           (0.40, 0.42, 0.46), LINE, 1.6)
+    if door_open < 1:
+        S.poly(ctx, cam, S.wall_rect(("z", 12.0), -1.6, 1.6, 3.2 * door_open, 3.2, 0.02), (0.46, 0.48, 0.52),
+               LINE, 1.4)
+        for y in np.arange(3.2 * door_open + 0.15, 3.2, 0.15):
+            S.seg(ctx, cam, v(-1.6, y, 11.97), v(1.6, y, 11.97), S.mul((0.46, 0.48, 0.52), 0.8), 1.0)
+
+
+def cardboard(ctx, cam, c, yaw, size=(0.25, 0.20, 0.22)):
+    r, u, f = S.rot_y(yaw)
+    S.obox(ctx, cam, np.asarray(c, float), (r, u, f), size, (0.76, 0.60, 0.40))
+    S.seg(ctx, cam, np.asarray(c, float) + u * size[1] - r * size[0], np.asarray(c, float) + u * size[1] + r * size[0],
+          (0.88, 0.80, 0.55), 3)
+
+
+def lecture_hall(ctx, cam, slide=None):
+    """Anfiteatro: filas em degrau a subir para trás (+z), quadro/ecrã à frente (z = -1) com o diapositivo."""
+    wall, floor = (0.86, 0.84, 0.80), (0.55, 0.42, 0.32)
+    S.room(ctx, cam, -7.0, 7.0, -2.0, 12.0, 7.0, wall, floor, ceil=(0.92, 0.91, 0.88))
+    # ecrã de projeção
+    S.poly(ctx, cam, [v(-2.6, 1.4, -1.98), v(2.6, 1.4, -1.98), v(2.6, 4.4, -1.98), v(-2.6, 4.4, -1.98)][::-1],
+           (0.97, 0.97, 0.98), LINE, 1.8)
+    if slide:
+        slide(ctx)
+    for i in range(7):                              # degraus com bancadas
+        z0 = 1.0 + i * 1.3
+        y = i * 0.40
+        S.box(ctx, cam, -6.8, 6.8, 0, y, z0, 12.0, S.mul(floor, 1.0 - 0.02 * i), lw=1.2)
+        S.box(ctx, cam, -6.2, 6.2, y + 0.70, y + 0.76, z0 - 0.05, z0 + 0.40, S.WOOD, lw=1.2)
+        S.box(ctx, cam, -6.2, 6.2, y, y + 0.70, z0 + 0.32, z0 + 0.40, S.mul(S.WOOD, 0.85), lw=1.0)
+
+
+def skeleton_slide(ctx, cam, t=0.0):
+    """Diapositivo: esqueleto ao centro e o número de ossos (206)."""
+    S.skeleton(ctx, cam, v(-1.2, 1.55, -1.95), yaw=0.0, s=0.78)
+    S.text3(ctx, cam, "206", v(0.9, 3.45, -1.96), v(-1, 0, 0), v(0, -1, 0), 0.8, (0.20, 0.36, 0.66))  # centrado
+    S.text3(ctx, cam, "BONES", v(0.9, 2.55, -1.96), v(-1, 0, 0), v(0, -1, 0), 0.36, (0.30, 0.30, 0.34))
+
+
+def cafe(ctx, cam):
+    """Esplanada no campus ao fim da tarde: relva, árvores, edifício de tijolo, mesa redonda e cadeiras."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.98, 0.70, 0.48)), (0.6, (0.98, 0.84, 0.66)), (1, (0.92, 0.90, 0.84))])
+    S.poly(ctx, cam, [v(-40, 0, -20), v(40, 0, -20), v(40, 0, 60), v(-40, 0, 60)], GRASS, LINE, 1.0)
+    S.poly(ctx, cam, [v(-5, 0.003, -20), v(5, 0.003, -20), v(5, 0.003, 60), v(-5, 0.003, 60)], PAVE, LINE, 1.0)
+    S.tiles(ctx, cam, -5, 5, -6, 20, step=1.0, a=0.08)
+    S.box(ctx, cam, -16, 16, 0, 9, 14, 22, BRICK, lw=1.6)
+    for row in (1.5, 4.5):
+        for u in np.arange(-15, 15, 2.4):
+            S.frame_rect(ctx, cam, ("z", 14), u, u + 1.3, row, row + 2.0, (0.95, 0.94, 0.90), (0.98, 0.84, 0.56), t=0.07)
+    for x in (-9, -6, 7, 10):
+        S.tree(ctx, cam, x, 9, 5.5, 2.0, col=(0.48, 0.58, 0.28), seed=x + 100)
+
+
+def round_table(ctx, cam, x, z, r=0.45, h=0.74, col=(0.92, 0.92, 0.90)):
+    S.box(ctx, cam, x - 0.03, x + 0.03, 0, h, z - 0.03, z + 0.03, (0.30, 0.30, 0.32), lw=1.0)
+    pts = [v(x + math.cos(a) * r, h, z + math.sin(a) * r) for a in np.linspace(0, 2 * PI, 25)[:-1]]
+    S.poly(ctx, cam, [p + v(0, -0.04, 0) for p in pts], S.mul(col, 0.8), LINE, 1.2)
+    S.poly(ctx, cam, pts, col, LINE, 1.2)
+
+
+def cup(ctx, cam, x, y, z, col=(0.98, 0.98, 0.97)):
+    S.box(ctx, cam, x - 0.04, x + 0.04, y, y + 0.10, z - 0.04, z + 0.04, col, lw=1.0)
+
+
+def ryan_room(ctx, cam, under=None, extra=None):
+    """Quarto do Ryan à noite: escuro, só a luz do portátil; parede com post-its."""
+    wall, floor = (0.46, 0.42, 0.40), (0.40, 0.32, 0.26)
+    S.room(ctx, cam, -2.2, 2.2, -2.5, 2.4, 2.6, wall, floor)
+
+    def view(c):
+        S.vgrad(c, cam.W, cam.H, [(0, (0.03, 0.04, 0.10)), (1, (0.08, 0.09, 0.18))])
+        S.city(c, cam, 30, -40, 40, seed=93, col=(0.07, 0.08, 0.14), lit=0.35, win=(1.0, 0.85, 0.5),
+               wcol=(0.05, 0.06, 0.11), hmin=4, hmax=18)
+    S.window(ctx, cam, ("z", 2.4), -1.8, -0.8, 1.1, 2.1, view, mullions=(1, 0))
+    rng = np.random.default_rng(3)
+    for k in range(9):                              # post-its na parede por cima da secretária
+        u, y = 0.3 + rng.uniform(0, 1.4), 1.25 + rng.uniform(0, 0.7)
+        S.poly(ctx, cam, S.wall_rect(("z", 2.4), u, u + 0.12, y, y + 0.12, 0.012),
+               [(1.0, 0.86, 0.30), (0.98, 0.60, 0.55), (0.62, 0.88, 0.62)][k % 3], LINE, 0.8)
+    if under:
+        under(ctx)
+    S.desk(ctx, cam, 0.2, 1.9, 1.55, 2.35, col=S.WOOD)
+    if extra:
+        extra(ctx)
+
+
+def screen_text(cam, lines, upto):
+    """Conteúdo do ecrã do portátil: pesquisas escritas letra a letra (upto = n.º de letras visíveis)."""
+    def content(ctx, ins):
+        p0, p1, p2, p3 = ins                         # cantos do ecrã (base esq., base dir., topo dir., topo esq.)
+        ex = (p1 - p0)
+        ey = (p0 - p3)
+        n = upto
+        for i, ln in enumerate(lines):
+            if n <= 0:
+                break
+            txt = ln[:int(n)]
+            n -= len(ln)
+            hgt = min(float(np.linalg.norm(ey)) * 0.10, float(np.linalg.norm(ex)) * 0.86 / (0.62 * max(len(ln), 1)))
+            # o texto do motor é centrado na origem: alinhar à esquerda pela largura estimada do que já foi escrito
+            o = p3 + ex * 0.07 + r3d.norm(ex) * (len(txt) * hgt * 0.62 / 2) + ey * (0.18 + 0.20 * i)
+            S.text3(ctx, cam, txt, o, r3d.norm(ex), r3d.norm(ey), hgt, (0.15, 0.22, 0.40),
+                    font="Inter Display SemiBold", spacing=0.0)
+    return content
+
+
+def waiting_room(ctx, cam):
+    """Sala de espera da clínica: paredes verdes pálidas, filas de cadeiras de plástico, balcão, relógio."""
+    wall, floor = (0.80, 0.86, 0.80), (0.70, 0.72, 0.70)
+    S.room(ctx, cam, -6.0, 6.0, -4.0, 6.0, 3.0, wall, floor, ceil=(0.92, 0.94, 0.92))
+    S.tiles(ctx, cam, -6, 6, -4, 6, step=0.6, a=0.10)
+    S.poly(ctx, cam, S.wall_rect(("z", 6.0), -6.0, 6.0, 1.0, 1.08, 0.006), (0.36, 0.56, 0.48), LINE, 1.0)
+    S.box(ctx, cam, 2.6, 5.8, 0, 1.10, 4.6, 5.6, (0.84, 0.82, 0.78), lw=1.4)         # balcão
+    S.door(ctx, cam, ("z", 6.0), -1.0, 0.0, h=2.1, col=(0.70, 0.74, 0.72), window=(0.80, 0.88, 0.92))
+    S.text3(ctx, cam, "CLINIC", v(3.3, 2.35, 5.98), v(1, 0, 0), v(0, -1, 0), 0.30, (0.30, 0.48, 0.44))
+
+
+def plastic_chairs(ctx, cam, x0, z, n, yaw=PI, col=(0.30, 0.52, 0.70), skip=()):
+    for i in range(n):
+        if i in skip:
+            continue
+        S.chair(ctx, cam, x0 + i * 0.55, z, yaw, col=col)
+
+
+def doctor_office(ctx, cam):
+    wall, floor = (0.90, 0.93, 0.93), (0.72, 0.74, 0.76)
+    S.room(ctx, cam, -2.5, 2.5, -2.5, 2.5, 2.8, wall, floor, ceil=(0.96, 0.97, 0.97))
+    S.tiles(ctx, cam, -2.5, 2.5, -2.5, 2.5, step=0.5, a=0.10)
+    S.exam_table(ctx, cam, 1.0, 2.4, 1.0, 2.3)
+    S.desk(ctx, cam, -1.2, 0.4, 1.3, 2.1, col=(0.92, 0.92, 0.90))
+
+
+def dawn_city(ctx, cam, k=0.5):
+    """A cidade de madrugada, vista de cima (céu de azul-noite a laranja)."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, S.mix((0.05, 0.07, 0.18), (0.40, 0.50, 0.78), k)),
+                                (0.55, S.mix((0.20, 0.16, 0.30), (0.98, 0.66, 0.46), k)),
+                                (1, S.mix((0.25, 0.18, 0.25), (1.0, 0.85, 0.62), k))])
+    base = -18.0
+    S.poly(ctx, cam, [v(-2500, base, 4), v(2500, base, 4), v(2500, base, 2500), v(-2500, base, 2500)],
+           S.mix((0.06, 0.06, 0.09), (0.30, 0.28, 0.32), k), None, 0)
+    for z, sd, hmin, hmax, dep in ((340, 71, -10, 30, 120), (120, 72, -6, 12, 150), (70, 73, -14, -5, 50)):
+        S.city(ctx, cam, z, -500 if z > 300 else -260, 500 if z > 300 else 260, seed=sd,
+               col=S.mix((0.10, 0.11, 0.18), (0.48, 0.46, 0.52), k), hmin=hmin, hmax=hmax, lit=0.35 * (1 - k),
+               win=(1.0, 0.82, 0.48), wcol=S.mix((0.07, 0.08, 0.13), (0.40, 0.40, 0.46), k), depth=dep, base=base)

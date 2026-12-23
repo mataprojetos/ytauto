@@ -18,7 +18,7 @@ import numpy as np
 
 import lf_core as C
 
-CAP_AT = {0: 0.0, 1: 13.0, 2: 63.0}          # início de cada capítulo no vídeo completo (para os tempos da folha)
+CAP_AT = {0: 0.0, 1: 13.0, 2: 63.0, 3: 121.0}          # início de cada capítulo no vídeo completo (para os tempos da folha)
 
 
 def chapter(n):
