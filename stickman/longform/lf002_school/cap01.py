@@ -83,24 +83,25 @@ def seated_edge(x, z, yaw=0.0, lean=0.10, head=0.10, head_yaw=0.0, seat=0.62):
 
 # ================================================================ 1.1 · a rua (0–5.2): ETHAN à porta, RYAN à cerca, geral
 E_DOOR = ((L.ETHAN_HOUSE[0] + L.ETHAN_HOUSE[1]) / 2, L.ETHAN_HOUSE[2] - 0.6)
-WALK11 = Walk([(0.0, E_DOOR[0], E_DOOR[1]), (0.9, E_DOOR[0], -1.9), (5.2, -1.05, -1.72)],
-              [(0.0, PI), (0.8, PI + 0.3), (1.8, PI / 2 + 0.1), (5.2, PI / 2)], stride=0.62, t_start=0.0,
+# já a andar no frame 0, logo à saída dos degraus do alpendre (os degraus acabam em z = -1.2)
+WALK11 = Walk([(-0.6, E_DOOR[0], -1.30), (0.6, E_DOOR[0], -2.0), (5.2, -1.05, -1.72)],
+              [(-0.6, PI), (0.5, PI + 0.3), (1.6, PI / 2 + 0.1), (5.2, PI / 2)], stride=0.62, t_start=-0.6,
               t_stop=5.2)
 CAM11A = CamTrack([(0.0, v(E_DOOR[0] + 2.2, 1.45, -6.2), v(E_DOOR[0] + 0.2, 1.05, -1.4), 34.0),
                    (2.1, v(E_DOOR[0] + 2.6, 1.40, -5.8), v(E_DOOR[0] + 0.9, 1.00, -1.8), 34.0)])
-CAM11B = CamTrack([(2.1, v(0.35, 1.35, -6.4), v(1.25, 0.95, -1.45), 30.0),
-                   (3.6, v(0.40, 1.35, -6.1), v(1.25, 0.97, -1.45), 29.0)])
+CAM11B = CamTrack([(2.1, v(1.9, 1.35, -6.3), v(0.95, 0.98, -1.45), 30.0),
+                   (3.6, v(1.9, 1.35, -6.0), v(0.95, 1.00, -1.45), 29.0)])
 CAM11 = CamTrack([(3.6, v(8.5, 5.2, -21.0), v(-1.0, 2.0, 0.5), 42.0),
                   (5.2, v(7.4, 3.9, -17.5), v(-0.8, 1.4, -0.5), 40.0)])
 
 
 def ryan_wait_pose(t):
-    q = stand(1.10, -1.50, -PI / 2 - 0.35, hip=HIP, lean=0.02, head=0.06)
+    q = stand(1.10, -1.50, PI + 0.55, hip=HIP, lean=0.02, head=0.06)
     wave = ramp(t, 2.3, 2.6) * (1 - ramp(t, 4.4, 4.9))
     if wave > 0:
         f, r = r3d.basis(q["yaw"])
         top = shoulder(q, "R") + v(0, 0.46, 0) + r * 0.16 + f * 0.10 + r * 0.09 * math.sin(2 * PI * 2.0 * t)
-        q["handR"] = hang(q, "R") * (1 - wave) + top * wave
+        q["handR"] = swing(q, "R", hang(q, "R"), top, wave, ctrl=0.45)   # sobe pela frente (cotovelo sem saltos)
     return q
 
 
@@ -146,13 +147,91 @@ CAM12 = CamTrack([(5.2, v(3.4, 1.05, -3.9), v(0.0, 0.55, -1.70), 40.0),
 HZ = (L.HOLE[0] + L.HOLE[1]) / 2
 
 
+CRAWL_D = 0.46                         # avanço por ciclo de gatinhar (m)
+CRAWL_X0, CRAWL_X1, CRAWL_T0, CRAWL_T1 = -1.10, 0.66, 5.30, 8.20
+
+
+def crawl_planted(x, z, s, head=-0.70):
+    """De gatas a avançar em +x com mãos e joelhos ASSENTES no chão (cada apoio fica parado enquanto o corpo
+    passa por cima e salta para o apoio seguinte): mão direita com joelho esquerdo e vice-versa."""
+    yaw = PI / 2
+    f, r = r3d.basis(yaw)
+    pel = v(x, 0.42, z)
+    q = dict(pel=pel, yaw=yaw, lean=1.28, roll=0.0, head=head, head_yaw=0.0)
+    for side, sg, ph_h, ph_k in (("R", 1, 0.0, 0.5), ("L", -1, 0.5, 0.0)):
+        for kind, ph, off, y0 in (("hand", ph_h, 0.46, 0.04), ("foot", ph_k, -0.36, 0.09)):
+            m = s + ph
+            n = math.floor(m)
+            u = m - n
+            base = lambda k: CRAWL_X0 + CRAWL_D * (k - ph + 0.325) + off
+            if u < 0.65:
+                bx, lift = base(n), 0.0
+            else:
+                w = ease((u - 0.65) / 0.35)
+                bx, lift = base(n) + (base(n + 1) - base(n)) * w, math.sin(PI * w) * 0.06
+            q[kind + side] = v(bx, y0 + lift, z) + r * ((0.16 if kind == "hand" else 0.11) * sg)
+        q["knee_t" + side] = v(x + 0.05, 0.0, z) + r * (0.11 * sg)
+    return q
+
+
+def crawl_at(t):
+    x = CRAWL_X0 + (CRAWL_X1 - CRAWL_X0) * clamp((t - CRAWL_T0) / (CRAWL_T1 - CRAWL_T0))
+    return crawl_planted(x, HZ, (x - CRAWL_X0) / CRAWL_D)
+
+
+def _kneel_up():
+    q = dict(pel=v(0.86, 0.40, HZ), yaw=PI / 2 + 0.2, lean=0.30, roll=0.0, head=-0.25, head_yaw=0.0)
+    q["footL"] = v(0.50, 0.08, HZ - 0.10)
+    q["knee_tL"] = v(0.86, 0.0, HZ - 0.10)
+    q["footR"] = v(1.12, 0.07, HZ + 0.16)
+    q["knee_tR"] = v(1.20, 0.6, HZ + 0.16)
+    q["handL"] = v(1.05, 0.40, HZ + 0.12)
+    q["handR"] = v(1.05, 0.60, HZ + 0.05)
+    return q
+
+
+E_STAND = stand(1.00, HZ + 0.02, PI / 2 + 0.35, hip=HIP, lean=0.03, head=-0.10)
+R_CROUCH = crouch(1.82, HZ + 0.35, -PI / 2 - 0.35, head=0.10, lean=0.80, low=1.0)
+R_STAND = stand(1.84, HZ + 0.32, -PI / 2 - 0.45, hip=HIP, lean=0.05, head=0.05)
+E_TRACK = PoseTrack([(CRAWL_T1, crawl_at(CRAWL_T1)), (8.65, _kneel_up()), (9.20, E_STAND)])
+R_TRACK = PoseTrack([(8.15, R_CROUCH), (8.95, R_STAND)])
+E_RUN = Walk([(9.25, 1.00, HZ + 0.02), (9.7, 1.05, HZ + 0.5), (11.8, 0.85, 3.3)],
+             [(9.25, PI / 2 + 0.35), (9.6, 0.15), (11.8, 0.0)], stride=0.80, t_start=9.25)
+R_RUN = Walk([(9.15, 1.84, HZ + 0.32), (9.6, 1.84, HZ + 0.8), (11.8, 1.80, 3.6)],
+             [(9.15, -PI / 2 - 0.45), (9.45, 0.0), (11.8, 0.0)], stride=0.80, t_start=9.15)
+
+
+def hold_point(t):
+    """Mãos dadas: do chão (o Ryan agarra a mão do Ethan) até à altura do peito enquanto se levantam."""
+    a = R_CROUCH["pel"] + r3d.basis(R_CROUCH["yaw"])[0] * 0.50 + v(0, -0.10, 0)
+    b = v(1.42, 0.92, HZ + 0.20)
+    return a + (b - a) * ramp(t, 8.2, 9.0)
+
+
 def ethan12(t):
-    """De gatas pelo buraco (5.4–8.2), levanta-se puxado pelo Ryan (8.2–9.4), corre para o quintal (9.6–)."""
-    if t < 8.2:
-        k = (t - 5.3) / (8.2 - 5.3)
-        x = -1.1 + (0.80 - -1.1) * k
-        return crawl(x, HZ, PI / 2, (t - 5.3) * 1.3)
-    return None
+    """De gatas pelo buraco (5.3–8.2), levanta-se puxado pelo Ryan (8.2–9.2), corre para o quintal (9.25–)."""
+    if t < CRAWL_T1:
+        q = crawl_at(t)
+        k = ramp(t, 7.75, 8.15)                     # a mão direita sobe para a do Ryan
+        if k > 0:
+            q["handR"] = q["handR"] + (hold_point(t) - q["handR"]) * k
+        return q
+    if t < 9.25:
+        q = E_TRACK(t)
+        rel = ramp(t, 9.0, 9.25)
+        q["handR"] = hold_point(t) + (q["handR"] - hold_point(t)) * rel
+        return q
+    return walk_pose(E_RUN, t, AGE, amp=0.34, lean=0.12)
+
+
+def ryan12(t):
+    q = R_TRACK(t) if t < 9.15 else walk_pose(R_RUN, t, AGE, amp=0.34, lean=0.12)
+    if t < 9.15:
+        k = ramp(t, 7.2, 7.8) * (1 - ramp(t, 9.0, 9.15))
+        q["handR"] = q["handR"] + (hold_point(t) - q["handR"]) * k
+    elif t < 9.4:
+        q = pmix(R_STAND, q, ramp(t, 9.15, 9.4))
+    return q
 
 
 def shot12(t):
@@ -160,21 +239,20 @@ def shot12(t):
     s, ctx = new_surface()
     L.street_day(ctx, cam, t)
     qe = ethan12(t)
-    # Ryan agachado à espera, depois estende a mão
-    qr = crouch(1.60, HZ + 0.35, -PI / 2 - 0.35, head=0.10, lean=0.80, low=1.0)
-    if t > 7.2:
-        k = ramp(t, 7.2, 7.8)
-        f, r = r3d.basis(qr["yaw"])
-        qr["handR"] = qr["handR"] + (qr["pel"] + f * 0.55 + v(0, -0.05, 0) - qr["handR"]) * k
-    if qe is not None and qe["pel"][0] < -0.20:      # a cabeça ainda do lado de lá
+    qr = ryan12(t)
+    if t > 9.25 and t < 9.5:
+        qe = pmix(E_STAND, qe, ramp(t, 9.25, 9.5))
+    head_x = qe["pel"][0] + (0.45 if t < CRAWL_T1 else 0.0)
+    if head_x < 0.0:                                 # a cabeça ainda do lado de lá da cerca
         fig(ctx, cam, "ethan", qe, ETHAN_16, AGE)
         L.fence(ctx, cam)
+        people = [("ryan", qr, RYAN_16)]
     else:
         L.fence(ctx, cam)
-        if qe is not None:
-            fig(ctx, cam, "ethan", qe, ETHAN_16, AGE)
-    shadow_at(ctx, cam, qr["pel"][0], qr["pel"][2], 0.30, 0.25)
-    fig(ctx, cam, "ryan", qr, RYAN_16, AGE)
+        people = [("ethan", qe, ETHAN_16), ("ryan", qr, RYAN_16)]
+    for name, q, o in sorted(people, key=lambda p: -cam.depth(p[1]["pel"])):
+        shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.30, 0.25)
+        fig(ctx, cam, name, q, o, AGE)
     day_grade(ctx)
     return s
 
@@ -295,6 +373,10 @@ def shot15(t):
         shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.28, 0.25)
         fig(ctx, cam, name, q, o, AGE, eyes="sleep" if (name == "ethan" and t > T_RIM + 0.2) else "open")
     b = ball15(t)
+    if b is None:                                   # antes do lançamento: a bola nas mãos do Ryan
+        qr = ryan15(t)
+        f, _ = r3d.basis(qr["yaw"])
+        b = (np.asarray(qr["handL"]) + np.asarray(qr["handR"])) / 2 + f * 0.10
     if b is not None:
         L.shop_back(ctx, cam, ball=b) if False else _ball(ctx, cam, b)
     day_grade(ctx, 0.25, 0.30)

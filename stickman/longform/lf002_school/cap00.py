@@ -7,6 +7,7 @@
 O homem é o Ryan e o médico o Ethan, mas aqui não se diz nem se mostra (nada de nomes no canto).
 """
 from lf_core import *   # noqa: F401,F403
+import sets_lf as L
 
 DUR = 13.0
 VO_AT = None
@@ -51,13 +52,13 @@ def patient_pose(top, t):
         q["foot" + side] = v(-0.11 * sg, top + 0.07, 1.30)
         q["knee_t" + side] = v(-0.11 * sg, top + 0.40, 1.85)
     breath = 0.006 * math.sin(2 * PI * t / 4.2)
-    q["handR"] = v(-0.25, top + 0.18 + breath, 2.42)          # mãos pousadas em cima do cobertor
-    q["handL"] = v(0.25, top + 0.18 + breath, 2.42)
+    q["handR"] = v(-0.22, top + 0.10 + breath, 2.26)          # braços ao longo do corpo, debaixo do cobertor
+    q["handL"] = v(0.22, top + 0.10 + breath, 2.26)
     return q
 
 
-DOC_WALK = Walk([(6.6, DOOR_X - 0.6, 0.55), (7.4, DOOR_X + 0.4, 0.60), (9.4, -0.92, 2.30)],
-                [(6.6, PI / 2), (7.4, PI / 2 - 0.25), (8.8, PI / 2 - 0.10), (9.4, PI / 2 - 0.05)],
+DOC_WALK = Walk([(6.6, DOOR_X - 0.6, 0.55), (7.4, DOOR_X + 0.4, 0.60), (9.4, -0.92, 2.30), (10.4, -0.92, 2.30)],
+                [(6.6, PI / 2), (7.4, PI / 2 - 0.25), (8.8, PI / 2 - 0.10), (9.4, PI / 2 - 0.05), (10.4, PI / 2 - 0.05)],
                 stride=0.60, t_start=6.6, t_stop=9.4)
 
 
@@ -114,14 +115,14 @@ def hosp_night(cam, t, doc=True):
     S.box(ctx, cam, -0.30, 0.30, ytop - 0.10, ytop + 0.03, ztop - 0.28, ztop + 0.02, (0.97, 0.97, 0.98), lw=1.2)
     q = patient_pose(top, t)
     J = fig(ctx, cam, "ryan", q, PATIENT, eyes="closed")
-    S.box(ctx, cam, -0.47, 0.47, top - 0.02, top + 0.13, 1.02, 2.55, (0.50, 0.62, 0.74), lw=1.6)
-    tip = J["elbL"] * 0.3 + J["handL"] * 0.7
+    L.soft_blanket(ctx, cam, -0.44, 0.44, 1.05, 2.80, top + 0.02, h=0.15 + 0.004 * math.sin(2 * PI * t / 4.2),
+                   hump=lambda z: 0.05 * math.exp(-((z - 1.30) / 0.12) ** 2))     # os pés levantam o cobertor
+    tip = v(0.30, top + 0.16, 2.30)                  # o tubo do soro entra por baixo do cobertor
     ctx.move_to(*cam.px(bag_bottom))
     ctx.curve_to(*cam.px(bag_bottom + v(-0.1, -0.6, 0)), *cam.px(tip + v(0.3, 0.1, 0)), *cam.px(tip))
     ctx.set_source_rgba(0.75, 0.85, 0.92, 0.8)
     ctx.set_line_width(2.5)
     ctx.stroke()
-    fig(ctx, cam, "ryan", q, PATIENT, only="arms")
     # luz: noite azul, mancha verde do monitor, faixa quente da porta
     mx, my = cam.px(v(0.85, 1.60, 3.05))
     lights = [(mx, my, 520, (0.05, 0.22, 0.10), 1.0)]
@@ -139,10 +140,10 @@ def hosp_night(cam, t, doc=True):
     return surf
 
 
-CAM2 = CamTrack([(3.4, v(1.95, 1.45, -1.55), v(-0.10, 0.85, 2.3), 42.0),
-                 (6.6, v(1.75, 1.40, -1.05), v(-0.15, 0.85, 2.3), 42.0)])
-CAM3 = CamTrack([(6.6, v(1.60, 1.40, -0.95), v(-0.55, 0.95, 1.8), 46.0),
-                 (10.4, v(1.40, 1.38, -0.40), v(-0.55, 1.00, 2.0), 46.0)])
+CAM2 = CamTrack([(3.4, v(2.35, 1.95, 0.75), v(-0.05, 0.80, 2.45), 40.0),
+                 (6.6, v(2.05, 1.85, 1.20), v(-0.05, 0.82, 2.45), 40.0)])
+CAM3 = CamTrack([(6.6, v(2.25, 1.80, 0.45), v(-0.80, 0.95, 1.75), 46.0),
+                 (10.4, v(2.05, 1.75, 0.85), v(-0.70, 1.00, 2.05), 46.0)])
 
 
 def shot1(t):

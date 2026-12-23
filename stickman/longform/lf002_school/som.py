@@ -1,0 +1,189 @@
+"""LF002 · som por capítulo: voz Kokoro (crua, só convertida de 24 para 48 kHz) + ambiente de cada sítio por código,
+BAIXO e nada intrusivo. Sem música, sem respiração sintetizada, sem sons de telemóvel (regras dos longos).
+
+    audio = cap_audio(1)      # estéreo float32, 48 kHz, com a duração do capítulo
+"""
+import os
+import sys
+
+import numpy as np
+import soundfile as sf
+from scipy.signal import resample_poly
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+from lib import sfx   # noqa: E402
+
+SR = sfx.SR
+RNG = np.random.default_rng(2)
+
+
+def noise(dur, seed=None):
+    rng = RNG if seed is None else np.random.default_rng(seed)
+    return rng.standard_normal(int(round(dur * SR))).astype(np.float32)
+
+
+def env_between(n, a, b, fade=0.25):
+    """Envelope 0..1 entre a e b segundos (amostras de 0 a n), com fades."""
+    t = np.arange(n) / SR
+    return np.clip(np.minimum((t - a) / fade + 1, (b - t) / fade + 1), 0, 1).astype(np.float32) * \
+        ((t > a - fade) & (t < b + fade))
+
+
+def slow_lfo(n, rate, depth, seed):
+    rng = np.random.default_rng(seed)
+    t = np.arange(n) / SR
+    return (1 - depth + depth * (0.5 + 0.5 * np.sin(2 * np.pi * rate * t + rng.uniform(0, 6)))).astype(np.float32)
+
+
+# ---------------------------------------------------------------- camadas de ambiente (duração inteira)
+def room_tone(n):
+    return sfx._band(noise(n / SR), 50, 260, 2) * 0.8
+
+
+def hospital_hum(n):
+    t = np.arange(n) / SR
+    hum = (np.sin(2 * np.pi * 100 * t) * 0.25 + np.sin(2 * np.pi * 200 * t) * 0.08).astype(np.float32)
+    return hum * 0.25 + sfx._band(noise(n / SR), 80, 600, 2) * 0.6
+
+
+def wind(n, seed=3):
+    return sfx._band(noise(n / SR, seed), 150, 1200, 2) * slow_lfo(n, 0.11, 0.6, seed)
+
+
+def traffic_far(n, seed=4):
+    base = sfx._band(noise(n / SR, seed), 40, 350, 2) * slow_lfo(n, 0.05, 0.5, seed)
+    return base
+
+
+def crowd_far(n, seed=5):
+    """Murmúrio de vozes ao longe (alunos): ruído na banda da voz com modulação silábica, muito baixo."""
+    x = sfx._band(noise(n / SR, seed), 300, 1800, 2)
+    m = slow_lfo(n, 3.1, 0.5, seed) * slow_lfo(n, 4.7, 0.4, seed + 1) * slow_lfo(n, 0.3, 0.4, seed + 2)
+    return x * m
+
+
+def bus_engine(n):
+    t = np.arange(n) / SR
+    eng = (np.sin(2 * np.pi * 42 * t) + 0.5 * np.sin(2 * np.pi * 84 * t)).astype(np.float32) * 0.3
+    return eng + sfx._band(noise(n / SR), 60, 500, 2) * 0.9
+
+
+# ---------------------------------------------------------------- sons pontuais
+def beep(gain=1.0):
+    n = int(0.11 * SR)
+    t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * 980 * t) * np.minimum(1, t / 0.004) * np.minimum(1, (0.11 - t) / 0.01) * gain
+            ).astype(np.float32)
+
+
+def step(seed, soft=True):
+    """Passo leve (sapato/ténis): pancada grave curta + roçar."""
+    th = sfx.thud(0.14, 95 if soft else 120, seed=seed)
+    sc = sfx._band(noise(0.08, seed), 1500, 6000, 2) * sfx._env(int(0.08 * SR), 0.002, 0.02)
+    out = th.copy()
+    out[:len(sc)] += sc * 0.25
+    return out
+
+
+def grass_step(seed):
+    return sfx._band(noise(0.16, seed), 800, 5000, 2) * sfx._env(int(0.16 * SR), 0.01, 0.05)
+
+
+def door_latch():
+    click = sfx._band(noise(0.04), 1500, 7000, 2) * sfx._env(int(0.04 * SR), 0.0005, 0.008)
+    th = sfx.thud(0.25, 140, seed=11)
+    out = th * 0.6
+    out[:len(click)] += click
+    return out
+
+
+def door_swish(dur=0.9):
+    n = int(dur * SR)
+    return sfx._band(noise(dur), 200, 1500, 2) * np.sin(np.linspace(0, np.pi, n)).astype(np.float32) ** 2
+
+
+def ball_bounce(seed, hard=1.0):
+    th = sfx.thud(0.22, 150, seed=seed) * hard
+    return th
+
+
+def rim_clang():
+    n = int(0.9 * SR)
+    t = np.arange(n) / SR
+    tone = sum(np.sin(2 * np.pi * f * t) * a for f, a in ((620, 1.0), (1530, 0.5), (2710, 0.3)))
+    out = (tone * np.exp(-t / 0.22)).astype(np.float32) * 0.5
+    th = sfx.thud(0.2, 160, seed=8) * 0.6
+    out[:len(th)] += th
+    return out
+
+
+def steps_from_walk(mix, wk, t0, t1, gain_db, fn=step, age_offset=0.0):
+    """Um passo em cada contacto de pé (s atravessa n + 0,5) do trajeto `wk` entre t0 e t1."""
+    ts = np.arange(t0, t1, 1 / 200)
+    ss = np.array([wk.S(t) for t in ts])
+    k = 0
+    for i in range(1, len(ts)):
+        if np.floor(ss[i] - 0.5) > np.floor(ss[i - 1] - 0.5) and ss[i] - ss[i - 1] > 1e-4:
+            mix.add(fn(k + 31), ts[i], gain_db=gain_db + RNG.uniform(-2, 1), pan=RNG.uniform(-0.2, 0.2))
+            k += 1
+
+
+def add_voice(mix, cap, at):
+    p = os.path.join(HERE, "voz", f"cap{cap:02d}.wav")
+    a, sr = sf.read(p, dtype="float32")
+    a = resample_poly(a, SR // 1000 * 1, sr // 1000).astype(np.float32) if sr != SR else a
+    mix.add(a, at, gain_db=0.0)
+
+
+# ---------------------------------------------------------------- capítulos
+def cap00_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    # bip do monitor (o mesmo voltará no cap. 7)
+    tk = m.ECG_T0
+    while tk < 10.3:
+        mix.add(beep(), tk, gain_db=-19 if tk > 3.5 else -16)
+        tk += m.ECG_PER
+    mix.add(hospital_hum(n) * env_between(n, 3.2, 10.4, 0.5), 0.0, gain_db=-38)
+    mix.add(door_latch(), 5.62, gain_db=-28, pan=-0.5)
+    mix.add(door_swish(0.9), 5.65, gain_db=-34, pan=-0.5)
+    steps_from_walk(mix, m.DOC_WALK, 6.6, 9.5, -33)
+    return mix
+
+
+def cap01_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    street = (wind(n) * 0.6 + traffic_far(n) * 0.8) * env_between(n, 0.0, 11.6, 0.15)
+    mix.add(street, 0.0, gain_db=-34)
+    steps_from_walk(mix, m.WALK11, 0.0, 5.2, -36, fn=grass_step)
+    for k, tt in enumerate(np.arange(5.45, 8.2, 0.55)):          # mãos e joelhos na erva
+        mix.add(grass_step(60 + k), tt, gain_db=-38)
+    steps_from_walk(mix, m.E_RUN, 9.25, 11.6, -36, fn=grass_step)
+    steps_from_walk(mix, m.R_RUN, 9.15, 11.6, -36, fn=grass_step)
+    mix.add(crowd_far(n) * env_between(n, 11.6, 14.8, 0.12), 0.0, gain_db=-38)
+    mix.add(wind(n, 8) * env_between(n, 11.6, 14.8, 0.12), 0.0, gain_db=-40)
+    mix.add(bus_engine(n) * env_between(n, 14.8, 15.7, 0.08), 0.0, gain_db=-32)
+    mix.add(traffic_far(n, 9) * env_between(n, 15.7, 19.9, 0.12), 0.0, gain_db=-34)
+    mix.add(ball_bounce(3, 0.8), m.T_SHOT - 0.75, gain_db=-30)
+    mix.add(ball_bounce(4, 0.8), m.T_SHOT - 0.40, gain_db=-30)
+    mix.add(rim_clang(), m.T_RIM, gain_db=-27)
+    mix.add(ball_bounce(5, 1.0), m.T_RIM + 0.80, gain_db=-28)
+    mix.add(ball_bounce(6, 0.6), m.T_RIM + 1.25, gain_db=-32)
+    night = (traffic_far(n, 12) * 0.9 + wind(n, 13) * 0.5) * env_between(n, 19.9, m.DUR - 0.6, 0.15)
+    night *= np.clip((m.DUR - 0.2 - np.arange(n) / SR) / 1.5, 0, 1).astype(np.float32)   # apaga com o fade
+    mix.add(night, 0.0, gain_db=-34)
+    add_voice(mix, 1, m.VO_AT)
+    return mix
+
+
+def cap_audio(n_cap):
+    import importlib
+    m = importlib.import_module(f"cap{n_cap:02d}")
+    mix = {0: cap00_audio, 1: cap01_audio}[n_cap](m)
+    out = mix.buf.copy()
+    pk = float(np.abs(out).max())
+    if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)
+        out *= 0.98 / pk
+    return out

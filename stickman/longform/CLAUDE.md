@@ -55,3 +55,14 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 ## Produção
 - Tudo por código salvo autorização do dono; zero créditos Higgsfield por omissão.
 - Commits em ramos `claude/longform-*`; copiar este ficheiro para o `main`.
+
+## LF002 · produção (23/12/2026)
+- Código em `longform/lf002_school/`: `lf_core.py` (16:9, legendas, nome no canto, `fig(..., age=)`), `lf002.py`
+  (`--sb`, `--frames`, `--strip`, `--check`, vídeo com som), `capNN.py` (um por capítulo, tempo local), `sets_lf.py`
+  (rua/casas/cerca com buraco, escola, autocarro, tabela partida, telhado à noite, hospital velho, `soft_blanket`),
+  `som.py` (voz crua + ambiente baixo por código), `voz.py` (Kokoro linha a linha -> `voz/capNN.wav` + tempos).
+- Idades: `lib2/dress.age("16"/"18")` encolhe os ossos no `solve`/`draw` (a cabeça fica igual); de pé, a bacia desce
+  na mesma proporção (`lf_core.hip`, `walk_pose`).
+- Deitado na cama: braços debaixo do cobertor mole (`soft_blanket`) e câmara de lado e por cima. Com os braços por
+  cima de um cobertor-caixa, visto dos pés, parecia deformado (feedback do dono).
+- Caps. 0 + 1 aprovados em storyboard e animados: `out/cap01_v1.mp4` (1:03).

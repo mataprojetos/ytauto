@@ -414,3 +414,41 @@ def roof_props(ctx, cam):
         S.box(ctx, cam, x - 1.0, x + 1.0, 2.0, 3.6, z - 1.0, z + 1.0, (0.40, 0.30, 0.24), lw=1.4)
     S.box(ctx, cam, 4.0, 7.0, 0, 2.6, -7.5, -5.0, (0.34, 0.34, 0.38), lw=1.4)
     S.door(ctx, cam, ("x", 4.0), -6.8, -5.9, h=2.0, col=(0.30, 0.32, 0.36))
+
+
+def soft_blanket(ctx, cam, x0, x1, z0, z1, y0, h=0.16, col=(0.50, 0.62, 0.74), fold=(0.94, 0.95, 0.96), n=10,
+                 hump=None):
+    """Cobertor mole por cima de quem está deitado ao longo de z (pés em z0, peito em z1): secção em arco que cai
+    pelos lados do colchão, dobra do lençol branco no peito. hump(z) -> altura extra (pés, joelhos)."""
+    hump = hump or (lambda z: 0.0)
+    xs = np.linspace(x0 - 0.03, x1 + 0.03, n + 1)
+    zs = np.linspace(z0, z1, 9)
+
+    def y(x, z):
+        u = (x - (x0 + x1) / 2) / ((x1 - x0) / 2 + 0.03)
+        return y0 + (h + hump(z)) * max(0.0, 1 - u ** 4) ** 0.5
+
+    quads = []
+    for i in range(n):
+        for j in range(len(zs) - 1):
+            a, b = xs[i], xs[i + 1]
+            c, d = zs[j], zs[j + 1]
+            pts = [v(a, y(a, c), c), v(b, y(b, c), c), v(b, y(b, d), d), v(a, y(a, d), d)]
+            quads.append((cam.depth(sum(pts) / 4), pts))
+    # lados a cair até ao colchão e frente (pés)
+    side_x = x1 + 0.03 if cam.pos[0] > (x0 + x1) / 2 else x0 - 0.03
+    S.poly(ctx, cam, [v(side_x, y0 - 0.10, z0), v(side_x, y0 - 0.10, z1), v(side_x, y0 + 0.005, z1),
+                      v(side_x, y0 + 0.005, z0)], S.mul(col, 0.78), LINE, 1.4)
+    S.poly(ctx, cam, [v(xs[k], y(xs[k], z0), z0) for k in range(n + 1)] +
+           [v(x1 + 0.03, y0 - 0.10, z0), v(x0 - 0.03, y0 - 0.10, z0)], S.mul(col, 0.88), LINE, 1.4)
+    for d_, pts in sorted(quads, key=lambda q: -q[0]):
+        nrm = np.cross(pts[1] - pts[0], pts[3] - pts[0])
+        nrm = nrm / (np.linalg.norm(nrm) + 1e-9)
+        if nrm[1] < 0:
+            nrm = -nrm
+        c_ = S.shade(col, nrm, 0.70)
+        S.poly(ctx, cam, pts, c_, c_, 1.0)                 # contorno da mesma cor: sem frinchas entre peças
+    # contorno de cima e dobra do lençol
+    top = [v(x, y(x, z1), z1) for x in xs]
+    S.poly(ctx, cam, top + [v(x, y(x, z1) + 0.02, z1 + 0.10) for x in xs[::-1]], fold, LINE, 1.4)
+    ctx.new_path()

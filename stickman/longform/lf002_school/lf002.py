@@ -111,6 +111,48 @@ def run_check(n, procs, a, b):
         print(f"  {e:.3f}  t={t:6.2f}  {name}")
 
 
+def encode_cap(n, procs, tmpd, rng=None):
+    """Um capítulo: frames em paralelo -> mp4 mudo; som (voz + ambiente) -> wav; junta os dois."""
+    from multiprocessing import Pool
+    import som
+    m = chapter(n)
+    t0, t1 = rng or (0.0, m.DUR)
+    a, b = int(round(t0 * C.FPS)), int(round(t1 * C.FPS))
+    bounds = np.linspace(a, b, procs + 1).astype(int)
+    jobs = [(n, int(bounds[k]), int(bounds[k + 1]), os.path.join(tmpd, f"c{n:02d}_s{k}.mp4")) for k in range(procs)]
+    with Pool(procs) as pool:
+        segs = pool.map(render_range, jobs)
+    lst = os.path.join(tmpd, f"c{n:02d}_list.txt")
+    with open(lst, "w") as fh:
+        fh.writelines(f"file '{x}'\n" for x in segs)
+    mute = os.path.join(tmpd, f"c{n:02d}_mudo.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", mute],
+                   check=True)
+    from lib import sfx
+    wav = os.path.join(tmpd, f"c{n:02d}.wav")
+    au = som.cap_audio(n)
+    i0, i1 = int(t0 * som.SR), int(t1 * som.SR)
+    sfx.write_wav(wav, au[i0:i1])
+    out = os.path.join(tmpd, f"c{n:02d}.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mute, "-i", wav, "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out], check=True)
+    return out
+
+
+def encode(caps, procs, tag, rng=None):
+    tmpd = os.path.join(C.OUT, "_tmp")
+    os.makedirs(tmpd, exist_ok=True)
+    parts = [encode_cap(n, procs, tmpd, rng) for n in caps]
+    lst = os.path.join(tmpd, "caps_list.txt")
+    with open(lst, "w") as fh:
+        fh.writelines(f"file '{x}'\n" for x in parts)
+    final = os.path.join(C.OUT, f"{tag}.mp4")
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
+                    "-c:v", "libx264", "-preset", "slow", "-crf", "19", "-pix_fmt", "yuv420p",
+                    "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", final], check=True)
+    print("vídeo:", final)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cap", default="1")
@@ -120,6 +162,7 @@ def main():
     ap.add_argument("--check", default=None, nargs="?", const="all")
     ap.add_argument("--test", default="")
     ap.add_argument("--procs", type=int, default=4)
+    ap.add_argument("--tag", default="")
     a = ap.parse_args()
     caps = [int(x) for x in a.cap.split(",")]
     os.makedirs(C.OUT, exist_ok=True)
@@ -160,7 +203,12 @@ def main():
             t0, t1 = [float(x) for x in a.check.split(",")]
             run_check(n, a.procs, int(t0 * C.FPS), int(t1 * C.FPS))
         return
-    print("render de vídeo: a fazer na fase 2")
+    tag = a.tag or f"cap{caps[-1]:02d}_v1"
+    if a.test:
+        t0, t1 = [float(x) for x in a.test.split(",")]
+        encode([n], a.procs, tag + "_teste", (t0, t1))
+    else:
+        encode(caps, a.procs, tag)
 
 
 if __name__ == "__main__":
