@@ -1,6 +1,6 @@
 {
  "cap": 2,
- "dur": 55.663,
+ "dur": 55.669,
  "lines": [
   {
    "t0": 0.041,
@@ -86,115 +86,91 @@
    ]
   },
   {
-   "t0": 24.585,
-   "t1": 25.38,
-   "text": "Accepted.",
-   "subs": [
-    {
-     "t0": 24.585,
-     "t1": 25.38,
-     "text": "Accepted."
-    }
-   ]
-  },
-  {
-   "t0": 27.145,
-   "t1": 28.636,
-   "text": "\"We regret to inform you...\"",
-   "subs": [
-    {
-     "t0": 27.145,
-     "t1": 28.636,
-     "text": "\"We regret to inform you...\""
-    }
-   ]
-  },
-  {
-   "t0": 29.339,
-   "t1": 34.103,
+   "t0": 29.345,
+   "t1": 34.11,
    "text": "In Ethan's kitchen, his mother read the letter twice before she started crying.",
    "subs": [
     {
-     "t0": 29.339,
-     "t1": 30.499,
+     "t0": 29.345,
+     "t1": 30.506,
      "text": "In Ethan's kitchen,"
     },
     {
-     "t0": 30.499,
-     "t1": 34.103,
+     "t0": 30.506,
+     "t1": 34.11,
      "text": "his mother read the letter twice before she started crying."
     }
    ]
   },
   {
-   "t0": 34.836,
-   "t1": 42.859,
+   "t0": 34.843,
+   "t1": 42.866,
    "text": "In Ryan's, his father looked at the letter, then at him... and said nothing. Sometimes, nothing is the loudest thing a person can say.",
    "subs": [
     {
-     "t0": 34.836,
-     "t1": 37.47,
+     "t0": 34.843,
+     "t1": 37.477,
      "text": "In Ryan's, his father looked at the letter,"
     },
     {
-     "t0": 37.47,
-     "t1": 38.327,
+     "t0": 37.477,
+     "t1": 38.334,
      "text": "then at him..."
     },
     {
-     "t0": 38.327,
-     "t1": 39.368,
+     "t0": 38.334,
+     "t1": 39.375,
      "text": "and said nothing."
     },
     {
-     "t0": 39.368,
-     "t1": 42.859,
+     "t0": 39.375,
+     "t1": 42.866,
      "text": "Sometimes, nothing is the loudest thing a person can say."
     }
    ]
   },
   {
-   "t0": 43.619,
-   "t1": 45.982,
+   "t0": 43.626,
+   "t1": 45.988,
    "text": "That night, Ryan didn't go up to the roof.",
    "subs": [
     {
-     "t0": 43.619,
-     "t1": 45.982,
+     "t0": 43.626,
+     "t1": 45.988,
      "text": "That night, Ryan didn't go up to the roof."
     }
    ]
   },
   {
-   "t0": 46.632,
-   "t1": 53.229,
+   "t0": 46.639,
+   "t1": 53.235,
    "text": "Three weeks later, Ethan left for medical school. On the platform, he kept looking at the station entrance.",
    "subs": [
     {
-     "t0": 46.632,
-     "t1": 49.711,
+     "t0": 46.639,
+     "t1": 49.717,
      "text": "Three weeks later, Ethan left for medical school."
     },
     {
-     "t0": 49.711,
-     "t1": 50.716,
+     "t0": 49.717,
+     "t1": 50.722,
      "text": "On the platform,"
     },
     {
-     "t0": 50.716,
-     "t1": 53.229,
+     "t0": 50.722,
+     "t1": 53.235,
      "text": "he kept looking at the station entrance."
     }
    ]
   },
   {
-   "t0": 53.866,
-   "t1": 54.957,
+   "t0": 53.873,
+   "t1": 54.963,
    "text": "Ryan never came.",
    "subs": [
     {
-     "t0": 53.866,
-     "t1": 54.957,
+     "t0": 53.873,
+     "t1": 54.963,
      "text": "Ryan never came."
     }
    ]

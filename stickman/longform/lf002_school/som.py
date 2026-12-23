@@ -245,6 +245,8 @@ def cap02_audio(m):
     mix.add(mailbox_lid(6), 16.7, gain_db=-32, pan=0.4)
     mix.add(paper(0.6, 7), m.OPEN_E + 0.05, gain_db=-30)
     mix.add(paper(0.6, 8), m.OPEN_R + 0.05, gain_db=-30)
+    mix.add(sfx.thud(0.25, 120, seed=12), 25.2, gain_db=-31)       # o resultado aparece (só imagem, sem voz)
+    mix.add(sfx.thud(0.25, 100, seed=13), 27.6, gain_db=-31)
     warm = env_between(n, 21.2, 23.2, 0.06) + env_between(n, 25.2, 27.6, 0.06) + env_between(n, 29.8, 35.6, 0.08)
     cold = env_between(n, 23.2, 25.2, 0.06) + env_between(n, 27.6, 29.8, 0.06) + env_between(n, 35.6, 44.4, 0.08)
     mix.add(fridge_hum(n) * np.clip(warm, 0, 1), 0.0, gain_db=-40)
