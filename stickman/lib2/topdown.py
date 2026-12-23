@@ -351,33 +351,36 @@ def cap(ctx, cam, J, col=(0.86, 0.10, 0.12), line=(0.02, 0.02, 0.025), lw=0.016,
 def plane_text(ctx, cam, text, origin, ex, ey, height_m, rgba, font="Inter Display Black", spacing=0.06,
                stroke=None):
     """Texto pintado num plano 3D: centrado em `origin`, linha de base ao longo de ex, 'para baixo' do texto ey
-    (vetores unitários do mundo). Aproximação afim (boa para planos perto do perpendicular à vista)."""
+    (vetores unitários do mundo). Aproximação afim (boa para planos perto do perpendicular à vista).
+    Planos quase de lado para a câmara (transformação degenerada) não se desenham: o freetype dava erro e o
+    contexto do cairo ficava estragado para o resto do frame."""
     o = np.asarray(origin, float)
     ex, ey = r3d.norm(np.asarray(ex, float)), r3d.norm(np.asarray(ey, float))
     if cam.depth(o) < 0.3:
         return
     p0, p1, p2 = cam.px(o), cam.px(o + ex), cam.px(o + ey)
+    size = 100.0
     ctx.save()
     ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-    size = 100.0
     ctx.set_font_size(size)
     asc = ctx.font_extents()[0]
+    sp = size * spacing
+    adv = [ctx.text_extents(ch).x_advance for ch in text]       # medido ANTES da transformação
     k = height_m / (asc * 0.72)
-    m = cairo.Matrix((p1[0] - p0[0]) * k, (p1[1] - p0[1]) * k, (p2[0] - p0[0]) * k, (p2[1] - p0[1]) * k,
-                     p0[0], p0[1])
-    try:
-        ctx.transform(m)
-    except cairo.Error:
+    a, b = (p1[0] - p0[0]) * k, (p1[1] - p0[1]) * k
+    c, d = (p2[0] - p0[0]) * k, (p2[1] - p0[1]) * k
+    sv = np.linalg.svd(np.array([[a, c], [b, d]]), compute_uv=False)
+    if not np.all(np.isfinite(sv)) or sv[1] * size < 0.6 or sv[0] / max(sv[1], 1e-9) > 60 or sv[0] * size > 4000:
         ctx.restore()
         return
-    sp = size * spacing
-    wsum = sum(ctx.text_extents(ch).x_advance + sp for ch in text) - sp
+    ctx.transform(cairo.Matrix(a, b, c, d, p0[0], p0[1]))
+    wsum = sum(w + sp for w in adv) - sp
     x = -wsum / 2
     ctx.new_path()
-    for ch in text:
+    for ch, w in zip(text, adv):
         ctx.move_to(x, asc * 0.36)
         ctx.text_path(ch)
-        x += ctx.text_extents(ch).x_advance + sp
+        x += w + sp
     if stroke is not None:
         col, wm = stroke
         ctx.set_source_rgba(*col)

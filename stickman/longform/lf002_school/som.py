@@ -263,10 +263,84 @@ def cap02_audio(m):
     return mix
 
 
+def alarm_beeps(dur):
+    """Despertador: pares de bips curtos (baixo)."""
+    n = int(dur * SR)
+    out = np.zeros(n, np.float32)
+    t = 0.0
+    while t < dur - 0.2:
+        for dt in (0.0, 0.14):
+            i = int((t + dt) * SR)
+            m = int(0.08 * SR)
+            tt = np.arange(m) / SR
+            out[i:i + m] += (np.sin(2 * np.pi * 1760 * tt) * np.minimum(1, tt / 0.003) *
+                             np.minimum(1, (0.08 - tt) / 0.01))[:max(0, n - i)].astype(np.float32)
+        t += 0.55
+    return out
+
+
+def key_taps(dur, seed=40, rate=7.0):
+    n = int(dur * SR)
+    out = np.zeros(n, np.float32)
+    rng = np.random.default_rng(seed)
+    t = 0.0
+    while t < dur - 0.05:
+        i = int(t * SR)
+        m = int(0.015 * SR)
+        tk = sfx._band(noise(0.015, int(rng.integers(0, 9999))), 1500, 6000, 2) * sfx._env(m, 0.0005, 0.004)
+        out[i:i + m] += tk[:max(0, n - i)] * rng.uniform(0.5, 1.0)
+        t += rng.uniform(0.6, 1.4) / rate
+    return out
+
+
+def clock_ticks(t0, t1, accel=False):
+    ts, t = [], t0
+    while t < t1:
+        ts.append(t)
+        k = (t - t0) / max(t1 - t0, 1e-3)
+        t += (1.0 - 0.85 * k) * 0.5 if accel else 1.0
+    return ts
+
+
+def cap03_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    E = lambda a, b, f=0.10: env_between(n, a, b, f)
+    mix.add((wind(n, 50) * 0.5 + traffic_far(n, 51)) * E(0.0, 5.8), 0.0, gain_db=-36)          # cidade de madrugada
+    mix.add(alarm_beeps(1.7), 5.85, gain_db=-30)                                               # despertador
+    mix.add(room_tone(n) * E(5.8, 7.85), 0.0, gain_db=-44)
+    hum = sfx._band(noise(n / SR, 52), 50, 220, 2)
+    mix.add(hum * (E(7.85, 11.5) + E(17.7, 22.7)), 0.0, gain_db=-36)                          # armazém
+    steps_from_walk(mix, m.OUT33, 7.85, 11.5, -36)
+    steps_from_walk(mix, m.CARRY35, 17.7, 22.7, -36)
+    mix.add(crowd_far(n, 53) * E(11.5, 17.7), 0.0, gain_db=-40)                                # anfiteatro
+    mix.add((crowd_far(n, 54) * 0.8 + wind(n, 55) * 0.4) * E(22.7, 27.0), 0.0, gain_db=-38)   # esplanada
+    for k, tt in enumerate((23.4, 25.1)):
+        mix.add(sfx.thud(0.12, 900, seed=60 + k) * 0.5, tt, gain_db=-34)                      # chávena no pires
+    mix.add(bus_engine(n) * (E(27.0, 31.6) + E(69.6, m.DUR - 0.8, 0.12)), 0.0, gain_db=-34)  # autocarro
+    mix.add(room_tone(n) * (E(31.6, 35.4) + E(35.4, 46.4)), 0.0, gain_db=-44)
+    mix.add(paper(0.5, 61), 33.0, gain_db=-36)                                                 # folha do livro
+    for a, b in m.Q_T:
+        mix.add(key_taps(b - a - 0.3, seed=int(a)), a, gain_db=-36)                           # teclado
+    mix.add((wind(n, 56) * 0.6) * E(50.2, 53.6), 0.0, gain_db=-38)                            # inverno lá fora
+    for tt in clock_ticks(50.4, 53.5):
+        mix.add(sfx._band(noise(0.012, 7), 2500, 8000, 2) * sfx._env(int(0.012 * SR), 0.0003, 0.003), tt,
+                gain_db=-36)
+    mix.add((crowd_far(n, 57) * 0.8 + hospital_hum(n) * 0.4) * E(53.6, 66.4), 0.0, gain_db=-40)  # sala de espera
+    for tt in clock_ticks(63.4, 66.4, accel=True):
+        mix.add(sfx._band(noise(0.012, 8), 2500, 8000, 2) * sfx._env(int(0.012 * SR), 0.0003, 0.003), tt,
+                gain_db=-32)
+    mix.add(hospital_hum(n) * E(66.4, 69.6), 0.0, gain_db=-42)                                 # consultório
+    fade = np.clip((m.DUR - 0.2 - np.arange(n) / SR) / 1.2, 0, 1).astype(np.float32)
+    mix.buf *= fade[:, None]
+    add_voice(mix, 3, m.VO_AT)
+    return mix
+
+
 def cap_audio(n_cap):
     import importlib
     m = importlib.import_module(f"cap{n_cap:02d}")
-    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio}[n_cap](m)
+    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio}[n_cap](m)
     out = mix.buf.copy()
     pk = float(np.abs(out).max())
     if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)

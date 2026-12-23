@@ -189,7 +189,7 @@ def shot34(t):
     for name, q, o in sorted(people, key=lambda p: -cam.depth(p[1]["pel"])):
         fig(ctx, cam, name, q, o, Y, eyes="open")
     grade(ctx, 0.12, 0.30)
-    tag(ctx, "ETHAN", t, 11.5, 17.7)
+    tag(ctx, "ETHAN", t, 11.5, 17.7, side="R")   # à esquerda o ecrã branco tapava o nome
     return s
 
 
