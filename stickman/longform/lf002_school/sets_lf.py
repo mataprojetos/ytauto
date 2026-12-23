@@ -886,7 +886,7 @@ def alarm_clock(ctx, cam, x, y, z, ring=0.0, t=0.0):
     S.poly(ctx, cam, [v(x - 0.07 + sh, y + 0.03, z - 0.052), v(x + 0.07 + sh, y + 0.03, z - 0.052),
                       v(x + 0.07 + sh, y + 0.13, z - 0.052), v(x - 0.07 + sh, y + 0.13, z - 0.052)], (0.08, 0.08, 0.09),
            LINE, 1.0)
-    S.text3(ctx, cam, "6:00", v(x - 0.055 + sh, y + 0.115, z - 0.054), v(1, 0, 0), v(0, -1, 0), 0.07,
+    S.text3(ctx, cam, "6:00", v(x + sh, y + 0.105, z - 0.054), v(1, 0, 0), v(0, -1, 0), 0.042,
             (0.35, 1.0, 0.45))
     if ring > 0:
         px, py = cam.px(c + v(0, 0.12, 0))
@@ -919,7 +919,9 @@ def dorm(ctx, cam, dawn=0.0, night=False, under=None, extra=None):
     S.window(ctx, cam, ("z", 2.4), -0.6, 0.6, 1.0, 2.1, view, mullions=(1, 0))
     for u0, u1 in ((-0.95, -0.66), (0.66, 0.95)):
         S.poly(ctx, cam, S.wall_rect(("z", 2.4), u0, u1, 0.9, 2.3, 0.03), (0.20, 0.36, 0.66), LINE, 1.3)
-    S.poster(ctx, cam, ("z", 2.4), 1.25, 1.95, 1.35, 2.15, (0.96, 0.95, 0.90))      # cartaz de anatomia
+    def heart(c, u0, u1, y0, y1):                    # cartaz de anatomia: um coração humano
+        anatomical_heart(c, cam, v((u0 + u1) / 2, (y0 + y1) / 2 + 0.02, 2.388), v(1, 0, 0), v(0, -1, 0), 0.30)
+    S.poster(ctx, cam, ("z", 2.4), 1.25, 1.95, 1.35, 2.15, (0.96, 0.95, 0.90), heart)  # cartaz de anatomia
     S.shelf(ctx, cam, 1.3, 2.2, 1.55, 1.2, 2.1)
     S.books(ctx, cam, 1.65, 1.55, 1.6, n=4, seed=17, w=0.22)
     S.bed(ctx, cam, -2.2, -1.25, -0.6, 2.35, blanket=(0.45, 0.58, 0.82))
@@ -943,17 +945,35 @@ def warehouse(ctx, cam, night=True, door_open=0.0):
     for xr in (-5.2, 3.2):
         for zr in (0.0, 4.5):
             x0, x1, z0, z1 = xr, xr + 2.0, zr, zr + 4.0
-            for y in (0.0, 1.4, 2.8, 4.2):
-                S.box(ctx, cam, x0, x1, y, y + 0.08, z0, z1, (0.85, 0.45, 0.15), lw=1.0)
-            for (a, b) in ((x0, z0), (x1 - 0.08, z0), (x0, z1 - 0.08), (x1 - 0.08, z1 - 0.08)):
+            posts = [(a, b) for (a, b) in ((x0, z0), (x1 - 0.08, z0), (x0, z1 - 0.08), (x1 - 0.08, z1 - 0.08))]
+            posts.sort(key=lambda pb: -cam.depth(v(pb[0], 2.5, pb[1])))
+            rc = v((x0 + x1) / 2, 2.5, (z0 + z1) / 2)
+            back_posts = [pb for pb in posts if cam.depth(v(pb[0], 2.5, pb[1])) >= cam.depth(rc)]
+            front_posts = [pb for pb in posts if pb not in back_posts]
+            for (a, b) in back_posts:
                 S.box(ctx, cam, a, a + 0.08, 0, 5.0, b, b + 0.08, (0.20, 0.36, 0.62), lw=1.0)
-            for y in (0.08, 1.48, 2.88, 4.28):
+            levels = []
+            for y in (0.0, 1.4, 2.8, 4.2):
+                boxes = []
                 zz = z0 + 0.1
                 while zz < z1 - 0.6:
                     w = rng.uniform(0.5, 0.9)
-                    hb = rng.uniform(0.5, 1.1)
-                    S.box(ctx, cam, x0 + 0.15, x1 - 0.15, y, y + hb, zz, zz + w, (0.76, 0.60, 0.40), lw=1.0)
+                    hb = rng.uniform(0.45, 1.05)
+                    boxes.append((zz, zz + w, hb))
                     zz += w + 0.08
+                levels.append((y, boxes))
+            # cada prateleira com as suas caixas; acima dos olhos a tábua tapa o fundo das caixas (desenha-se depois),
+            # abaixo dos olhos as caixas tapam a tábua; as prateleiras mais longe da altura dos olhos primeiro
+            for y, boxes in sorted(levels, key=lambda L_: -abs(L_[0] + 0.04 - cam.pos[1])):
+                above = y + 0.08 > cam.pos[1]
+                if not above:
+                    S.box(ctx, cam, x0, x1, y, y + 0.08, z0, z1, (0.85, 0.45, 0.15), lw=1.0)
+                for (za, zb, hb) in sorted(boxes, key=lambda b_: -cam.depth(v((x0 + x1) / 2, y + 0.5, (b_[0] + b_[1]) / 2))):
+                    S.box(ctx, cam, x0 + 0.15, x1 - 0.15, y + 0.08, y + 0.08 + hb, za, zb, (0.76, 0.60, 0.40), lw=1.0)
+                if above:
+                    S.box(ctx, cam, x0, x1, y, y + 0.08, z0, z1, (0.85, 0.45, 0.15), lw=1.0)
+            for (a, b) in front_posts:
+                S.box(ctx, cam, a, a + 0.08, 0, 5.0, b, b + 0.08, (0.20, 0.36, 0.62), lw=1.0)
     for z in (0.0, 5.0, 10.0):                      # luzes industriais
         for x in (-2.0, 2.0):
             p = v(x, 5.6, z)
@@ -1107,3 +1127,72 @@ def dawn_city(ctx, cam, k=0.5):
         S.city(ctx, cam, z, -500 if z > 300 else -260, 500 if z > 300 else 260, seed=sd,
                col=S.mix((0.10, 0.11, 0.18), (0.48, 0.46, 0.52), k), hmin=hmin, hmax=hmax, lit=0.35 * (1 - k),
                win=(1.0, 0.82, 0.48), wcol=S.mix((0.07, 0.08, 0.13), (0.40, 0.40, 0.46), k), depth=dep, base=base)
+
+
+def desk_lamp(ctx, cam, x, y, z, toward, on=True):
+    """Candeeiro de secretária: base redonda, braço com cotovelo e quebra-luz virado para `toward`."""
+    base = v(x, y, z)
+    for pad, col in ((0.0, (0.22, 0.22, 0.25)),):
+        pts = [base + v(math.cos(a) * 0.08, 0.0, math.sin(a) * 0.08) for a in np.linspace(0, 2 * PI, 17)[:-1]]
+        S.poly(ctx, cam, [p_ + v(0, 0.025, 0) for p_ in pts], col, LINE, 1.2)
+    elbow = base + v(0, 0.30, 0) + r3d.norm(np.asarray(toward) - base) * -0.05
+    head = base + v(0, 0.42, 0) + r3d.norm(v(toward[0] - x, 0, toward[2] - z)) * 0.18
+    for a, b in ((base + v(0, 0.025, 0), elbow), (elbow, head)):
+        S.seg(ctx, cam, a, b, LINE, 5)
+        S.seg(ctx, cam, a, b, (0.30, 0.30, 0.34), 3)
+    d = r3d.norm(np.asarray(toward) - head)
+    side = r3d.norm(np.cross(d, v(0, 1, 0)))
+    up2 = np.cross(side, d)
+    rim = [head + d * 0.08 + (side * math.cos(a) + up2 * math.sin(a)) * 0.042 for a in np.linspace(0, 2 * PI, 13)[:-1]]
+    S.poly(ctx, cam, [head - d * 0.02] + rim[:7], (0.18, 0.36, 0.62), LINE, 1.2)
+    S.poly(ctx, cam, rim, (0.98, 0.90, 0.66) if on else (0.5, 0.5, 0.5), LINE, 1.0)
+    return head + d * 0.10
+
+
+# ---------------------------------------------------------------- coração humano (anatómico) desenhado num plano
+def _smooth(pts, n=6):
+    """Curva fechada suave (Chaikin) a partir de pontos de controlo 2D."""
+    P = [np.asarray(p, float) for p in pts]
+    for _ in range(n // 2):
+        Q = []
+        for i in range(len(P)):
+            a, b = P[i], P[(i + 1) % len(P)]
+            Q += [a * 0.75 + b * 0.25, a * 0.25 + b * 0.75]
+        P = Q
+    return P
+
+
+HEART_PARTS = [
+    # (pontos de controlo em unidades da figura: x para a direita, y para baixo; cor)
+    ("vcs", [(-0.42, -0.10), (-0.30, -0.10), (-0.28, -0.70), (-0.40, -0.72)], (0.36, 0.48, 0.80)),   # veia cava sup.
+    ("pulm", [(0.02, -0.22), (0.24, -0.30), (0.34, -0.58), (0.52, -0.62), (0.52, -0.50), (0.38, -0.44),
+              (0.24, -0.10)], (0.40, 0.56, 0.88)),                                                       # tronco pulmonar
+    ("aorta", [(-0.20, -0.18), (-0.18, -0.62), (-0.02, -0.86), (0.26, -0.84), (0.36, -0.70), (0.30, -0.60),
+               (0.20, -0.70), (0.02, -0.70), (-0.04, -0.56), (-0.02, -0.18)], (0.86, 0.32, 0.30)),      # arco aórtico
+    ("body", [(-0.46, -0.10), (-0.10, -0.30), (0.30, -0.24), (0.50, 0.06), (0.42, 0.46), (0.16, 0.80),
+              (0.02, 0.92), (-0.12, 0.74), (-0.40, 0.40), (-0.56, 0.10)], (0.80, 0.30, 0.30)),          # ventrículos
+    ("ra", [(-0.56, -0.08), (-0.40, -0.22), (-0.22, -0.12), (-0.28, 0.20), (-0.50, 0.22)], (0.74, 0.28, 0.32)),  # aurícula
+]
+HEART_LINES = [[(0.00, -0.22), (0.06, 0.20), (0.02, 0.60), (0.02, 0.88)],            # sulco entre ventrículos
+               [(-0.30, 0.10), (-0.10, 0.18), (0.18, 0.16), (0.42, 0.06)],            # coronária
+               [(0.06, 0.20), (0.22, 0.40), (0.28, 0.58)]]
+
+
+def anatomical_heart(ctx, cam, c, ex, ey, size, lw=1.2):
+    """Coração humano desenhado no plano (c = centro, ex = direita, ey = para baixo da figura, em metros)."""
+    c, ex, ey = np.asarray(c, float), r3d.norm(ex), r3d.norm(ey)
+
+    def P(u, w):
+        return c + ex * (u * size) + ey * (w * size)
+    for name, ctrl, col in HEART_PARTS:
+        pts = [P(*p) for p in _smooth(ctrl)]
+        S.poly(ctx, cam, pts, col, LINE, lw)
+    for line in HEART_LINES:
+        pts = [cam.px(P(*p)) for p in line]
+        ctx.new_path()
+        ctx.move_to(*pts[0])
+        for q in pts[1:]:
+            ctx.line_to(*q)
+        ctx.set_source_rgba(0.45, 0.12, 0.14, 0.9)
+        ctx.set_line_width(max(1.0, lw * 0.9))
+        ctx.stroke()

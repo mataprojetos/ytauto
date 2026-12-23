@@ -195,8 +195,8 @@ def shot34(t):
 
 # ================================================================ 3.5 · RYAN: armazém à noite (17.7–22.7)
 CARRY35 = Walk([(17.2, -1.0, 1.0), (22.9, 1.6, 7.6)], [(17.2, 0.4), (22.9, 0.4)], stride=0.56, t_start=17.2)
-CAM35 = CamTrack([(17.7, v(-3.4, 1.6, 2.0), v(0.0, 1.0, 4.0), 44.0),
-                  (22.7, v(-2.8, 1.6, 5.0), v(1.2, 1.0, 7.0), 44.0)])
+CAM35 = CamTrack([(17.7, v(0.9, 1.55, 5.6), v(-0.6, 1.0, 1.9), 44.0),
+                  (22.7, v(2.7, 1.55, 10.0), v(1.3, 1.0, 6.8), 44.0)])
 
 
 def shot35(t):
@@ -206,7 +206,12 @@ def shot35(t):
     s, ctx = new_surface()
     L.warehouse(ctx, cam, door_open=0.0)
     shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.3, 0.3)
-    fig(ctx, cam, "ryan", q, RYAN_W, Y, before=lambda c_: L.cardboard(c_, cam, c, q["yaw"]))
+    J = solve(q, Y)
+    if cam.depth(c) > cam.depth(J["chest"]):          # vemo-lo por trás: a caixa fica escondida à frente do peito
+        L.cardboard(ctx, cam, c, q["yaw"])
+        fig(ctx, cam, "ryan", q, RYAN_W, Y)
+    else:
+        fig(ctx, cam, "ryan", q, RYAN_W, Y, before=lambda c_: L.cardboard(c_, cam, c, q["yaw"]))
     grade(ctx, 0.0, 0.45, tint=(0.10, 0.10, 0.20, 0.22))
     tag(ctx, "RYAN", t, 17.7, 22.7, side="R")
     return s
@@ -280,16 +285,15 @@ def bus_seat(x, row, head_yaw=0.0, head=0.10):
 
 def shot37(t):
     cam = CAM37(t)
-    q = bus_seat(0.78, 3, head_yaw=0.75, head=0.20)
-    q["handL"] = q["pel"] + v(0.10, 0.12, -0.25)
-    q["handR"] = q["pel"] + v(-0.12, 0.12, -0.25)
+    q = bus_seat(0.78, 3, head_yaw=-0.75, head=0.20)  # olha pela janela (+x)
+    f, r = r3d.basis(q["yaw"])
+    q["handL"] = np.asarray(q["pel"]) + f * 0.28 - r * 0.11 + v(0, 0.14, 0)      # mãos no colo
+    q["handR"] = np.asarray(q["pel"]) + f * 0.28 + r * 0.11 + v(0, 0.14, 0)
     s, ctx = new_surface()
 
     def seats(c, row):
         if row == 3:
             fig(c, cam, "ryan", q, RYAN_W, Y)
-            S.laptop(c, cam, q["pel"][0], q["pel"][1] + 0.08, q["pel"][2] - 0.28, PI, ang=0.0,
-                     body=(0.40, 0.42, 0.46))
     L.bus_interior(ctx, cam, t, seats, night=True)
     grade(ctx, 0.0, 0.45, tint=(0.05, 0.06, 0.16, 0.18))
     tag(ctx, "RYAN", t, 27.0, 31.6, side="R")
@@ -297,35 +301,31 @@ def shot37(t):
 
 
 # ================================================================ 3.8 · ETHAN: o coração, à noite (31.6–35.4)
-CAM38 = CamTrack([(31.6, v(1.95, 1.55, -0.95), v(1.35, 0.95, 0.55), 44.0),
-                  (35.4, v(1.90, 1.50, -0.70), v(1.40, 0.95, 0.60), 40.0)])
+CAM38 = CamTrack([(31.6, v(2.00, 1.40, -0.55), v(1.35, 0.95, 0.60), 46.0),
+                  (35.4, v(1.98, 1.38, -0.35), v(1.38, 0.95, 0.62), 42.0)])
 
 
-def heart_book(ctx, cam, c):
-    """Livro aberto em cima da secretária com o desenho de um coração."""
-    ex, ez = v(0, 0, 1), v(-1, 0, 0)
-    pts = [c - ex * 0.22 - ez * 0.15, c + ex * 0.22 - ez * 0.15, c + ex * 0.22 + ez * 0.15, c - ex * 0.22 + ez * 0.15]
+def heart_book(ctx, cam, c, reader_yaw=PI / 2):
+    """Livro aberto na secretária, virado para quem o lê: página da esquerda com texto, página da direita com um
+    coração humano (anatómico)."""
+    f, r = r3d.basis(reader_yaw)
+    down = -f                                          # o "para baixo" da página aponta para quem lê
+    pts = [c - r * 0.24 - down * 0.16, c + r * 0.24 - down * 0.16, c + r * 0.24 + down * 0.16, c - r * 0.24 + down * 0.16]
     S.poly(ctx, cam, pts, (0.97, 0.96, 0.92), LINE, 1.2)
-    S.seg(ctx, cam, c - ez * 0.15, c + ez * 0.15, (0.6, 0.6, 0.6), 1.0)
-    hc = c + ex * 0.10
-    x, y = cam.px(hc)
-    sc = 0.06 * cam.scale(hc)
-    ctx.move_to(x, y + sc * 0.9)
-    ctx.curve_to(x - sc * 1.6, y - sc * 0.2, x - sc * 0.6, y - sc * 1.3, x, y - sc * 0.45)
-    ctx.curve_to(x + sc * 0.6, y - sc * 1.3, x + sc * 1.6, y - sc * 0.2, x, y + sc * 0.9)
-    ctx.set_source_rgb(0.86, 0.22, 0.25)
-    ctx.fill()
-    for k in range(4):
-        a = c - ex * 0.18 + ez * (-0.10 + 0.05 * k)
-        S.seg(ctx, cam, a, a + ex * 0.14, (0.65, 0.65, 0.68), 1.0)
+    S.seg(ctx, cam, c - down * 0.16, c + down * 0.16, (0.6, 0.6, 0.6), 1.0)
+    for k in range(6):                                 # texto da página da esquerda
+        a = c - r * 0.21 + down * (-0.11 + 0.045 * k) + v(0, 0.001, 0)
+        S.seg(ctx, cam, a, a + r * (0.17 - 0.04 * (k == 5)), (0.62, 0.62, 0.66), 1.0)
+    L.anatomical_heart(ctx, cam, c + r * 0.12 + v(0, 0.002, 0), r, down, 0.11, lw=1.0)
 
 
 def shot38(t):
     cam = CAM38(t)
-    q = seated(1.12, 0.55, PI / 2, seat=0.46, lean=0.35, head=0.45)
-    q["handL"] = v(1.62, 0.80, 0.48)
-    q["handR"] = v(1.60, 0.80, 0.95) + v(0, 0.01 * math.sin(t * 3), 0)
-    q["head"] = 0.45 + 0.04 * math.sin(t * 1.3)
+    lamp_pt = [v(1.9, 1.1, 0.55)]
+    q = seated(1.12, 0.55, PI / 2, seat=0.46, lean=0.32, head=0.60)
+    q["handL"] = v(1.42, 0.79, 0.43)                  # antebraços pousados na beira da mesa, cotovelos dobrados
+    q["handR"] = v(1.42, 0.79, 0.76) + v(0, 0.006 * math.sin(t * 3), 0)
+    q["head"] = 0.55 + 0.04 * math.sin(t * 1.3)
     s, ctx = new_surface()
 
     def under(c):
@@ -335,13 +335,12 @@ def shot38(t):
 
     def extra(c):
         heart_book(c, cam, v(1.72, 0.765, 0.70))
-        S.box(c, cam, 1.95, 2.15, 0.76, 0.78, 0.15, 0.40, (0.30, 0.30, 0.32), lw=1.0)      # candeeiro
-        S.seg(c, cam, v(2.05, 0.78, 0.28), v(1.95, 1.15, 0.45), LINE, 4)
+        lamp_pt[0] = L.desk_lamp(c, cam, 2.02, 0.76, 0.20, toward=v(1.72, 0.77, 0.70))
         fig(c, cam, "ethan", q, ETHAN_U, Y, only="upper")
     L.dorm(ctx, cam, night=True, under=under, extra=extra)
-    lx, ly = cam.px(v(1.90, 1.10, 0.55))
+    lx, ly = cam.px(lamp_pt[0])
     S.light_mul(ctx, W, H, [(lx, ly, 900, (0.95, 0.80, 0.50), 1.0)], (0.22, 0.24, 0.36))
-    S.glow(ctx, lx, ly, 160, (1.0, 0.85, 0.55), 0.35)
+    S.glow(ctx, lx, ly, 90, (1.0, 0.85, 0.55), 0.30)
     grade(ctx, 0.0, 0.45)
     tag(ctx, "ETHAN", t, 31.6, 35.4)
     return s
@@ -362,8 +361,8 @@ def typed_count(t):
 
 CAM39A = CamTrack([(35.4, v(-1.0, 1.55, 0.9), v(0.95, 0.95, 2.0), 42.0),
                    (39.0, v(-0.7, 1.50, 1.05), v(0.95, 0.95, 2.0), 40.0)])
-CAM39B = CamTrack([(39.0, v(0.35, 1.32, 1.30), v(1.05, 0.98, 1.98), 32.0),
-                   (46.4, v(0.45, 1.28, 1.42), v(1.05, 0.98, 1.98), 27.0)])
+CAM39B = CamTrack([(39.0, v(1.05, 1.16, 1.50), v(1.05, 0.95, 2.02), 40.0),      # ponto de vista dele
+                   (46.4, v(1.05, 1.13, 1.60), v(1.05, 0.95, 2.02), 36.0)])
 
 
 def ryan_desk_pose(t):
@@ -380,14 +379,19 @@ def shot39(t):
     s, ctx = new_surface()
 
     def under(c):
+        if pov:
+            return
         chair_parts(c, cam, 1.05, 1.11, 0.0, (0.25, 0.26, 0.30), part="base")
         chair_parts(c, cam, 1.05, 1.11, 0.0, (0.25, 0.26, 0.30), part="back")
         fig(c, cam, "ryan", q, RYAN_W, Y, only="legs")
 
+    pov = t >= 39.0
+
     def extra(c):
         S.laptop(c, cam, 1.05, 0.76, 1.95, 0.0, scr=(0.88, 0.93, 1.0), body=(0.40, 0.42, 0.46),
                  content=L.screen_text(cam, QUESTIONS, typed_count(t)))
-        fig(c, cam, "ryan", q, RYAN_W, Y, only="upper")
+        if not pov:                                   # no ponto de vista dele os ombros tapavam o ecrã: só o ecrã
+            fig(c, cam, "ryan", q, RYAN_W, Y, only="upper")
     L.ryan_room(ctx, cam, under=under, extra=extra)
     sx, sy = cam.px(v(1.05, 0.95, 2.05))
     S.light_mul(ctx, W, H, [(sx, sy, 800, (0.55, 0.65, 0.85), 1.0)], (0.16, 0.17, 0.24))
@@ -564,8 +568,8 @@ def shot313(t):
 
 
 # ================================================================ 3.14 · a consulta: 4 minutos (66.4–69.6)
-CAM314 = CamTrack([(66.4, v(-1.8, 1.55, -1.6), v(0.4, 1.05, 1.4), 42.0),
-                   (69.6, v(-1.5, 1.50, -1.2), v(0.4, 1.05, 1.4), 40.0)])
+CAM314 = CamTrack([(66.4, v(1.9, 1.50, -1.30), v(-0.10, 1.00, 1.00), 44.0),
+                   (69.6, v(1.7, 1.48, -1.00), v(-0.10, 1.00, 1.05), 42.0)])
 
 
 def shot314(t):
@@ -576,7 +580,7 @@ def shot314(t):
     wrist = shoulder(doc, "L") + f * 0.30 + v(0, -0.18, 0) + r * 0.05
     doc["handL"] = swing(doc, "L", hang(doc, "L"), wrist, watch, ctrl=0.35)
     doc["head"] = 0.10 + 0.40 * watch
-    rq = stand(-0.85, 1.55, PI / 2 + 0.6, hip=hip("adult"), lean=0.02, head=0.15)
+    rq = stand(-0.85, 0.15, PI / 2 - 0.2, hip=hip("adult"), lean=0.02, head=0.15)   # ao lado da avó, longe da secretária
     gx, gz, gyaw = -0.15, 0.85, PI / 2 - 0.25        # a cadeira e a avó com o MESMO sítio e rumo
 
     def gpf(q):
@@ -660,7 +664,7 @@ KEYS = [("3.1", 3.0, "A cidade de madrugada: o mesmo mundo, duas vidas."),
         ("3.4", 15.0, "ETHAN no anfiteatro a tirar notas; no ecrã, o esqueleto e «206 BONES»."),
         ("3.5", 20.5, "RYAN carrega caixas entre as estantes do armazém, à noite."),
         ("3.6", 25.0, "ETHAN no café do campus com colegas, a rir."),
-        ("3.7", 29.5, "RYAN sozinho no autocarro à noite, o portátil velho no colo."),
+        ("3.7", 29.5, "RYAN sozinho no autocarro à noite, a olhar pela janela (a cidade a passar)."),
         ("3.8", 33.8, "ETHAN à secretária à noite, a estudar o coração no livro."),
         ("3.9", 44.5, "RYAN ao portátil: «How do you start a business?»… escritas no ecrã."),
         ("3.10", 48.5, "Montagem cada vez mais rápida dos mesmos planos, folhas de calendário a voar."),

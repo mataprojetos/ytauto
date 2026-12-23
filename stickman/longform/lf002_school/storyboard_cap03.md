@@ -15,7 +15,7 @@ são adultos. Cenários novos em `sets_lf.py`: `dorm`, `warehouse`, `lecture_hal
 | 3.4 | 2:12.5–2:18.7 | ETHAN · anfiteatro | A tirar notas; no ecrã o esqueleto e «206 BONES» | murmúrio de sala, caneta baixinha |
 | 3.5 | 2:18.7–2:23.7 | RYAN · armazém à noite | Carrega caixas entre as estantes | pousar caixa, ronco |
 | 3.6 | 2:23.7–2:28.0 | Café do campus | Ethan com dois colegas a rir | esplanada, chávenas |
-| 3.7 | 2:28.0–2:32.6 | RYAN · autocarro à noite | Sozinho, o portátil velho no colo, cidade a passar | motor do autocarro |
+| 3.7 | 2:28.0–2:32.6 | RYAN · autocarro à noite | Sozinho, a olhar pela janela, a cidade iluminada a passar | motor do autocarro |
 | 3.8 | 2:32.6–2:36.4 | ETHAN · secretária à noite | A estudar o coração no livro, candeeiro | silêncio do quarto |
 | 3.9 | 2:36.4–2:47.4 | RYAN · ao portátil | As três perguntas escritas no ecrã com a voz | teclado baixinho |
 | 3.10 | 2:47.4–2:51.2 | Montagem | Os mesmos planos cada vez mais depressa, folhas de calendário a voar | — |
@@ -36,3 +36,7 @@ são adultos. Cenários novos em `sets_lf.py`: `dorm`, `warehouse`, `lecture_hal
   criança a chorar, uma pessoa sentada no chão, o velho a dormir encostado à parede); câmaras fora das pessoas.
 - Anfiteatro: painel da bancada à frente e bancos (os alunos já não ficam sentados no ar nem com as pernas no painel).
 - Autocarro à noite: prédios com montras e janelas acesas, passeio e candeeiros a passar lá fora.
+- Revisão crítica (23/12/2026): «6:00» dentro do mostrador; caixa do armazém vista de frente (nos braços dele);
+  prateleiras desenhadas por nível (as tábuas já não cortam as caixas); Ethan à secretária com os antebraços
+  pousados e um **coração humano anatómico** no livro (virado para ele) e no cartaz; candeeiro a sério; portátil em
+  ponto de vista sem o corpo a tapar; no consultório o Ryan já não está dentro da secretária e vê-se a cara da avó.
