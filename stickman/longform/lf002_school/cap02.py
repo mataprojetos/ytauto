@@ -58,8 +58,8 @@ def holding_letter(q, dist=0.30, up=0.0, tilt=0.35, w=0.30, h=0.40, age=AGE):
 
 
 # ================================================================ 2.1 · o carteiro chega (0–4.2)
-POST_WALK = Walk([(-0.5, -15.5, -6.9), (4.2, -8.0, -6.25), (4.6, -8.0, -6.25)],
-                 [(-0.5, PI / 2), (3.6, PI / 2), (4.2, PI)], stride=0.62, t_start=-0.5, t_stop=4.2)
+POST_WALK = Walk([(-0.8, -13.2, -6.9), (4.2, -8.0, -6.25), (4.6, -8.0, -6.25)],
+                 [(-0.8, PI / 2), (3.6, PI / 2), (4.2, PI)], stride=0.62, t_start=-0.8, t_stop=4.2)
 CAM21 = CamTrack([(0.0, v(6.5, 3.6, -20.0), v(-4.0, 1.6, -3.0), 42.0),
                   (4.2, v(5.5, 3.2, -18.5), v(-5.0, 1.5, -3.5), 40.0)])
 
@@ -141,10 +141,10 @@ def shot23b(t):
 # ================================================================ 2.4 · saem de casa ao mesmo tempo (13.4–17.2)
 E_DOOR_X = (L.ETHAN_HOUSE[0] + L.ETHAN_HOUSE[1]) / 2
 R_DOOR_X = (L.RYAN_HOUSE[0] + L.RYAN_HOUSE[1]) / 2
-E_OUT = Walk([(13.2, E_DOOR_X, -1.30), (15.4, E_DOOR_X, -4.6), (16.4, L.E_MAIL[0] + 0.5, -5.15)],
-             [(13.2, PI), (15.4, PI), (16.4, PI - 0.6)], stride=0.62, t_start=13.2, t_stop=16.4)
-R_OUT = Walk([(13.3, R_DOOR_X, -1.30), (15.5, R_DOOR_X, -4.6), (16.5, L.R_MAIL[0] - 0.5, -5.15)],
-             [(13.3, PI), (15.5, PI), (16.5, PI + 0.6)], stride=0.62, t_start=13.3, t_stop=16.5)
+E_OUT = Walk([(12.6, E_DOOR_X, -1.30), (15.4, E_DOOR_X, -4.6), (16.4, L.E_MAIL[0] + 0.5, -5.15), (17.4, L.E_MAIL[0] + 0.5, -5.15)],
+             [(12.6, PI), (15.4, PI), (16.4, PI - 0.6), (17.4, PI - 0.6)], stride=0.62, t_start=12.6, t_stop=16.4)
+R_OUT = Walk([(12.7, R_DOOR_X, -1.30), (15.5, R_DOOR_X, -4.6), (16.5, L.R_MAIL[0] - 0.5, -5.15), (17.5, L.R_MAIL[0] - 0.5, -5.15)],
+             [(12.7, PI), (15.5, PI), (16.5, PI + 0.6), (17.5, PI + 0.6)], stride=0.62, t_start=12.7, t_stop=16.5)
 CAM24 = CamTrack([(13.4, v(4.0, 4.2, -21.0), v(0.0, 1.6, -2.0), 46.0),
                   (17.2, v(3.5, 3.6, -19.0), v(0.0, 1.4, -3.0), 44.0)])
 
@@ -244,7 +244,7 @@ def letter_shot(t, who, t0, t1):
     s, ctx = new_surface()
     L.street_day(ctx, cam, t, mail={"ethan": dict(flag_up=1.0), "ryan": dict(flag_up=1.0)})
     word, col = ("ACCEPTED", GREEN_STAMP) if who == "ethan" else ("REJECTED", RED_STAMP)
-    show = ramp(t, t0 + 0.25, t0 + 0.45)
+    show = ramp(t, t0 - 0.02, t0 + 0.08)             # o carimbo entra com a palavra da voz
     o = ETHAN_18 if who == "ethan" else RYAN_18
 
     def paper(c_):

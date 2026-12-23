@@ -66,3 +66,7 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
 - Deitado na cama: braços debaixo do cobertor mole (`soft_blanket`) e câmara de lado e por cima. Com os braços por
   cima de um cobertor-caixa, visto dos pés, parecia deformado (feedback do dono).
 - Caps. 0 + 1 aprovados em storyboard e animados: `out/cap01_v1.mp4` (1:03).
+- Cap. 2 aprovado em storyboard e animado: `out/cap02_v1.mp4` (0:58). Peças novas: `dress` com `hair`/`bun`
+  (calote na cabeça vista de qualquer ângulo, `_sphere_cap`), `cap` (boné com pala), `satchel`; `sets_lf` com
+  `envelope`, `mailbox(open_, letter)`, `kitchen(warm)`, `station`. Cartas lidas em plano do ponto de vista (câmara
+  nos olhos, só os braços): por cima do ombro a cabeça tapava a carta.

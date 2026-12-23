@@ -178,10 +178,91 @@ def cap01_audio(m):
     return mix
 
 
+def mailbox_lid(seed=0):
+    th = sfx.thud(0.18, 220, seed=seed) * 0.7
+    tk = sfx._band(noise(0.03, seed), 2000, 7000, 2) * sfx._env(int(0.03 * SR), 0.0005, 0.006)
+    th[:len(tk)] += tk * 0.6
+    return th
+
+
+def paper(dur=0.4, seed=0):
+    n = int(dur * SR)
+    x = sfx._band(noise(dur, seed), 1500, 7000, 2)
+    return x * (0.4 + 0.6 * np.abs(np.sin(np.linspace(0, 7, n)))).astype(np.float32) * \
+        np.sin(np.linspace(0, np.pi, n)).astype(np.float32)
+
+
+def fridge_hum(n):
+    t = np.arange(n) / SR
+    return (np.sin(2 * np.pi * 50 * t) * 0.3 + np.sin(2 * np.pi * 150 * t) * 0.08).astype(np.float32) + \
+        sfx._band(noise(n / SR, 21), 80, 400, 2) * 0.4
+
+
+def clock_tick(n, t0, t1):
+    out = np.zeros(n, np.float32)
+    tk = sfx._band(noise(0.012, 5), 2500, 8000, 2) * sfx._env(int(0.012 * SR), 0.0003, 0.003)
+    t = t0
+    while t < t1:
+        i = int(t * SR)
+        out[i:i + len(tk)] += tk
+        t += 1.0
+    return out
+
+
+def train_idle(n, seed=30):
+    return sfx._band(noise(n / SR, seed), 40, 250, 2) * 0.8 + sfx._band(noise(n / SR, seed + 1), 300, 1200, 2) * 0.15
+
+
+def train_depart(dur, seed=31):
+    """Comboio a arrancar: ronco grave a subir + ritmo das rodas a acelerar."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    rumble = sfx._band(noise(dur, seed), 40, 300, 2) * np.clip(t / 1.0, 0, 1).astype(np.float32)
+    clacks = np.zeros(n, np.float32)
+    tc, k = 0.6, 0
+    while tc < dur:
+        i = int(tc * SR)
+        th = sfx.thud(0.08, 160, seed=seed + k) * 0.5
+        clacks[i:i + len(th)] += th[:max(0, n - i)]
+        tc += max(0.12, 0.7 - 0.25 * tc)
+        k += 1
+    return rumble + clacks
+
+
+def cap02_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    street = (wind(n, 40) * 0.6 + traffic_far(n, 41) * 0.8) * env_between(n, 0.0, 29.8, 0.15)
+    mix.add(street, 0.0, gain_db=-35)
+    steps_from_walk(mix, m.POST_WALK, 0.0, 4.2, -36)
+    mix.add(mailbox_lid(1), 4.55, gain_db=-30)
+    mix.add(mailbox_lid(2), 5.45, gain_db=-31)
+    mix.add(mailbox_lid(3), 6.65, gain_db=-30)
+    mix.add(mailbox_lid(4), 7.55, gain_db=-31)
+    steps_from_walk(mix, m.E_OUT, 13.4, 16.4, -37, fn=grass_step)
+    steps_from_walk(mix, m.R_OUT, 13.4, 16.5, -37, fn=grass_step)
+    mix.add(mailbox_lid(5), 16.6, gain_db=-32, pan=-0.4)
+    mix.add(mailbox_lid(6), 16.7, gain_db=-32, pan=0.4)
+    mix.add(paper(0.6, 7), 21.45, gain_db=-30, pan=-0.2)
+    mix.add(paper(0.6, 8), 21.6, gain_db=-30, pan=0.2)
+    mix.add(fridge_hum(n) * env_between(n, 29.8, 35.6, 0.10), 0.0, gain_db=-40)
+    mix.add(fridge_hum(n) * env_between(n, 35.6, 44.4, 0.10), 0.0, gain_db=-44)
+    mix.add(clock_tick(n, 35.9, 44.3), 0.0, gain_db=-36)
+    night = (traffic_far(n, 42) * 0.9 + wind(n, 43) * 0.5) * env_between(n, 44.4, 47.4, 0.12)
+    mix.add(night, 0.0, gain_db=-34)
+    mix.add(train_idle(n) * env_between(n, 47.4, 56.5, 0.12), 0.0, gain_db=-36)
+    mix.add(crowd_far(n, 44) * env_between(n, 47.4, 56.2, 0.12), 0.0, gain_db=-42)
+    dep = train_depart(2.2)
+    dep *= np.clip((2.2 - np.arange(len(dep)) / SR) / 1.2, 0, 1).astype(np.float32)
+    mix.add(dep, 56.3, gain_db=-32)
+    add_voice(mix, 2, m.VO_AT)
+    return mix
+
+
 def cap_audio(n_cap):
     import importlib
     m = importlib.import_module(f"cap{n_cap:02d}")
-    mix = {0: cap00_audio, 1: cap01_audio}[n_cap](m)
+    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio}[n_cap](m)
     out = mix.buf.copy()
     pk = float(np.abs(out).max())
     if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)
