@@ -87,10 +87,10 @@ E_DOOR = ((L.ETHAN_HOUSE[0] + L.ETHAN_HOUSE[1]) / 2, L.ETHAN_HOUSE[2] - 0.6)
 WALK11 = Walk([(-0.6, E_DOOR[0], -1.30), (0.6, E_DOOR[0], -2.0), (5.2, -1.05, -1.72)],
               [(-0.6, PI), (0.5, PI + 0.3), (1.6, PI / 2 + 0.1), (5.2, PI / 2)], stride=0.62, t_start=-0.6,
               t_stop=5.2)
-CAM11A = CamTrack([(0.0, v(E_DOOR[0] + 2.2, 1.45, -6.2), v(E_DOOR[0] + 0.2, 1.05, -1.4), 34.0),
-                   (2.1, v(E_DOOR[0] + 2.6, 1.40, -5.8), v(E_DOOR[0] + 0.9, 1.00, -1.8), 34.0)])
-CAM11B = CamTrack([(2.1, v(1.9, 1.35, -6.3), v(0.95, 0.98, -1.45), 30.0),
-                   (3.6, v(1.9, 1.35, -6.0), v(0.95, 1.00, -1.45), 29.0)])
+CAM11A = CamTrack([(0.0, v(E_DOOR[0] + 2.0, 1.45, -4.9), v(E_DOOR[0] + 0.2, 1.05, -1.4), 40.0),
+                   (2.1, v(E_DOOR[0] + 2.3, 1.40, -4.7), v(E_DOOR[0] + 0.9, 1.00, -1.8), 40.0)])
+CAM11B = CamTrack([(2.1, v(1.9, 1.35, -4.9), v(0.95, 0.98, -1.45), 38.0),
+                   (3.6, v(1.9, 1.35, -4.7), v(0.95, 1.00, -1.45), 37.0)])
 CAM11 = CamTrack([(3.6, v(8.5, 5.2, -21.0), v(-1.0, 2.0, 0.5), 42.0),
                   (5.2, v(7.4, 3.9, -17.5), v(-0.8, 1.4, -0.5), 40.0)])
 
@@ -105,21 +105,19 @@ def ryan_wait_pose(t):
     return q
 
 
+def person_item(cam, name, q, o, age=AGE, sh=0.28, **kw):
+    def fn(ctx):
+        shadow_at(ctx, cam, q["pel"][0], q["pel"][2], sh, 0.25)
+        fig(ctx, cam, name, q, o, age, **kw)
+    return (cam.depth(q["pel"]), fn, ("pt", np.asarray(q["pel"], float)))
+
+
 def street_shot(cam, t):
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t)
+    L.street_day(ctx, cam, t, boxes=False)
     qe = walk_pose(WALK11, t, AGE)
     qr = ryan_wait_pose(t)
-    people = sorted([(cam.depth(qr["pel"]), "ryan", qr, RYAN_16),
-                     (cam.depth(qe["pel"]), "ethan", qe, ETHAN_16)], key=lambda it: -it[0])
-    near = 1 if cam.pos[0] > L.FENCE_X else -1
-    for far_pass in (True, False):                     # quem está do lado de lá da cerca desenha-se antes dela
-        for d, name, q, o in people:
-            if ((q["pel"][0] - L.FENCE_X) * near < 0) == far_pass:
-                shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.28, 0.25)
-                fig(ctx, cam, name, q, o, AGE)
-        if far_pass:
-            L.fence(ctx, cam)
+    L.layer(ctx, cam, [person_item(cam, "ethan", qe, ETHAN_16), person_item(cam, "ryan", qr, RYAN_16)])
     day_grade(ctx)
     return s, ctx
 
@@ -237,22 +235,18 @@ def ryan12(t):
 def shot12(t):
     cam = CAM12(t)
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t)
+    L.street_day(ctx, cam, t, boxes=False)
     qe = ethan12(t)
     qr = ryan12(t)
     if t > 9.25 and t < 9.5:
         qe = pmix(E_STAND, qe, ramp(t, 9.25, 9.5))
-    head_x = qe["pel"][0] + (0.45 if t < CRAWL_T1 else 0.0)
-    if head_x < 0.0:                                 # a cabeça ainda do lado de lá da cerca
-        fig(ctx, cam, "ethan", qe, ETHAN_16, AGE)
-        L.fence(ctx, cam)
-        people = [("ryan", qr, RYAN_16)]
-    else:
-        L.fence(ctx, cam)
-        people = [("ethan", qe, ETHAN_16), ("ryan", qr, RYAN_16)]
-    for name, q, o in sorted(people, key=lambda p: -cam.depth(p[1]["pel"])):
-        shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.30, 0.25)
-        fig(ctx, cam, name, q, o, AGE)
+    # a gatinhar, a profundidade que conta é a da cabeça (passa primeiro o buraco)
+    qd = dict(qe)
+    if t < CRAWL_T1:
+        qd["pel"] = np.asarray(qe["pel"]) + v(0.45, 0, 0)
+    it_e = person_item(cam, "ethan", qe, ETHAN_16, sh=0.30)
+    it_e = (cam.depth(qd["pel"]), it_e[1], ("pt", np.asarray(qd["pel"], float)))
+    L.layer(ctx, cam, [it_e, person_item(cam, "ryan", qr, RYAN_16, sh=0.30)])
     day_grade(ctx)
     return s
 

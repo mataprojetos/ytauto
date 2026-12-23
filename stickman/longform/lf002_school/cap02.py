@@ -59,7 +59,7 @@ def holding_letter(q, dist=0.30, up=0.0, tilt=0.35, w=0.30, h=0.40, age=AGE):
 
 # ================================================================ 2.1 · o carteiro chega (0–4.2)
 POST_WALK = Walk([(-0.8, -13.2, -6.9), (4.2, -8.0, -6.25), (4.6, -8.0, -6.25)],
-                 [(-0.8, PI / 2), (3.6, PI / 2), (4.2, PI)], stride=0.62, t_start=-0.8, t_stop=4.2)
+                 [(-0.8, PI / 2), (3.4, PI / 2), (4.2, 0.0)], stride=0.62, t_start=-0.8, t_stop=4.2)
 CAM21 = CamTrack([(0.0, v(6.5, 3.6, -20.0), v(-4.0, 1.6, -3.0), 42.0),
                   (4.2, v(5.5, 3.2, -18.5), v(-5.0, 1.5, -3.5), 40.0)])
 
@@ -73,18 +73,19 @@ def postman_pose(t, wk=POST_WALK, deliver=None):
     return q
 
 
+def person_item(cam, name, q, o, age, before=None, after=None):
+    def fn(ctx):
+        shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.28, 0.25)
+        fig(ctx, cam, name, q, o, age, before=before)
+        if after:
+            after(ctx)
+    return (cam.depth(q["pel"]), fn, ("pt", np.asarray(q["pel"], float)))
+
+
 def street(cam, t, people, mail=None, grade_k=0.10):
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t, mail=mail)
-    near = 1 if cam.pos[0] > L.FENCE_X else -1
-    people = sorted(people, key=lambda p: -cam.depth(p[1]["pel"]))
-    for far_pass in (True, False):
-        for name, q, o, age in people:
-            if ((q["pel"][0] - L.FENCE_X) * near < 0) == far_pass:
-                shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.28, 0.25)
-                fig(ctx, cam, name, q, o, age)
-        if far_pass:
-            L.fence(ctx, cam)
+    L.street_day(ctx, cam, t, mail=mail, boxes=False)
+    L.layer(ctx, cam, [person_item(cam, name, q, o, age) for name, q, o, age in people], mail)
     grade(ctx, grade_k)
     return s, ctx
 
@@ -94,11 +95,11 @@ def shot21(t):
 
 
 # ================================================================ 2.2 · as duas caixas (4.2–8.4)
-CAM22A = CamTrack([(4.2, v(-5.6, 1.55, -9.6), v(-8.0, 1.10, -5.8), 34.0),
-                   (6.3, v(-5.9, 1.50, -9.3), v(-8.0, 1.12, -5.8), 32.0)])
-POST_B = Walk([(6.0, 9.4, -6.25), (6.4, 9.4, -6.25)], [(6.0, PI), (6.4, PI)], stride=0.62)
-CAM22B = CamTrack([(6.3, v(11.6, 1.55, -9.6), v(9.4, 1.10, -5.8), 34.0),
-                   (8.4, v(11.3, 1.50, -9.3), v(9.4, 1.12, -5.8), 32.0)])
+CAM22A = CamTrack([(4.2, v(-4.4, 1.50, -8.2), v(-8.0, 1.10, -5.9), 34.0),
+                   (6.3, v(-4.7, 1.48, -7.9), v(-8.0, 1.12, -5.9), 32.0)])
+POST_B = Walk([(6.0, 9.4, -6.25), (6.4, 9.4, -6.25)], [(6.0, 0.0), (6.4, 0.0)], stride=0.62)
+CAM22B = CamTrack([(6.3, v(13.0, 1.50, -8.2), v(9.4, 1.10, -5.9), 34.0),
+                   (8.4, v(12.7, 1.48, -7.9), v(9.4, 1.12, -5.9), 32.0)])
 
 
 def shot22a(t):
@@ -122,8 +123,10 @@ def mail_insert(t, who, t0, t1):
     k = clamp((t - t0) / (t1 - t0))
     cam = look(v(x + 0.25 - 0.10 * k, 1.42, z - 0.95 + 0.12 * k), v(x, 1.17, z - 0.20), 30.0)
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t, mail={"ethan": dict(flag_up=1.0, open_=1.0, letter=who != "ethan"),
-                                    "ryan": dict(flag_up=1.0, open_=1.0, letter=who != "ryan")})
+    mail = {"ethan": dict(flag_up=1.0, open_=1.0, letter=who != "ethan"),
+            "ryan": dict(flag_up=1.0, open_=1.0, letter=who != "ryan")}
+    L.street_day(ctx, cam, t, mail=mail, boxes=False)
+    L.layer(ctx, cam, [], mail)
     zf = z - 0.262
     L.envelope(ctx, cam, v(x, 1.165, zf + 0.06), v(1, 0, 0), r3d.norm(v(0, -1.0, -0.30)), w=0.22, h=0.15, back=True)
     grade(ctx, 0.12, 0.40)
@@ -141,10 +144,13 @@ def shot23b(t):
 # ================================================================ 2.4 · saem de casa ao mesmo tempo (13.4–17.2)
 E_DOOR_X = (L.ETHAN_HOUSE[0] + L.ETHAN_HOUSE[1]) / 2
 R_DOOR_X = (L.RYAN_HOUSE[0] + L.RYAN_HOUSE[1]) / 2
-E_OUT = Walk([(12.6, E_DOOR_X, -1.30), (15.4, E_DOOR_X, -4.6), (16.4, L.E_MAIL[0] + 0.5, -5.15), (17.4, L.E_MAIL[0] + 0.5, -5.15)],
-             [(12.6, PI), (15.4, PI), (16.4, PI - 0.6), (17.4, PI - 0.6)], stride=0.62, t_start=12.6, t_stop=16.4)
-R_OUT = Walk([(12.7, R_DOOR_X, -1.30), (15.5, R_DOOR_X, -4.6), (16.5, L.R_MAIL[0] - 0.5, -5.15), (17.5, L.R_MAIL[0] - 0.5, -5.15)],
-             [(12.7, PI), (15.5, PI), (16.5, PI + 0.6), (17.5, PI + 0.6)], stride=0.62, t_start=12.7, t_stop=16.5)
+E_OUT = Walk([(12.6, E_DOOR_X, -1.30), (15.2, E_DOOR_X, -5.7), (16.4, L.E_MAIL[0] + 0.45, -6.3),
+              (17.4, L.E_MAIL[0] + 0.45, -6.3)],
+             [(12.6, PI), (15.2, PI), (16.0, 2 * PI - 0.85), (17.4, 2 * PI - 0.85)], stride=0.62, t_start=12.6,
+             t_stop=16.4)
+R_OUT = Walk([(12.7, R_DOOR_X, -1.30), (15.3, R_DOOR_X, -5.7), (16.5, L.R_MAIL[0] - 0.45, -6.3),
+              (17.5, L.R_MAIL[0] - 0.45, -6.3)],
+             [(12.7, PI), (15.3, PI), (16.1, 0.85), (17.5, 0.85)], stride=0.62, t_start=12.7, t_stop=16.5)
 CAM24 = CamTrack([(13.4, v(4.0, 4.2, -21.0), v(0.0, 1.6, -2.0), 46.0),
                   (17.2, v(3.5, 3.6, -19.0), v(0.0, 1.4, -3.0), 44.0)])
 
@@ -169,10 +175,10 @@ def shot24(t):
 FZ = -3.4
 E_FENCE = stand(-0.55, FZ, PI / 2, hip=HIP, lean=0.03, head=0.10)
 R_FENCE = stand(0.55, FZ, -PI / 2, hip=HIP, lean=0.03, head=0.10)
-CAM25 = CamTrack([(17.2, v(1.25, 1.55, -7.6), v(0.0, 1.30, FZ), 34.0),
-                  (22.6, v(1.05, 1.50, -6.6), v(0.0, 1.28, FZ), 32.0)])
-CAM26 = CamTrack([(22.6, v(0.9, 1.45, -5.6), v(0.0, 1.25, FZ), 30.0),
-                  (25.2, v(0.8, 1.45, -5.2), v(0.0, 1.25, FZ), 28.0)])
+CAM25 = CamTrack([(17.2, v(1.30, 1.60, -4.95), v(0.0, 1.25, FZ), 46.0),
+                  (22.6, v(1.20, 1.55, -4.85), v(0.0, 1.25, FZ), 44.0)])
+CAM26 = CamTrack([(22.6, v(0.95, 1.50, -4.85), v(0.0, 1.22, FZ), 36.0),
+                  (25.2, v(0.90, 1.50, -4.75), v(0.0, 1.22, FZ), 34.0)])
 
 
 def at_fence(base, t, opened):
@@ -198,26 +204,19 @@ def fence_scene(cam, t):
     qe, le = at_fence(E_FENCE, t, k)
     qr, lr = at_fence(R_FENCE, t, k)
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t, mail={"ethan": dict(flag_up=1.0), "ryan": dict(flag_up=1.0)})
-    near = 1 if cam.pos[0] > 0 else -1
-    order = [("ethan", qe, ETHAN_18, le), ("ryan", qr, RYAN_18, lr)]
-    far = [o for o in order if (o[1]["pel"][0]) * near < 0]
-    close = [o for o in order if (o[1]["pel"][0]) * near >= 0]
-    for grp in (far, None, close):
-        if grp is None:
-            L.fence(ctx, cam)
-            continue
-        for name, q, o, lt in grp:
-            shadow_at(ctx, cam, q["pel"][0], q["pel"][2], 0.28, 0.25)
+    mail = {"ethan": dict(flag_up=1.0), "ryan": dict(flag_up=1.0)}
+    L.street_day(ctx, cam, t, mail=mail, boxes=False)
+    items = []
+    for name, q, o, lt in (("ethan", qe, ETHAN_18, le), ("ryan", qr, RYAN_18, lr)):
+        def before(c, lt=lt):
+            S.letter(c, cam, lt[0], lt[1], lt[2], "", (0.5, 0.5, 0.5), w=0.30, h=0.40)
 
-            def before(c, lt=lt):
-                if lt is not None:
-                    S.letter(c, cam, lt[0], lt[1], lt[2], "", (0.5, 0.5, 0.5), w=0.30, h=0.40)
-            fig(ctx, cam, name, q, o, AGE, before=before if lt is not None else None)
+        def after(c, q=q, lt=lt):
             if lt is None:                           # envelope fechado na mão
-                hr = q["handR"]
-                L.envelope(ctx, cam, hr + v(0, -0.02, 0), r3d.basis(q["yaw"])[1], v(0, -1, 0), w=0.22, h=0.14,
-                           back=True)
+                L.envelope(c, cam, q["handR"] + v(0, -0.02, 0), r3d.basis(q["yaw"])[1], v(0, -1, 0), w=0.22,
+                           h=0.14, back=True)
+        items.append(person_item(cam, name, q, o, AGE, before=before if lt is not None else None, after=after))
+    L.layer(ctx, cam, items, mail)
     grade(ctx)
     return s, ctx
 

@@ -22,7 +22,7 @@ PAVE = (0.80, 0.78, 0.74)
 BRICK = (0.66, 0.36, 0.28)
 
 
-def face(ctx, cam, pts, col, lw=1.6, amb=0.62, both=False, line=LINE):
+def face(ctx, cam, pts, col, lw=1.6, amb=0.62, both=False, line=LINE, seamless=False):
     """Polígono plano sombreado pela normal; não desenha se estiver de costas para a câmara (salvo both)."""
     p = [np.asarray(q, float) for q in pts]
     n = np.cross(p[1] - p[0], p[2] - p[0])
@@ -35,36 +35,60 @@ def face(ctx, cam, pts, col, lw=1.6, amb=0.62, both=False, line=LINE):
         if not both:
             return
         n = -n
-    S.poly(ctx, cam, p, S.shade(col, n, amb), line, lw)
+    c_ = S.shade(col, n, amb)
+    S.poly(ctx, cam, p, c_, c_ if seamless else line, 1.0 if seamless else lw)
 
 
 # ---------------------------------------------------------------- casas e rua
-def gable_house(ctx, cam, x0, x1, z0, z1, h=5.6, roof_h=2.2, wall=(0.95, 0.93, 0.86), roof=(0.42, 0.30, 0.28),
+def gable_house(ctx, cam, x0, x1, z0, z1, h=5.6, roof_h=2.2, wall=(0.95, 0.93, 0.86), roof=(0.50, 0.34, 0.30),
                 trim=(0.20, 0.36, 0.66), door_u=None, lit=0.0, night=False):
-    """Casa vista da rua (fachada em z0, virada para -z). Telhado de duas águas ao longo de x."""
-    S.box(ctx, cam, x0, x1, 0, h, z0, z1, wall, lw=1.8)
+    """Casa vista da rua (fachada em z0, virada para -z). Telhado de duas águas ao longo de x.
+    Ordem: água de trás -> paredes -> empenas -> água da frente (a casa tapa o beiral de trás, que com a câmara
+    abaixo do telhado aparece por cima da fachada)."""
     zm = (z0 + z1) / 2
-    ov = 0.35
-    ridge0, ridge1 = v(x0 - ov, h + roof_h, zm), v(x1 + ov, h + roof_h, zm)
-    e0f, e1f = v(x0 - ov, h - 0.15, z0 - ov), v(x1 + ov, h - 0.15, z0 - ov)
-    e0b, e1b = v(x0 - ov, h - 0.15, z1 + ov), v(x1 + ov, h - 0.15, z1 + ov)
-    # empenas (triângulos dos lados)
-    face(ctx, cam, [v(x0, h, z0), v(x0, h, z1), v(x0, h + roof_h - 0.1, zm)], wall)
-    face(ctx, cam, [v(x1, h, z1), v(x1, h, z0), v(x1, h + roof_h - 0.1, zm)], wall)
-    face(ctx, cam, [e1b, e0b, ridge0, ridge1], roof)                # água de trás
-    face(ctx, cam, [e0f, e1f, ridge1, ridge0], roof)                # água da frente
-    # telhas: linhas na água da frente
-    nf = np.cross(e1f - e0f, ridge0 - e0f)
-    for k in (np.linspace(0.15, 0.85, 5) if float(np.dot(cam.pos - e0f, nf)) > 0 else ()):
-        a = e0f + (ridge0 - e0f) * k
-        b = e1f + (ridge1 - e1f) * k
-        S.seg(ctx, cam, a, b, S.mul(roof, 0.7), 1.0)
+    ov = 0.35                                         # beiral à frente e atrás
+    ox = 0.10                                         # nas empenas o telhado fica quase rente à parede
+    T = 0.16                                          # grossura do telhado (vê-se nas pontas)
+    rt = h + roof_h
+
+    def quad(pts, out, col, lw=1.4):
+        c = sum(pts) / len(pts)
+        if float(np.dot(cam.pos - c, out)) > 0:
+            S.poly(ctx, cam, pts, S.shade(col, r3d.norm(out), 0.62), LINE, lw)
+
+    def slab(zs):
+        """Uma água do telhado como laje com grossura: zs = z do beiral (z0 - ov ou z1 + ov)."""
+        e0, e1 = v(x0 - ox, h - 0.15, zs), v(x1 + ox, h - 0.15, zs)
+        r0, r1 = v(x0 - ox, rt, zm), v(x1 + ox, rt, zm)
+        dn = v(0, -T, 0)
+        slope = r3d.norm(r0 - e0)
+        up = r3d.norm(np.cross(slope, v(1, 0, 0)) if zs < zm else np.cross(v(1, 0, 0), slope))
+        if up[1] < 0:
+            up = -up
+        kw = ov / abs(zm - zs)                        # só a parte que sai da parede (o resto fica dentro da casa)
+        w0, w1 = e0 + (r0 - e0) * kw, e1 + (r1 - e1) * kw
+        quad([e0 + dn, e1 + dn, w1 + dn, w0 + dn], -up, S.mul(roof, 0.75))           # por baixo do beiral
+        quad([e0 + dn, e1 + dn, e1, e0], v(0, 0, -1 if zs < zm else 1), S.mul(roof, 0.85))  # testa do beiral
+        quad([e0 + dn, e0, r0, r0 + dn], v(-1, 0, 0), S.mul(roof, 0.70))             # pontas das empenas
+        quad([e1 + dn, e1, r1, r1 + dn], v(1, 0, 0), S.mul(roof, 0.70))
+        quad([e0, e1, r1, r0], up, roof)                                                # telhas
+        nf = up
+        if float(np.dot(cam.pos - (e0 + r1) / 2, nf)) > 0:
+            for k in np.linspace(0.12, 0.88, 6):
+                a = e0 + (r0 - e0) * k
+                b = e1 + (r1 - e1) * k
+                S.seg(ctx, cam, a, b, S.mul(roof, 0.68), 1.0)
+    slab(z1 + ov)                                     # água de trás primeiro (atrás das paredes e empenas)
+    S.box(ctx, cam, x0, x1, 0, h, z0, z1, wall, lw=1.8)
+    face(ctx, cam, [v(x0, h - 0.01, z0), v(x0, h - 0.01, z1), v(x0, rt - 0.12, zm)], wall, seamless=True)
+    face(ctx, cam, [v(x1, h - 0.01, z1), v(x1, h - 0.01, z0), v(x1, rt - 0.12, zm)], wall, seamless=True)
+    slab(z0 - ov)                                     # água da frente
+    S.seg(ctx, cam, v(x0 - ox, rt + 0.01, zm), v(x1 + ox, rt + 0.01, zm), LINE, 2.2)   # cumeeira
     # porta, alpendre e degraus
     du = door_u if door_u is not None else (x0 + x1) / 2
     S.box(ctx, cam, du - 0.9, du + 0.9, 0, 0.18, z0 - 1.2, z0, (0.78, 0.76, 0.72), lw=1.2)
     S.box(ctx, cam, du - 0.75, du + 0.75, 0.18, 0.34, z0 - 0.7, z0, (0.80, 0.78, 0.74), lw=1.2)
-    S.door(ctx, cam, ("z", z0), du - 0.48, du + 0.48, h=2.15, col=trim, window=(0.80, 0.88, 0.95) if not night
-           else (1.0, 0.85, 0.55))
+    front_door(ctx, cam, z0, du, 0.34, trim, night)    # assente no degrau de cima (antes começava no chão)
     S.box(ctx, cam, du - 1.05, du + 1.05, 2.45, 2.58, z0 - 1.3, z0, S.mul(wall, 0.95), lw=1.2)   # pala
     for sx in (-0.95, 0.95):
         S.box(ctx, cam, du + sx - 0.05, du + sx + 0.05, 0.34, 2.45, z0 - 1.2, z0 - 1.1, (0.96, 0.96, 0.95), lw=1.0)
@@ -72,18 +96,46 @@ def gable_house(ctx, cam, x0, x1, z0, z1, h=5.6, roof_h=2.2, wall=(0.95, 0.93, 0
     glass = (0.62, 0.78, 0.90) if not night else (0.20, 0.24, 0.36)
     lit_glass = (1.0, 0.86, 0.55)
     rng = np.random.default_rng(int(abs(x0) * 7))
-    rows = [(0.9, 2.2), (3.3, 4.6)]
-    cols = [u for u in np.arange(x0 + 1.2, x1 - 1.0, 2.1) if abs(u + 0.55 - du) > 1.4 or rows]
-    for (y0, y1) in rows:
-        for u in cols:
-            if y0 < 2.5 and abs(u + 0.55 - du) < 1.5:
-                continue
+    # menos janelas e simétricas à volta da porta (pedido do dono): em cima 3 (uma por cima da porta), em baixo
+    # uma de cada lado da porta; tudo centrado na fachada
+    ww, gap = 1.1, 2.7
+    layout = [((0.9, 2.2), (-gap, gap)), ((3.3, 4.6), (-gap, 0.0, gap))]
+    for (y0, y1), offs in layout:
+        for off in offs:
+            u = du + off - ww / 2
             g = lit_glass if (night and rng.random() < lit) else glass
-            S.frame_rect(ctx, cam, ("z", z0), u, u + 1.1, y0, y1, (0.97, 0.97, 0.96), g, t=0.07)
-            S.poly(ctx, cam, S.wall_rect(("z", z0), u + 0.53, u + 0.57, y0, y1, 0.012), (0.97, 0.97, 0.96), LINE, 0.8)
-            for su in (u - 0.42, u + 1.17):
+            S.frame_rect(ctx, cam, ("z", z0), u, u + ww, y0, y1, (0.97, 0.97, 0.96), g, t=0.07)
+            S.poly(ctx, cam, S.wall_rect(("z", z0), u + ww / 2 - 0.02, u + ww / 2 + 0.02, y0, y1, 0.012),
+                   (0.97, 0.97, 0.96), LINE, 0.8)
+            for su in (u - 0.42, u + ww + 0.07):
                 S.poly(ctx, cam, S.wall_rect(("z", z0), su, su + 0.35, y0 - 0.05, y1 + 0.05, 0.010), trim, LINE, 1.0)
     return du
+
+
+def front_door(ctx, cam, z0, du, y0, col, night=False, w=0.96, h=2.10):
+    """Porta da rua na fachada z0: aro branco, soleira, 4 almofadas, postigo de vidro em cima, puxador."""
+    u0, u1 = du - w / 2, du + w / 2
+    pl = ("z", z0)
+    S.poly(ctx, cam, S.wall_rect(pl, u0 - 0.08, u1 + 0.08, y0, y0 + h + 0.09, 0.004), (0.96, 0.96, 0.95), LINE, 1.4)
+    S.poly(ctx, cam, S.wall_rect(pl, u0, u1, y0, y0 + h, 0.008), col, LINE, 1.4)
+    dk = S.mul(col, 0.82)
+    m = 0.10
+    for (a, b, c, d) in ((u0 + m, du - 0.04, y0 + 0.15, y0 + 0.85), (du + 0.04, u1 - m, y0 + 0.15, y0 + 0.85),
+                         (u0 + m, du - 0.04, y0 + 0.97, y0 + 1.45), (du + 0.04, u1 - m, y0 + 0.97, y0 + 1.45)):
+        S.poly(ctx, cam, S.wall_rect(pl, a, b, c, d, 0.011), dk, LINE, 0.9)
+    glass = (1.0, 0.85, 0.55) if night else (0.80, 0.88, 0.95)
+    S.poly(ctx, cam, S.wall_rect(pl, u0 + m, u1 - m, y0 + 1.58, y0 + h - 0.12, 0.011), glass, LINE, 1.0)
+    S.box(ctx, cam, u0 - 0.10, u1 + 0.10, y0 - 0.03, y0 + 0.02, z0 - 0.08, z0, (0.70, 0.68, 0.64), lw=1.0)  # soleira
+    p = v(u1 - 0.10, y0 + 1.0, z0 - 0.03)
+    x, y = cam.px(p)
+    rr = 0.03 * cam.scale(p)
+    ctx.new_path()
+    ctx.arc(x, y, rr + 1, 0, 2 * PI)
+    ctx.set_source_rgb(*LINE)
+    ctx.fill()
+    ctx.arc(x, y, rr, 0, 2 * PI)
+    ctx.set_source_rgb(0.88, 0.76, 0.36)
+    ctx.fill()
 
 
 def picket_fence(ctx, cam, x, za, zb, h=1.25, hole=None, col=WOOD_FENCE, step=0.16, side=+1):
@@ -162,11 +214,45 @@ FENCE_X = 0.0
 HOLE = (-2.15, -1.30, 0.92)            # buraco na cerca (z0, z1, altura das estacas partidas)
 
 
+def _tree_list(seed, zones, n):
+    rng = np.random.default_rng(seed)
+    out = []
+    for (xa, xb, za, zb) in zones:
+        for _ in range(n):
+            out.append((rng.uniform(xa, xb), rng.uniform(za, zb), rng.uniform(4.5, 7.5), rng.uniform(1.6, 2.4),
+                        int(rng.integers(0, 999)), rng.uniform(-0.06, 0.06)))
+    return out
+
+
+# atrás das casas (quintais das traseiras) e ao fundo, dos dois lados da cerca
+BACK_TREES = _tree_list(7, [(-24, -2.5, 9.5, 16.0), (2.5, 24, 9.5, 16.0), (-1.8, 1.8, 10.0, 15.0),
+                            (-34, -14, 4.0, 14.0), (14, 34, 4.0, 14.0)], 6)
+# só nos terrenos dos lados (pedido do dono): ao lado das casas e para trás, nunca à frente das fachadas
+SIDE_TREES = _tree_list(9, [(-30, -14.0, 1.0, 9.0), (14.0, 30, 1.0, 9.0)], 6)
+
+
+def trees(ctx, cam, lst):
+    for (x, z, h, r, sd, dc) in sorted(lst, key=lambda q: -cam.depth(v(q[0], 2.0, q[1]))):
+        if cam.depth(v(x, 2.0, z)) < 1.0:
+            continue
+        S.tree(ctx, cam, x, z, h, r, col=(0.34 + dc, 0.56 + dc, 0.32), seed=sd)
+
+
 E_MAIL = ((-11.0 + -2.2) / 2 - 1.4, -5.6)     # caixas do correio (x, z)
 R_MAIL = ((2.2 + 11.0) / 2 + 1.4, -5.6)
 
 
-def street_day(ctx, cam, t=0.0, sky=None, night=False, mail=None):
+def mailboxes(ctx, cam, mail=None, side=None):
+    """Caixas do correio; side = +1/-1 só as do lado x>0 / x<0 da cerca (para desenhar a do lado de lá antes da
+    cerca e a do lado de cá depois: senão a cerca, mais longe, aparecia por cima da caixa)."""
+    mb = mail or {}
+    if side in (None, -1):
+        mailbox(ctx, cam, *E_MAIL, col=(0.20, 0.36, 0.66), **mb.get("ethan", {}))
+    if side in (None, 1):
+        mailbox(ctx, cam, *R_MAIL, col=(0.70, 0.18, 0.16), **mb.get("ryan", {}))
+
+
+def street_day(ctx, cam, t=0.0, sky=None, night=False, mail=None, boxes=True):
     """A rua: estrada (z -15..-8), passeio (-8..-6), relvados (-6..0), as duas casas e a cerca entre elas."""
     if sky is None:
         sky = [(0, (0.46, 0.68, 0.93)), (0.65, (0.78, 0.88, 0.97)), (1, (0.93, 0.95, 0.97))]
@@ -190,20 +276,151 @@ def street_day(ctx, cam, t=0.0, sky=None, night=False, mail=None):
         du = (x0 + x1) / 2
         S.poly(ctx, cam, [v(du - 0.6, 0.004, -6), v(du + 0.6, 0.004, -6), v(du + 0.6, 0.004, z0 - 1.2),
                           v(du - 0.6, 0.004, z0 - 1.2)], (0.82, 0.80, 0.76), LINE, 1.0)
+    # árvores atrás das casas e no meio delas (pedido do dono: encher o espaço vazio à volta das casas)
+    hd = min(cam.depth(v((h[0] + h[1]) / 2, 3.0, h[2])) for h in (ETHAN_HOUSE, RYAN_HOUSE))
+    far_side = [q for q in SIDE_TREES if cam.depth(v(q[0], 2.0, q[1])) > hd]
+    trees(ctx, cam, BACK_TREES + far_side)           # mais longe do que as casas: desenhadas antes delas
+    for it in sorted(fence_items(cam, back=True), key=lambda it: -it[0]):     # cercas ao lado/atrás das casas
+        it[1](ctx)
     # casas (mais funda primeiro: a da esquerda/direita conforme a câmara)
     houses = [(ETHAN_HOUSE, (0.20, 0.38, 0.70), (0.93, 0.93, 0.88)), (RYAN_HOUSE, (0.70, 0.18, 0.16), (0.95, 0.90, 0.80))]
     houses.sort(key=lambda hh: -cam.depth(v((hh[0][0] + hh[0][1]) / 2, 3, hh[0][2])))
     for (x0, x1, z0, z1), trim, wall in houses:
         gable_house(ctx, cam, x0, x1, z0, z1, trim=trim, wall=wall, night=night, lit=0.5)
     # caixas do correio à beira do passeio
-    mb = mail or {}
-    mailbox(ctx, cam, *E_MAIL, col=(0.20, 0.36, 0.66), **mb.get("ethan", {}))
-    mailbox(ctx, cam, *R_MAIL, col=(0.70, 0.18, 0.16), **mb.get("ryan", {}))
+    trees(ctx, cam, [q for q in SIDE_TREES if q not in far_side])
+    if boxes:
+        mailboxes(ctx, cam, mail)
+
+
+# ---------------------------------------------------------------- cercas dos dois terrenos (pedido do dono)
+FRONT_Z, BACK_Z, LOT_X, GATE_W = -5.2, 10.0, 14.0, 0.9
+
+
+def fence_lines():
+    """(p0, p1, altura, buraco) de cada troço: frente baixa com um portão aberto no caminho de cada casa, lados,
+    traseiras e a divisória do meio com o buraco (em metros ao longo do troço)."""
+    dE = (ETHAN_HOUSE[0] + ETHAN_HOUSE[1]) / 2
+    dR = (RYAN_HOUSE[0] + RYAN_HOUSE[1]) / 2
+    out = [(v(a, 0, FRONT_Z), v(b, 0, FRONT_Z), 1.0, None)
+           for a, b in ((-LOT_X, dE - GATE_W), (dE + GATE_W, 0.0), (0.0, dR - GATE_W), (dR + GATE_W, LOT_X))]
+    out += [(v(-LOT_X, 0, FRONT_Z), v(-LOT_X, 0, BACK_Z), 1.25, None),
+            (v(LOT_X, 0, FRONT_Z), v(LOT_X, 0, BACK_Z), 1.25, None),
+            (v(-LOT_X, 0, BACK_Z), v(LOT_X, 0, BACK_Z), 1.25, None),
+            (v(FENCE_X, 0, FRONT_Z), v(FENCE_X, 0, BACK_Z), 1.25,
+             (HOLE[0] - FRONT_Z, HOLE[1] - FRONT_Z, HOLE[2]))]
+    return out
+
+
+def picket_piece(ctx, cam, p0, p1, h, u0, u1, hole=None, col=WOOD_FENCE, step=0.16):
+    """Um bocado (u0..u1 metros) de uma cerca de estacas de p0 a p1, virada para a câmara."""
+    d = r3d.norm(p1 - p0)
+    n = v(d[2], 0, -d[0])
+    side = 1 if float(np.dot(cam.pos - p0, n)) > 0 else -1
+    nn = n * side
+    rail = S.mul(col, 0.85)
+
+    def rail_span(a, b, y):
+        if b - a < 0.02:
+            return
+        c = p0 + d * ((a + b) / 2) + v(0, y, 0)
+        S.obox(ctx, cam, c, (d, v(0, 1, 0), n), ((b - a) / 2, 0.04, 0.03), rail, lw=1.0)
+    if hole and u1 > hole[0] - 0.05 and u0 < hole[1] + 0.1:     # travessa de baixo partida no buraco
+        rail_span(u0, max(u0, hole[0] - 0.05), 0.34)
+        rail_span(min(u1, hole[1] + 0.1), u1, 0.34)
+    else:
+        rail_span(u0, u1, 0.34)
+    rail_span(u0, u1, h - 0.34)
+    for u in np.arange(math.ceil(u0 / step) * step, u1 - 1e-6, step):
+        top, bot = h, 0.0
+        if hole and hole[0] <= u <= hole[1]:
+            k = (u - hole[0]) / (hole[1] - hole[0])
+            bot = hole[2] * (0.90 + 0.10 * math.sin(k * PI * 3.1))
+            if bot > top - 0.25:
+                continue
+        a, b = p0 + d * u + nn * 0.035, p0 + d * min(u + step * 0.72, u1) + nn * 0.035
+        m = (a + b) / 2
+        pts = [a + v(0, bot, 0), b + v(0, bot, 0), b + v(0, top - 0.06, 0), m + v(0, top, 0), a + v(0, top - 0.06, 0)]
+        S.poly(ctx, cam, pts, S.shade(col, nn), LINE, 1.1)
+        if bot > 0.02:
+            S.poly(ctx, cam, [a + v(0, bot, 0), m + v(0, bot - 0.06, 0), b + v(0, bot, 0)], S.mul(col, 0.8), LINE, 0.9)
+
+
+FENCE_SPLIT_Z = 0.5          # bocados com o centro atrás disto ficam ao lado/atrás das casas: desenham-se antes delas
+
+
+def fence_items(cam, piece=1.0, back=False):
+    items = []
+    for p0, p1, h, hole in fence_lines():
+        L_ = float(np.linalg.norm(p1 - p0))
+        k = max(1, int(math.ceil(L_ / piece)))
+        d = r3d.norm(p1 - p0)
+        for i in range(k):
+            u0, u1 = L_ * i / k, L_ * (i + 1) / k
+            c = p0 + d * ((u0 + u1) / 2) + v(0, 0.6, 0)
+            if (c[2] >= FENCE_SPLIT_Z) != back:
+                continue
+            dep = cam.depth(c)
+            if dep < -1.0:
+                continue
+            items.append((dep, (lambda p0=p0, p1=p1, h=h, u0=u0, u1=u1, hole=hole:
+                                lambda ctx: picket_piece(ctx, cam, p0, p1, h, u0, u1, hole))(), ("line", p0, p1)))
+    return items
+
+
+def layer(ctx, cam, extra=(), mail=None, boxes=True):
+    """Desenha as cercas (em bocados), as caixas do correio e os itens extra [(profundidade, fn(ctx)[, posição])].
+    Ordem: do mais longe para o mais perto, MAS cada pessoa/caixa (com posição) vem depois dos bocados de cerca que
+    estão do mesmo lado que a câmara (ficam atrás dela) e antes dos que estão do lado oposto (ficam à frente):
+    com a câmara rasante à cerca a profundidade sozinha falhava (a cerca aparecia à frente de quem estava cá)."""
+    import heapq
+    items = list(fence_items(cam)) + [it if len(it) == 3 else (it[0], it[1], None) for it in extra]
+    if boxes:
+        mb = mail or {}
+        for (x, z), col, key in ((E_MAIL, (0.20, 0.36, 0.66), "ethan"), (R_MAIL, (0.70, 0.18, 0.16), "ryan")):
+            items.append((cam.depth(v(x, 1.1, z)),
+                          (lambda x=x, z=z, col=col, key=key: lambda c: mailbox(c, cam, x, z, col=col,
+                                                                                **mb.get(key, {})))(),
+                          ("pt", v(x, 1.1, z))))
+    n = len(items)
+    succ = [[] for _ in range(n)]
+    indeg = [0] * n
+    lines = [(i, it[2][1], it[2][2]) for i, it in enumerate(items) if it[2] is not None and it[2][0] == "line"]
+    for j, it in enumerate(items):
+        if it[2] is None or it[2][0] == "line":
+            continue
+        pt = np.asarray(it[2][1] if it[2][0] == "pt" else it[2], float)
+        for i, p0, p1 in lines:
+            d = r3d.norm(p1 - p0)
+            nrm = v(d[2], 0, -d[0])
+            sp = float(np.dot(pt - p0, nrm))
+            sc = float(np.dot(cam.pos - p0, nrm))
+            if abs(sp) < 0.05:
+                continue
+            if sp * sc > 0:                           # mesmo lado da câmara: cerca atrás -> cerca primeiro
+                succ[i].append(j)
+                indeg[j] += 1
+            else:                                     # lado oposto: cerca à frente -> pessoa primeiro
+                succ[j].append(i)
+                indeg[i] += 1
+    heap = [(-items[k][0], k) for k in range(n) if indeg[k] == 0]
+    heapq.heapify(heap)
+    done = 0
+    while heap:
+        _, k = heapq.heappop(heap)
+        items[k][1](ctx)
+        done += 1
+        for m in succ[k]:
+            indeg[m] -= 1
+            if indeg[m] == 0:
+                heapq.heappush(heap, (-items[m][0], m))
+    if done < n:                                      # ciclo (não devia acontecer): o resto por profundidade
+        for k in sorted((k for k in range(n) if indeg[k] > 0), key=lambda k: -items[k][0]):
+            items[k][1](ctx)
 
 
 def fence(ctx, cam):
-    side = 1 if cam.pos[0] > FENCE_X else -1
-    picket_fence(ctx, cam, FENCE_X, -6.0, 10.0, hole=HOLE, side=side)
+    layer(ctx, cam, boxes=False)
 
 
 # ---------------------------------------------------------------- escola

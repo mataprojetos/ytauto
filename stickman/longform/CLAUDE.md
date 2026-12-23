@@ -70,3 +70,9 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
   (calote na cabeça vista de qualquer ângulo, `_sphere_cap`), `cap` (boné com pala), `satchel`; `sets_lf` com
   `envelope`, `mailbox(open_, letter)`, `kitchen(warm)`, `station`. Cartas lidas em plano do ponto de vista (câmara
   nos olhos, só os braços): por cima do ombro a cabeça tapava a carta.
+- Revisão da rua (pedidos do dono, 23/12/2026): telhados com grossura (água de trás desenhada antes das paredes,
+  senão o beiral de trás aparecia por cima da fachada; pontas rentes às empenas), janelas simétricas e centradas
+  (3 em cima, 2 em baixo à volta da porta), porta assente no degrau de cima com almofadas e postigo, árvores SÓ nos
+  terrenos dos lados e atrás (nunca à frente das casas), cerca à volta dos dois terrenos com um portão aberto no
+  caminho de cada casa (`sets_lf.layer`: cerca em bocados ordenados com pessoas/caixas pelo lado da cerca em que
+  estão), carteiro virado para a caixa, nomes nas legendas na cor da personagem (Ethan azul, Ryan vermelho).

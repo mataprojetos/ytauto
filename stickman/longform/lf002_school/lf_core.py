@@ -202,8 +202,18 @@ def subtitle(ctx, txt, a=1.0):
             ctx.set_line_width(lw)
             ctx.set_source_rgba(0.02, 0.02, 0.03, al * a)
             ctx.stroke_preserve()
-        ctx.set_source_rgba(0.98, 0.98, 0.96, a)
-        ctx.fill()
+        ctx.new_path()
+        # palavra a palavra: os nomes na cor da personagem (Ethan azul, Ryan vermelho), o resto branco
+        xw = x
+        for i, word in enumerate(ln.split(" ")):
+            piece = word if i == 0 else " " + word
+            core = "".join(ch for ch in word if ch.isalpha() or ch == "'").split("'")[0].upper()
+            col = NAME_COL.get(core, (0.98, 0.98, 0.96))
+            ctx.move_to(xw, y)
+            ctx.text_path(piece)
+            ctx.set_source_rgba(*col, a)
+            ctx.fill()
+            xw += ctx.text_extents(piece).x_advance
         y += lh
     ctx.restore()
 
