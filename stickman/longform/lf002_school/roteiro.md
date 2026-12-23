@@ -83,3 +83,7 @@ Dia a dia dos dois em planos de ecrã inteiro alternados (nome no canto), a most
 - Um ficheiro por capítulo em `voz_bram/cap1.mp3` … `cap8.mp3` (cap1 43,9 s · cap2 47,3 · cap3 80,4 · cap4 67,7 · cap5 54,5 · cap6 32,5 · cap7 14,8 · cap8 45,7 = 6:27 de voz).
 - Montagem para ouvir: `LF002_narracao_bram.mp3` (7:01, com 12 s de abertura, 1,5 s entre capítulos e 9 s de acidente). As pausas dentro dos capítulos (ex.: "The chair turned.") afinam-se na montagem, cortando o ficheiro do capítulo.
 - Custo: 17,7 créditos Higgsfield (687,18 → 669,48).
+
+## Voz: decisão final do dono (23/12/2026)
+- Fica a **Kokoro `am_michael` original** (speed 0.95, sem tratamento), gerada com `gen_draft.py`. A voz Bram (acima) **não se usa**.
+- Testadas e rejeitadas ("parecem robots"): versões mais lentas/graves, misturas com am_onyx e bm_george, divisão frase a frase com pausas e eco de sala. Não voltar a processar a voz.
