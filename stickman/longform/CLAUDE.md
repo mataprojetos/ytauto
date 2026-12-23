@@ -76,3 +76,8 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
   terrenos dos lados e atrás (nunca à frente das casas), cerca à volta dos dois terrenos com um portão aberto no
   caminho de cada casa (`sets_lf.layer`: cerca em bocados ordenados com pessoas/caixas pelo lado da cerca em que
   estão), carteiro virado para a caixa, nomes nas legendas na cor da personagem (Ethan azul, Ryan vermelho).
+- **Revisão crítica SEMPRE (pedido do dono, 23/12/2026):** antes de enviar qualquer storyboard ou capítulo, rever
+  cada frame em tamanho grande à procura de: pessoas a atravessar objetos (cadeiras, mesas, camas, secretárias),
+  braços esticados sem sentido, objetos a flutuar, texto fora do sítio/ao espelho, câmaras dentro de pessoas,
+  adereços genéricos que não dizem o que a narração diz (ex.: coração "♥" em vez de um coração humano).
+  Sentados: usar `lf_core.seated_person`/`chair_parts`. Desenhos num plano (livro, cartaz): virados para quem os lê.
