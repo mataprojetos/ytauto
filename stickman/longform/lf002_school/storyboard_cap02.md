@@ -14,8 +14,8 @@ farda caqui, boné e mala a tiracolo (peças novas no `lib2/dress`: `hair`, `bun
 | 2.3 | 1:11.4–1:13.9 | Insert: caixa azul aberta | O envelope branco com lacre vermelho | rua muito baixa |
 | 2.3b | 1:13.9–1:16.4 | Insert: caixa vermelha aberta | O mesmo envelope | idem |
 | 2.4 | 1:16.4–1:20.2 | Geral da rua | Saem os dois de casa ao mesmo tempo e vão às caixas | portas, passos na erva |
-| 2.5 | 1:20.2–1:25.6 | Ao pé da cerca, do lado do Ryan | Um de cada lado da cerca, olham um para o outro; abrem os envelopes | papel |
-| 2.5b | 1:25.6–1:28.2 | Mais perto | Leem (2 s de silêncio) | só a rua, muito baixa |
+| 2.5 | 1:20.2–1:24.2 | Geral da rua, de frente | Cada um junto à sua caixa, envelope na mão, olham um para o outro (já não vão à cerca: pedido do dono) | rua |
+| 2.5b | 1:24.2–1:28.2 | Cozinha do Ethan · cozinha do Ryan | Cada um abre a carta em casa: o Ethan com a mãe à mesa, o Ryan com o pai (2 s de silêncio) | papel, frigorífico baixo |
 | 2.6 | 1:28.2–1:30.6 | ETHAN · ponto de vista dele | A carta: **ACCEPTED** (carimbo verde) | — |
 | 2.7 | 1:30.6–1:32.8 | RYAN · ponto de vista dele | **REJECTED**; «We regret to inform you…» sublinhado | — |
 | 2.8 | 1:32.8–1:38.6 | Cozinha do Ethan, manhã quente | A mãe lê duas vezes e chora de alegria (mão à boca, lágrimas); o Ethan sorri | frigorífico baixinho, pássaros não |

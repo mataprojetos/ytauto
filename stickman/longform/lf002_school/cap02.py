@@ -28,6 +28,8 @@ DAD = dict(top=(0.42, 0.46, 0.36), sleeve="long", pants=(0.30, 0.30, 0.33), shoe
 POSTMAN = dict(top=(0.62, 0.54, 0.38), sleeve="short", pants=(0.30, 0.26, 0.20), shoes=D.SHOE, cap=(0.34, 0.27, 0.17),
                satchel=(0.46, 0.31, 0.18))
 GREEN_STAMP = (0.10, 0.55, 0.22)
+MOM_SEAT = (-0.72, 0.90)
+DAD_SEAT = (0.72, 0.90)
 RED_STAMP = (0.80, 0.10, 0.12)
 
 
@@ -171,89 +173,157 @@ def shot24(t):
     return street(CAM24(t), t, [("ethan", qe, ETHAN_18, AGE), ("ryan", qr, RYAN_18, AGE)], mail=mail)[0]
 
 
-# ================================================================ 2.5 · junto à cerca: olham-se e abrem (17.2–25.2)
-FZ = -3.4
-E_FENCE = stand(-0.55, FZ, PI / 2, hip=HIP, lean=0.03, head=0.10)
-R_FENCE = stand(0.55, FZ, -PI / 2, hip=HIP, lean=0.03, head=0.10)
-CAM25 = CamTrack([(17.2, v(1.30, 1.60, -4.95), v(0.0, 1.25, FZ), 46.0),
-                  (22.6, v(1.20, 1.55, -4.85), v(0.0, 1.25, FZ), 44.0)])
-CAM26 = CamTrack([(22.6, v(0.95, 1.50, -4.85), v(0.0, 1.22, FZ), 36.0),
-                  (25.2, v(0.90, 1.50, -4.75), v(0.0, 1.22, FZ), 34.0)])
+# ================================================================ 2.5 · junto às caixas, olham um para o outro (17.2–21.2)
+# (pedido do dono: já não vão à cerca; cada um abre a carta dentro de casa)
+E_BOX = (L.E_MAIL[0] + 0.45, -6.3)
+R_BOX = (L.R_MAIL[0] - 0.45, -6.3)
+CAM25 = CamTrack([(17.2, v(0.0, 1.60, -22.0), v(0.0, 1.30, -5.0), 42.0),
+                  (21.2, v(0.0, 1.55, -20.5), v(0.0, 1.28, -5.0), 42.0)])
 
 
-def at_fence(base, t, opened):
-    """Envelope fechado na mão (cabeça para o outro) -> abre e lê (cabeça para baixo, carta à frente)."""
-    q = dict(base)
-    f, r = r3d.basis(q["yaw"])
-    look_down = ramp(t, 21.4, 22.0)
-    q["head"] = 0.05 + 0.40 * look_down
-    if opened <= 0:
-        q["handR"] = hang(q, "R", fwd=0.18, down=0.40)
-        q["handL"] = hang(q, "L")
-        return q, None
-    ql, c, ex, ey = holding_letter(q, dist=0.30, up=0.02, tilt=0.55)
-    k = opened
-    for side in ("L", "R"):
-        q[side and "hand" + side] = (hang(q, side, fwd=0.18, down=0.40) if side == "R" else hang(q, side)) * (1 - k) \
-            + ql["hand" + side] * k
-    return q, (c, ex, ey)
+def box_look(who, t):
+    """Junto à caixa, envelope na mão direita, vira-se para o outro do lado de lá da rua dos terrenos."""
+    x, z = E_BOX if who == "ethan" else R_BOX
+    turn = ramp(t, 17.3, 17.9)
+    y0 = -0.85 if who == "ethan" else 0.85
+    y1 = PI / 2 + 0.15 if who == "ethan" else -PI / 2 - 0.15
+    q = stand(x, z, y0 + (y1 - y0) * turn, hip=HIP, lean=0.02, head=0.04)
+    q["handR"] = hang(q, "R", fwd=0.20, down=0.40)
+    q["handL"] = hang(q, "L")
+    return q
 
 
-def fence_scene(cam, t):
-    k = ramp(t, 21.4, 22.2)
-    qe, le = at_fence(E_FENCE, t, k)
-    qr, lr = at_fence(R_FENCE, t, k)
+def shot25(t):
+    cam = CAM25(t)
     s, ctx = new_surface()
     mail = {"ethan": dict(flag_up=1.0), "ryan": dict(flag_up=1.0)}
     L.street_day(ctx, cam, t, mail=mail, boxes=False)
     items = []
-    for name, q, o, lt in (("ethan", qe, ETHAN_18, le), ("ryan", qr, RYAN_18, lr)):
-        def before(c, lt=lt):
-            S.letter(c, cam, lt[0], lt[1], lt[2], "", (0.5, 0.5, 0.5), w=0.30, h=0.40)
+    for who, o in (("ethan", ETHAN_18), ("ryan", RYAN_18)):
+        q = box_look(who, t)
 
-        def after(c, q=q, lt=lt):
-            if lt is None:                           # envelope fechado na mão
-                L.envelope(c, cam, q["handR"] + v(0, -0.02, 0), r3d.basis(q["yaw"])[1], v(0, -1, 0), w=0.22,
-                           h=0.14, back=True)
-        items.append(person_item(cam, name, q, o, AGE, before=before if lt is not None else None, after=after))
+        def after(c, q=q):
+            L.envelope(c, cam, np.asarray(q["handR"]) + v(0, -0.02, 0), r3d.basis(q["yaw"])[1], v(0, -1, 0),
+                       w=0.22, h=0.14, back=True)
+        items.append(person_item(cam, who, q, o, AGE, after=after))
     L.layer(ctx, cam, items, mail)
     grade(ctx)
-    return s, ctx
+    return s
 
 
-def shot25(t):
-    return fence_scene(CAM25(t), t)[0]
+# ================================================================ 2.5b · cada um abre a carta em casa (21.2–25.2)
+OPEN_E, OPEN_R = 21.45, 23.45
 
 
-def shot26(t):
-    return fence_scene(CAM26(t), t)[0]
+def opening(base, t, t_open):
+    """Envelope fechado na mão -> abre e lê (cabeça para baixo, carta à frente)."""
+    q = dict(base)
+    q["head"] = 0.05 + 0.40 * ramp(t, t_open, t_open + 0.6)
+    k = ramp(t, t_open, t_open + 0.7)
+    if k <= 0:
+        q["handR"] = hang(q, "R", fwd=0.20, down=0.40)
+        q["handL"] = hang(q, "L")
+        return q, None
+    ql, c, ex, ey = holding_letter(q, dist=0.30, up=0.02, tilt=0.55)
+    q["handR"] = hang(q, "R", fwd=0.20, down=0.40) * (1 - k) + ql["handR"] * k
+    q["handL"] = hang(q, "L") * (1 - k) + ql["handL"] * k
+    return q, (c, ex, ey)
 
 
-# ================================================================ 2.6/2.7 · as cartas (25.2–29.8)
+def ethan_home():
+    return stand(-0.25, 1.75, PI + 0.55, hip=HIP, lean=0.02, head=0.05)
+
+
+def ryan_home():
+    return stand(0.30, -0.35, 0.25, hip=HIP, lean=0.02, head=0.05)
+
+
+def mom_wait(t):
+    q = sit(MOM_SEAT[0], MOM_SEAT[1], PI / 2, seat=0.46, lean=0.15, head=-0.12)
+    q["head_yaw"] = -0.85                             # a olhar para o Ethan
+    q["handL"] = v(-0.40, 0.79, 0.72)
+    q["handR"] = v(-0.40, 0.79, 1.08)
+    return q
+
+
+def dad_wait(t):
+    q = sit(DAD_SEAT[0], DAD_SEAT[1], -PI / 2, seat=0.46, lean=0.18, head=-0.05)
+    q["head_yaw"] = 0.55                              # a olhar para o Ryan
+    q["handL"] = v(0.30, 0.79, 0.80)
+    q["handR"] = v(0.30, 0.79, 1.08)
+    return q
+
+
+def person_with_letter(ctx, cam, name, q, o, lt, age=AGE):
+    if lt is None:
+        fig(ctx, cam, name, q, o, age)
+        L.envelope(ctx, cam, np.asarray(q["handR"]) + v(0, -0.02, 0), r3d.basis(q["yaw"])[1], v(0, -1, 0),
+                   w=0.22, h=0.14, back=True)
+    else:
+        fig(ctx, cam, name, q, o, age,
+            before=lambda c: S.letter(c, cam, lt[0], lt[1], lt[2], "", (0.5, 0.5, 0.5), w=0.30, h=0.40))
+
+
+CAM26A = CamTrack([(21.2, v(1.9, 1.55, -1.7), v(-0.30, 1.05, 1.2), 38.0),
+                   (23.2, v(1.7, 1.52, -1.4), v(-0.30, 1.08, 1.3), 36.0)])
+CAM26B = CamTrack([(23.2, v(-0.9, 1.55, 1.75), v(0.30, 1.10, -0.35), 38.0),
+                   (25.2, v(-0.8, 1.52, 1.55), v(0.30, 1.12, -0.35), 36.0)])
+
+
+def shot26a(t):
+    cam = CAM26A(t)
+    qm = mom_wait(t)
+    qe, le = opening(ethan_home(), t, OPEN_E)
+    s, ctx = new_surface()
+    L.kitchen(ctx, cam, warm=True, extra=lambda c_: fig(c_, cam, "mom", qm, MOM, only="legs"))
+    fig(ctx, cam, "mom", qm, MOM, only="upper")
+    person_with_letter(ctx, cam, "ethan", qe, ETHAN_18, le)
+    grade(ctx, 0.30, 0.30)
+    return s
+
+
+def shot26b(t):
+    cam = CAM26B(t)
+    qd = dad_wait(t)
+    qr, lr = opening(ryan_home(), t, OPEN_R)
+    s, ctx = new_surface()
+    L.kitchen(ctx, cam, warm=False, extra=lambda c_: fig(c_, cam, "dad", qd, DAD, only="legs"))
+    person_with_letter(ctx, cam, "ryan", qr, RYAN_18, lr)
+    fig(ctx, cam, "dad", qd, DAD, only="upper")
+    grade(ctx, 0.0, 0.42)
+    ctx.set_source_rgba(0.10, 0.14, 0.22, 0.18)
+    ctx.paint()
+    return s
+
+
+# ================================================================ 2.6/2.7 · as cartas (25.2–29.8), em casa
 def letter_shot(t, who, t0, t1):
-    """Por cima do ombro: a carta aberta nas mãos, a cabeça de lado no canto do quadro."""
-    base = E_FENCE if who == "ethan" else R_FENCE
-    q, (c, ex, ey) = at_fence(base, t, 1.0)
+    """Ponto de vista de quem lê: a câmara nos olhos, a carta nas mãos, a cozinha dele por trás."""
+    base = ethan_home() if who == "ethan" else ryan_home()
+    q, (c, ex, ey) = opening(base, 30.0, 0.0)
     f, r = r3d.basis(q["yaw"])
     k = clamp((t - t0) / (t1 - t0))
     J = solve(q, AGE)
-    # ponto de vista dele: a câmara nos olhos a olhar para a carta (a cabeça fica atrás da câmara)
     eye = J["head"] - f * (0.12 - 0.04 * k) + v(0, 0.04, 0)
     cam = look(eye, c + v(0, 0.03, 0), 46.0 - 4 * k)
     s, ctx = new_surface()
-    L.street_day(ctx, cam, t, mail={"ethan": dict(flag_up=1.0), "ryan": dict(flag_up=1.0)})
+    if who == "ethan":
+        qm = mom_wait(t)
+        L.kitchen(ctx, cam, warm=True, extra=lambda c_: fig(c_, cam, "mom", qm, MOM, only="legs"))
+        fig(ctx, cam, "mom", qm, MOM, only="upper")
+    else:
+        qd = dad_wait(t)
+        L.kitchen(ctx, cam, warm=False, extra=lambda c_: fig(c_, cam, "dad", qd, DAD, only="legs"))
+        fig(ctx, cam, "dad", qd, DAD, only="upper")
     word, col = ("ACCEPTED", GREEN_STAMP) if who == "ethan" else ("REJECTED", RED_STAMP)
     show = ramp(t, t0 - 0.02, t0 + 0.08)             # o carimbo entra com a palavra da voz
     o = ETHAN_18 if who == "ethan" else RYAN_18
-
-    def paper(c_):
-        S.letter(c_, cam, c, ex, ey, word if show > 0.5 else "", col, w=0.30, h=0.40)
-        if who == "ryan" and t > 28.2:               # "We regret to inform you…": a 1.ª linha sublinhada
-            a = c - ey * 0.40 * 0.20 - ex * 0.30 * 0.38
-            S.seg(c_, cam, a, a + ex * 0.30 * 0.76 * ramp(t, 28.2, 29.2), (0.80, 0.10, 0.12), 2.0, alpha=0.6)
-    paper(ctx)
+    S.letter(ctx, cam, c, ex, ey, word if show > 0.5 else "", col, w=0.30, h=0.40)
+    if who == "ryan" and t > 28.2:                   # "We regret to inform you…": a 1.ª linha sublinhada
+        a = c - ey * 0.40 * 0.20 - ex * 0.30 * 0.38
+        S.seg(ctx, cam, a, a + ex * 0.30 * 0.76 * ramp(t, 28.2, 29.2), (0.80, 0.10, 0.12), 2.0, alpha=0.6)
     fig(ctx, cam, who, q, o, AGE, only="arms")       # só os braços (o resto do corpo está atrás da câmara)
-    grade(ctx, 0.10, 0.45)
+    grade(ctx, 0.25 if who == "ethan" else 0.0, 0.45)
     tag(ctx, who.upper(), t, t0, t1, side="L" if who == "ethan" else "R")
     return s
 
@@ -267,7 +337,6 @@ def shot28(t):
 
 
 # ================================================================ 2.8 · cozinha do Ethan (29.8–35.6)
-MOM_SEAT = (-0.72, 0.90)
 CAM29 = CamTrack([(29.8, v(1.9, 1.55, -1.9), v(-0.35, 1.0, 1.1), 40.0),
                   (35.6, v(1.6, 1.50, -1.4), v(-0.40, 1.0, 1.0), 38.0)])
 
@@ -335,7 +404,6 @@ def shot29(t):
 
 
 # ================================================================ 2.9 · cozinha do Ryan (35.6–44.4)
-DAD_SEAT = (0.72, 0.90)
 CAM210 = CamTrack([(35.6, v(-1.9, 1.50, -1.8), v(0.30, 1.0, 1.2), 40.0),
                    (44.4, v(-1.2, 1.40, -0.9), v(0.45, 1.0, 1.0), 34.0)])
 
@@ -468,7 +536,8 @@ def shot215(t):
 
 SHOTS = [(0.0, 4.2, shot21, "carteiro"), (4.2, 6.3, shot22a, "caixa do Ethan"), (6.3, 8.4, shot22b, "caixa do Ryan"),
          (8.4, 10.9, shot23a, "envelope azul"), (10.9, 13.4, shot23b, "envelope vermelho"),
-         (13.4, 17.2, shot24, "saem de casa"), (17.2, 22.6, shot25, "à cerca"), (22.6, 25.2, shot26, "abrem"),
+         (13.4, 17.2, shot24, "saem de casa"), (17.2, 21.2, shot25, "olham-se das caixas"),
+         (21.2, 23.2, shot26a, "Ethan abre em casa"), (23.2, 25.2, shot26b, "Ryan abre em casa"),
          (25.2, 27.6, shot27, "ACCEPTED"), (27.6, 29.8, shot28, "REJECTED"), (29.8, 35.6, shot29, "mãe"),
          (35.6, 44.4, shot210, "pai"), (44.4, 47.4, shot211, "telhado vazio"), (47.4, 51.6, shot212, "estação"),
          (51.6, 54.4, shot213, "Ethan olha"), (54.4, 56.2, shot214, "entrada vazia"),
@@ -480,8 +549,9 @@ KEYS = [("2.1", 2.6, "Dois anos depois, de manhã: o carteiro (farda caqui, bon�
         ("2.3", 9.6, "Insert: o envelope na caixa azul. «Two envelopes. Same university.»"),
         ("2.3b", 12.2, "Insert: o mesmo envelope na caixa vermelha. «…Same red seal.»"),
         ("2.4", 16.2, "Os dois saem de casa ao mesmo tempo e vão às caixas."),
-        ("2.5", 19.0, "Junto à cerca, um de cada lado, olham um para o outro, envelope na mão."),
-        ("2.5b", 23.6, "Abrem e leem (2 s de silêncio)."),
+        ("2.5", 19.0, "Cada um junto à sua caixa, envelope na mão, olham um para o outro."),
+        ("2.5b", 22.4, "ETHAN abre o envelope na cozinha, a mãe à mesa a olhar (2 s de silêncio)."),
+        ("2.5c", 24.4, "RYAN abre o dele na cozinha, o pai à mesa."),
         ("2.6", 26.4, "ETHAN: ACCEPTED (carimbo verde). «Accepted.»"),
         ("2.7", 29.0, "RYAN: REJECTED (carimbo vermelho). «We regret to inform you…»"),
         ("2.8", 33.8, "Cozinha do Ethan (manhã quente): a mãe lê duas vezes e chora de alegria, mão à boca."),

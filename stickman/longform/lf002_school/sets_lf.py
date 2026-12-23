@@ -737,6 +737,13 @@ def kitchen(ctx, cam, warm=True, extra=None):
     frigorífico à direita, mesa com cadeiras ao meio. warm = manhã luminosa (Ethan); senão fria e mais escura."""
     wall = (0.95, 0.90, 0.78) if warm else (0.74, 0.78, 0.76)
     floor = (0.78, 0.66, 0.52) if warm else (0.56, 0.56, 0.55)
+    # parede do lado da câmara (z = -3), com a porta para o corredor: vê-se quando a câmara olha para trás
+    S.poly(ctx, cam, [v(-3.0, 0, -3.0), v(-3.0, 2.6, -3.0), v(3.0, 2.6, -3.0), v(3.0, 0, -3.0)], S.mul(wall, 0.94),
+           LINE, 1.6)
+    dz = -2.99
+    S.poly(ctx, cam, [v(0.9, 0, dz), v(0.9, 2.12, dz), v(1.85, 2.12, dz), v(1.85, 0, dz)], (0.96, 0.96, 0.95), LINE, 1.4)
+    S.poly(ctx, cam, [v(0.98, 0, dz + 0.005), v(0.98, 2.05, dz + 0.005), v(1.77, 2.05, dz + 0.005),
+                      v(1.77, 0, dz + 0.005)], (0.62, 0.48, 0.34) if warm else (0.48, 0.42, 0.36), LINE, 1.4)
     S.room(ctx, cam, -3.0, 3.0, -3.0, 3.0, 2.6, wall, floor, ceil=S.mul(wall, 1.03), skirting=(0.95, 0.95, 0.93))
     S.tiles(ctx, cam, -3.0, 3.0, -3.0, 3.0, step=0.45, a=0.12)
     S.wall_tiles(ctx, cam, ("z", 3.0), -2.6, 1.6, 0.92, 1.45, step=0.15, a=0.10)
