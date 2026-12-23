@@ -127,17 +127,17 @@ class Curve:
 class CamTrack:
     """Câmara por chaves (t, posição, alvo, campo)."""
 
-    def __init__(self, keys, Hs=1920):
+    def __init__(self, keys, Hs=1920, W=1080):
         self.p = Curve([(k[0], k[1]) for k in keys])
         self.g = Curve([(k[0], k[2]) for k in keys])
         self.f = Curve([(k[0], k[3]) for k in keys])
-        self.Hs = Hs
+        self.Hs, self.W = Hs, W
 
     def __call__(self, t, shake=None):
         p, g = self.p(t), self.g(t)
         if shake is not None:
             p = p + shake
-        return S.look(p, g, fov=self.f(t), Hs=self.Hs)
+        return S.look(p, g, fov=self.f(t), W=self.W, Hs=self.Hs)
 
 
 class Walk(td.Track):

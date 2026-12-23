@@ -1,0 +1,416 @@
+"""LF002 · cenários novos (ilustração plana 3D, mesmo estilo de `lib2/sets.py`), reutilizáveis noutros capítulos.
+
+- `face` (polígono com sombreado e corte das faces de costas), `gable_house` (casa de 2 pisos com telhado de duas
+  águas, porta e alpendre, janelas com portadas na cor da família), `picket_fence` (cerca de madeira com buraco),
+  `mailbox`, `street_day` (a rua do Ethan e do Ryan: estrada, passeio, relva, as duas casas e a cerca).
+- `school_ext` (escola de tijolo com escadaria e alunos), `bus_interior` (autocarro escolar por dentro),
+  `shop_back` (traseiras da mercearia: parede de tijolo, contentor, grades, tabela de basquetebol partida).
+- `roof_night` (telhado do prédio do Ryan à noite: parapeito, depósito de água, cidade iluminada) e
+  `old_hospital` (o hospital velho ao longe numa colina, janelas acesas e cruz vermelha).
+"""
+import math
+
+import cairo
+import numpy as np
+
+from lf_core import S, r3d, v, LINE, PI, W, H
+
+WOOD_FENCE = (0.86, 0.80, 0.68)
+GRASS = (0.46, 0.66, 0.36)
+ASPHALT = (0.33, 0.34, 0.37)
+PAVE = (0.80, 0.78, 0.74)
+BRICK = (0.66, 0.36, 0.28)
+
+
+def face(ctx, cam, pts, col, lw=1.6, amb=0.62, both=False, line=LINE):
+    """Polígono plano sombreado pela normal; não desenha se estiver de costas para a câmara (salvo both)."""
+    p = [np.asarray(q, float) for q in pts]
+    n = np.cross(p[1] - p[0], p[2] - p[0])
+    nn = np.linalg.norm(n)
+    if nn < 1e-9:
+        return
+    n = n / nn
+    facing = float(np.dot(cam.pos - p[0], n)) > 0
+    if not facing:
+        if not both:
+            return
+        n = -n
+    S.poly(ctx, cam, p, S.shade(col, n, amb), line, lw)
+
+
+# ---------------------------------------------------------------- casas e rua
+def gable_house(ctx, cam, x0, x1, z0, z1, h=5.6, roof_h=2.2, wall=(0.95, 0.93, 0.86), roof=(0.42, 0.30, 0.28),
+                trim=(0.20, 0.36, 0.66), door_u=None, lit=0.0, night=False):
+    """Casa vista da rua (fachada em z0, virada para -z). Telhado de duas águas ao longo de x."""
+    S.box(ctx, cam, x0, x1, 0, h, z0, z1, wall, lw=1.8)
+    zm = (z0 + z1) / 2
+    ov = 0.35
+    ridge0, ridge1 = v(x0 - ov, h + roof_h, zm), v(x1 + ov, h + roof_h, zm)
+    e0f, e1f = v(x0 - ov, h - 0.15, z0 - ov), v(x1 + ov, h - 0.15, z0 - ov)
+    e0b, e1b = v(x0 - ov, h - 0.15, z1 + ov), v(x1 + ov, h - 0.15, z1 + ov)
+    # empenas (triângulos dos lados)
+    face(ctx, cam, [v(x0, h, z0), v(x0, h, z1), v(x0, h + roof_h - 0.1, zm)], wall)
+    face(ctx, cam, [v(x1, h, z1), v(x1, h, z0), v(x1, h + roof_h - 0.1, zm)], wall)
+    face(ctx, cam, [e1b, e0b, ridge0, ridge1], roof)                # água de trás
+    face(ctx, cam, [e0f, e1f, ridge1, ridge0], roof)                # água da frente
+    # telhas: linhas na água da frente
+    nf = np.cross(e1f - e0f, ridge0 - e0f)
+    for k in (np.linspace(0.15, 0.85, 5) if float(np.dot(cam.pos - e0f, nf)) > 0 else ()):
+        a = e0f + (ridge0 - e0f) * k
+        b = e1f + (ridge1 - e1f) * k
+        S.seg(ctx, cam, a, b, S.mul(roof, 0.7), 1.0)
+    # porta, alpendre e degraus
+    du = door_u if door_u is not None else (x0 + x1) / 2
+    S.box(ctx, cam, du - 0.9, du + 0.9, 0, 0.18, z0 - 1.2, z0, (0.78, 0.76, 0.72), lw=1.2)
+    S.box(ctx, cam, du - 0.75, du + 0.75, 0.18, 0.34, z0 - 0.7, z0, (0.80, 0.78, 0.74), lw=1.2)
+    S.door(ctx, cam, ("z", z0), du - 0.48, du + 0.48, h=2.15, col=trim, window=(0.80, 0.88, 0.95) if not night
+           else (1.0, 0.85, 0.55))
+    S.box(ctx, cam, du - 1.05, du + 1.05, 2.45, 2.58, z0 - 1.3, z0, S.mul(wall, 0.95), lw=1.2)   # pala
+    for sx in (-0.95, 0.95):
+        S.box(ctx, cam, du + sx - 0.05, du + sx + 0.05, 0.34, 2.45, z0 - 1.2, z0 - 1.1, (0.96, 0.96, 0.95), lw=1.0)
+    # janelas com portadas na cor da família
+    glass = (0.62, 0.78, 0.90) if not night else (0.20, 0.24, 0.36)
+    lit_glass = (1.0, 0.86, 0.55)
+    rng = np.random.default_rng(int(abs(x0) * 7))
+    rows = [(0.9, 2.2), (3.3, 4.6)]
+    cols = [u for u in np.arange(x0 + 1.2, x1 - 1.0, 2.1) if abs(u + 0.55 - du) > 1.4 or rows]
+    for (y0, y1) in rows:
+        for u in cols:
+            if y0 < 2.5 and abs(u + 0.55 - du) < 1.5:
+                continue
+            g = lit_glass if (night and rng.random() < lit) else glass
+            S.frame_rect(ctx, cam, ("z", z0), u, u + 1.1, y0, y1, (0.97, 0.97, 0.96), g, t=0.07)
+            S.poly(ctx, cam, S.wall_rect(("z", z0), u + 0.53, u + 0.57, y0, y1, 0.012), (0.97, 0.97, 0.96), LINE, 0.8)
+            for su in (u - 0.42, u + 1.17):
+                S.poly(ctx, cam, S.wall_rect(("z", z0), su, su + 0.35, y0 - 0.05, y1 + 0.05, 0.010), trim, LINE, 1.0)
+    return du
+
+
+def picket_fence(ctx, cam, x, za, zb, h=1.25, hole=None, col=WOOD_FENCE, step=0.16, side=+1):
+    """Cerca de estacas ao longo de z em x. hole = (z0, z1, altura) = estacas partidas/em falta (o buraco)."""
+    if hole:                                         # a travessa de baixo está partida no buraco
+        S.box(ctx, cam, x - 0.03, x + 0.03, 0.30, 0.38, za, hole[0] - 0.05, S.mul(col, 0.85), lw=1.0)
+        S.box(ctx, cam, x - 0.03, x + 0.03, 0.30, 0.38, hole[1] + 0.1, zb, S.mul(col, 0.85), lw=1.0)
+    else:
+        S.box(ctx, cam, x - 0.03, x + 0.03, 0.30, 0.38, za, zb, S.mul(col, 0.85), lw=1.0)
+    S.box(ctx, cam, x - 0.03, x + 0.03, h - 0.38, h - 0.30, za, zb, S.mul(col, 0.85), lw=1.0)
+    for z in np.arange(za, zb, step):
+        top = h
+        bot = 0.0
+        if hole and hole[0] <= z <= hole[1]:
+            k = (z - hole[0]) / (hole[1] - hole[0])
+            bot = hole[2] * (0.90 + 0.10 * math.sin(k * PI * 3.1))     # estaca partida: só o bocado de cima
+            if bot > top - 0.25:
+                continue
+        zz0, zz1 = z, z + step * 0.72
+        xs = x + 0.035 * side
+        p = [v(xs, bot, zz0), v(xs, bot, zz1), v(xs, top - 0.06, zz1), v(xs, top, (zz0 + zz1) / 2),
+             v(xs, top - 0.06, zz0)]
+        S.poly(ctx, cam, p, S.shade(col, v(side, 0, 0)) if True else col, LINE, 1.1)
+        if bot > 0.02:                                   # ponta lascada em baixo
+            S.poly(ctx, cam, [v(xs, bot, zz0), v(xs, bot - 0.06, (zz0 + zz1) / 2 - 0.01), v(xs, bot, zz1)],
+                   S.mul(col, 0.8), LINE, 0.9)
+
+
+def mailbox(ctx, cam, x, z, col=(0.30, 0.32, 0.36), flag=(0.86, 0.12, 0.14), flag_up=0.0):
+    S.box(ctx, cam, x - 0.04, x + 0.04, 0, 1.05, z - 0.04, z + 0.04, (0.55, 0.42, 0.30), lw=1.0)
+    S.box(ctx, cam, x - 0.16, x + 0.16, 1.05, 1.30, z - 0.26, z + 0.26, col, lw=1.2)
+    a = flag_up * PI / 2
+    base = v(x + 0.17, 1.12, z + 0.12)
+    tip = base + v(0, math.sin(a), -math.cos(a)) * 0.22
+    S.seg(ctx, cam, base, tip, LINE, 4)
+    S.seg(ctx, cam, base, tip, flag, 2.5)
+
+
+ETHAN_HOUSE = (-11.0, -2.2, 0.0, 8.0)
+RYAN_HOUSE = (2.2, 11.0, 0.0, 8.0)
+FENCE_X = 0.0
+HOLE = (-2.15, -1.30, 0.92)            # buraco na cerca (z0, z1, altura das estacas partidas)
+
+
+def street_day(ctx, cam, t=0.0, sky=None, night=False):
+    """A rua: estrada (z -15..-8), passeio (-8..-6), relvados (-6..0), as duas casas e a cerca entre elas."""
+    if sky is None:
+        sky = [(0, (0.46, 0.68, 0.93)), (0.65, (0.78, 0.88, 0.97)), (1, (0.93, 0.95, 0.97))]
+    S.vgrad(ctx, cam.W, cam.H, sky)
+    # casas do fundo e árvores atrás
+    S.city(ctx, cam, 40, -80, 80, seed=12, col=(0.72, 0.78, 0.86), hmin=4, hmax=12, depth=20)
+    for i, x in enumerate(np.arange(-34, 36, 7.5)):
+        S.tree(ctx, cam, x + (i % 3) * 1.3, 18 + (i % 2) * 4, 6.5, 2.4, col=(0.36, 0.56, 0.34), seed=i + 3)
+    # chão
+    S.poly(ctx, cam, [v(-60, 0, -40), v(60, 0, -40), v(60, 0, -15), v(-60, 0, -15)], PAVE, LINE, 1.0)
+    S.poly(ctx, cam, [v(-60, 0, -15), v(60, 0, -15), v(60, 0, -8), v(-60, 0, -8)], ASPHALT, LINE, 1.0)
+    for x in np.arange(-58, 58, 4.0):
+        S.poly(ctx, cam, [v(x, 0.004, -11.6), v(x + 2, 0.004, -11.6), v(x + 2, 0.004, -11.4), v(x, 0.004, -11.4)],
+               (0.96, 0.94, 0.86), None, 0)
+    S.box(ctx, cam, -60, 60, 0, 0.14, -8.15, -8.0, (0.84, 0.84, 0.82), lw=1.0)
+    S.poly(ctx, cam, [v(-60, 0.001, -8), v(60, 0.001, -8), v(60, 0.001, -6), v(-60, 0.001, -6)], PAVE, LINE, 1.0)
+    S.tiles(ctx, cam, -40, 40, -8, -6, step=1.0, a=0.10)
+    S.poly(ctx, cam, [v(-60, 0.002, -6), v(60, 0.002, -6), v(60, 0.002, 40), v(-60, 0.002, 40)], GRASS, LINE, 1.0)
+    # caminhos até às portas
+    for (x0, x1, z0, z1) in (ETHAN_HOUSE, RYAN_HOUSE):
+        du = (x0 + x1) / 2
+        S.poly(ctx, cam, [v(du - 0.6, 0.004, -6), v(du + 0.6, 0.004, -6), v(du + 0.6, 0.004, z0 - 1.2),
+                          v(du - 0.6, 0.004, z0 - 1.2)], (0.82, 0.80, 0.76), LINE, 1.0)
+    # casas (mais funda primeiro: a da esquerda/direita conforme a câmara)
+    houses = [(ETHAN_HOUSE, (0.20, 0.38, 0.70), (0.93, 0.93, 0.88)), (RYAN_HOUSE, (0.70, 0.18, 0.16), (0.95, 0.90, 0.80))]
+    houses.sort(key=lambda hh: -cam.depth(v((hh[0][0] + hh[0][1]) / 2, 3, hh[0][2])))
+    for (x0, x1, z0, z1), trim, wall in houses:
+        gable_house(ctx, cam, x0, x1, z0, z1, trim=trim, wall=wall, night=night, lit=0.5)
+    # caixas do correio à beira do passeio
+    mailbox(ctx, cam, (ETHAN_HOUSE[0] + ETHAN_HOUSE[1]) / 2 - 1.4, -5.6, col=(0.20, 0.36, 0.66))
+    mailbox(ctx, cam, (RYAN_HOUSE[0] + RYAN_HOUSE[1]) / 2 + 1.4, -5.6, col=(0.70, 0.18, 0.16))
+
+
+def fence(ctx, cam):
+    side = 1 if cam.pos[0] > FENCE_X else -1
+    picket_fence(ctx, cam, FENCE_X, -6.0, 10.0, hole=HOLE, side=side)
+
+
+# ---------------------------------------------------------------- escola
+def school_ext(ctx, cam):
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.50, 0.70, 0.93)), (1, (0.86, 0.92, 0.97))])
+    S.city(ctx, cam, 60, -90, 90, seed=21, col=(0.74, 0.80, 0.88), hmin=6, hmax=18, depth=20)
+    S.poly(ctx, cam, [v(-60, 0, -30), v(60, 0, -30), v(60, 0, 40), v(-60, 0, 40)], GRASS, LINE, 1.0)
+    S.poly(ctx, cam, [v(-3.0, 0.003, -30), v(3.0, 0.003, -30), v(3.0, 0.003, 9), v(-3.0, 0.003, 9)], PAVE, LINE, 1.0)
+    S.tiles(ctx, cam, -3.0, 3.0, -30, 9, step=1.0, a=0.10)
+    x0, x1, z0, z1, h = -22.0, 22.0, 12.0, 26.0, 11.0
+    S.box(ctx, cam, x0, x1, 0, h, z0, z1, BRICK, lw=1.8)
+    S.box(ctx, cam, x0 - 0.2, x1 + 0.2, h, h + 0.5, z0 - 0.2, z1 + 0.2, (0.88, 0.86, 0.82), lw=1.4)
+    # tijolos: linhas horizontais
+    for y in np.arange(0.4, h, 0.4):
+        S.seg(ctx, cam, v(x0, y, z0 - 0.01), v(x1, y, z0 - 0.01), S.mul(BRICK, 0.82), 0.8)
+    # entrada central com colunas e frontão
+    S.box(ctx, cam, -5.0, 5.0, 0, h + 1.6, z0 - 1.0, z0, (0.92, 0.90, 0.86), lw=1.6)
+    for k in range(4):
+        u = -3.6 + k * 2.4
+        S.box(ctx, cam, u - 0.28, u + 0.28, 1.2, 7.4, z0 - 2.4, z0 - 1.8, (0.96, 0.95, 0.92), lw=1.2)
+    S.box(ctx, cam, -4.6, 4.6, 7.4, 8.2, z0 - 2.6, z0 - 1.0, (0.92, 0.90, 0.86), lw=1.4)
+    for i in range(4):
+        S.box(ctx, cam, -4.4 - i * 0.0, 4.4, 1.2 - (i + 1) * 0.3, 1.2 - i * 0.3, z0 - 2.4 - i * 0.45 - 0.45,
+              z0 - 1.0, (0.86, 0.85, 0.82), lw=1.2)
+    S.door(ctx, cam, ("z", z0 - 1.0), -1.4, 1.4, h=2.9, col=(0.46, 0.30, 0.20), window=(0.70, 0.82, 0.92))
+    # janelas
+    for row in (2.0, 5.6):
+        for u in list(np.arange(x0 + 1.5, -6.0, 2.6)) + list(np.arange(6.5, x1 - 1.4, 2.6)):
+            S.frame_rect(ctx, cam, ("z", z0), u, u + 1.4, row, row + 2.2, (0.95, 0.94, 0.90), (0.62, 0.76, 0.88),
+                         t=0.08)
+    # mastro com bandeira azul
+    S.box(ctx, cam, -9.06, -8.94, 0, 9.0, -1.06, -0.94, (0.85, 0.86, 0.88), lw=1.0)
+    S.poly(ctx, cam, [v(-8.94, 8.9, -1.0), v(-7.2, 8.7, -1.0), v(-7.3, 7.8, -1.0), v(-8.94, 8.0, -1.0)],
+           (0.22, 0.42, 0.78), LINE, 1.2)
+    for x in (-14, -10, 10, 14):
+        S.tree(ctx, cam, x, 6.0, 6.0, 2.0, seed=int(x) + 40)
+
+
+# ---------------------------------------------------------------- autocarro escolar por dentro
+BUS_W = 2.3
+
+
+def bus_interior(ctx, cam, t, seats_draw):
+    """Autocarro por dentro (eixo ao longo de +z, câmara à frente a olhar para trás ou de lado).
+    seats_draw(ctx, row) desenha os passageiros da fila `row` (para ficarem entre os bancos)."""
+    x0, x1 = -BUS_W / 2, BUS_W / 2
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.70, 0.84, 0.96)), (1, (0.92, 0.95, 0.97))])
+    # paisagem a passar (vista pelas janelas): árvores e casas que andam para -z
+    off = (t * 9.0) % 12.0
+    for side in (-1, 1):
+        xs = side * 6.0
+        for k in range(-2, 8):
+            z = k * 12.0 - off
+            S.tree(ctx, cam, xs + side * 2.0, z, 5.0, 1.8, seed=k + 2 + (10 if side > 0 else 0))
+            S.box(ctx, cam, xs + side * 6, xs + side * 12, 0, 5.0, z + 4, z + 10, (0.86, 0.82, 0.74), lw=1.0)
+    S.poly(ctx, cam, [v(-40, -0.6, -20), v(40, -0.6, -20), v(40, -0.6, 60), v(-40, -0.6, 60)], GRASS, None, 0)
+    yel = (0.98, 0.78, 0.20)
+    wall = (0.88, 0.86, 0.80)
+    z0, z1, hh = -1.0, 9.0, 2.15
+    # paredes com janelas (recortadas): desenha-se a parede em tiras à volta das janelas
+    for side, x in ((-1, x0), (1, x1)):
+        S.poly(ctx, cam, [v(x, 0, z0), v(x, 0, z1), v(x, 0.95, z1), v(x, 0.95, z0)], wall, LINE, 1.4)
+        S.poly(ctx, cam, [v(x, 1.75, z0), v(x, 1.75, z1), v(x, hh, z1), v(x, hh, z0)], wall, LINE, 1.4)
+        for z in np.arange(z0, z1, 1.0):
+            S.poly(ctx, cam, [v(x, 0.95, z), v(x, 0.95, z + 0.12), v(x, 1.75, z + 0.12), v(x, 1.75, z)], wall,
+                   LINE, 1.0)
+            S.poly(ctx, cam, [v(x, 1.33, z), v(x, 1.33, z + 1.0), v(x, 1.37, z + 1.0), v(x, 1.37, z)],
+                   (0.75, 0.75, 0.74), LINE, 0.7)
+    S.poly(ctx, cam, [v(x0, hh, z0), v(x1, hh, z0), v(x1, hh, z1), v(x0, hh, z1)], (0.95, 0.94, 0.90), LINE, 1.4)
+    for z in np.arange(z0, z1, 1.0):
+        S.seg(ctx, cam, v(x0, hh - 0.01, z), v(x1, hh - 0.01, z), (0.80, 0.80, 0.78), 1.0)
+    S.poly(ctx, cam, [v(x0, 0, z0), v(x1, 0, z0), v(x1, 0, z1), v(x0, 0, z1)], (0.36, 0.38, 0.40), LINE, 1.4)
+    S.poly(ctx, cam, [v(x1, 0, z1), v(x0, 0, z1), v(x0, hh, z1), v(x1, hh, z1)], yel, LINE, 1.4)
+    S.frame_rect(ctx, cam, ("z", z1), -0.7, 0.7, 1.0, 1.75, (0.95, 0.95, 0.94), (0.68, 0.82, 0.94), t=0.06)
+    # bancos (verde-escuro), de trás para a frente; passageiros de cada fila entre o banco dela e o da frente
+    rows = list(range(8))
+    for row in sorted(rows, key=lambda r: -(z0 + 0.6 + r * 1.0)):
+        zb = z0 + 0.6 + row * 1.0
+        for sx0, sx1 in ((x0 + 0.05, -0.32), (0.32, x1 - 0.05)):
+            S.box(ctx, cam, sx0, sx1, 0.42, 1.05, zb + 0.05, zb + 0.17, (0.22, 0.46, 0.34), lw=1.2)   # encosto
+            S.box(ctx, cam, sx0, sx1, 0.0, 0.42, zb - 0.45, zb + 0.05, (0.20, 0.22, 0.24), lw=1.0)
+            S.box(ctx, cam, sx0, sx1, 0.42, 0.52, zb - 0.45, zb + 0.05, (0.22, 0.46, 0.34), lw=1.2)
+        seats_draw(ctx, row)
+
+
+# ---------------------------------------------------------------- traseiras da mercearia: tabela partida
+def shop_back(ctx, cam, ball=None):
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.98, 0.78, 0.55)), (0.6, (0.96, 0.86, 0.70)), (1, (0.90, 0.88, 0.84))])
+    S.city(ctx, cam, 45, -80, 80, seed=33, col=(0.80, 0.70, 0.66), hmin=6, hmax=22, depth=20)
+    S.poly(ctx, cam, [v(-40, 0, -20), v(40, 0, -20), v(40, 0, 30), v(-40, 0, 30)], (0.58, 0.58, 0.58), LINE, 1.0)
+    S.tiles(ctx, cam, -12, 12, -8, 6, step=1.5, a=0.10)
+    # parede das traseiras (tijolo) com porta de serviço, grade e caixote do lixo
+    S.box(ctx, cam, -9.0, 9.0, 0, 4.2, 6.0, 9.0, BRICK, lw=1.8)
+    for y in np.arange(0.35, 4.2, 0.35):
+        S.seg(ctx, cam, v(-9.0, y, 5.99), v(9.0, y, 5.99), S.mul(BRICK, 0.80), 0.8)
+    S.door(ctx, cam, ("z", 6.0), -6.4, -5.3, h=2.1, col=(0.36, 0.40, 0.42))
+    S.box(ctx, cam, -4.6, -2.6, 0, 1.3, 4.9, 6.0, (0.22, 0.42, 0.32), lw=1.4)                 # contentor
+    S.box(ctx, cam, -4.65, -2.55, 1.3, 1.38, 4.85, 6.0, (0.18, 0.34, 0.26), lw=1.2)
+    for i, (x, z) in enumerate(((5.6, 5.3), (6.2, 5.4), (5.9, 4.8))):                       # grades de garrafas
+        S.box(ctx, cam, x - 0.28, x + 0.28, 0.32 * (i == 2), 0.32 * (i == 2) + 0.32, z - 0.2, z + 0.2,
+              (0.86, 0.62, 0.20), lw=1.0)
+    # poste e tabela: aro dobrado para baixo, rede rasgada
+    px, pz = 1.2, 5.4
+    S.box(ctx, cam, px - 0.07, px + 0.07, 0, 3.05, pz - 0.07, pz + 0.07, (0.40, 0.42, 0.46), lw=1.2)
+    S.box(ctx, cam, px - 0.06, px + 0.06, 2.95, 3.05, pz - 0.45, pz, (0.40, 0.42, 0.46), lw=1.0)
+    bb = [v(px - 0.9, 2.75, pz - 0.48), v(px + 0.9, 2.85, pz - 0.48), v(px + 0.88, 3.85, pz - 0.48),
+          v(px - 0.92, 3.75, pz - 0.48)]                       # tabela torta
+    S.poly(ctx, cam, bb, (0.95, 0.95, 0.93), LINE, 1.6)
+    S.poly(ctx, cam, [v(px - 0.30, 2.98, pz - 0.49), v(px + 0.30, 3.01, pz - 0.49), v(px + 0.29, 3.40, pz - 0.49),
+                      v(px - 0.31, 3.37, pz - 0.49)], (0.95, 0.95, 0.93), (0.85, 0.25, 0.20), 2.0)
+    for k in range(5):                                         # fissura na tabela
+        pass
+    S.seg(ctx, cam, v(px + 0.4, 3.80, pz - 0.49), v(px + 0.55, 3.40, pz - 0.49), LINE, 1.4)
+    S.seg(ctx, cam, v(px + 0.55, 3.40, pz - 0.49), v(px + 0.48, 3.05, pz - 0.49), LINE, 1.4)
+    # aro (elipse inclinada para baixo, a pender)
+    c = v(px, 2.92, pz - 0.78)
+    pts = []
+    for a in np.linspace(0, 2 * PI, 25):
+        q = c + v(math.cos(a) * 0.23, 0, math.sin(a) * 0.23)
+        dz = q[2] - (pz - 0.55)
+        pts.append(q + v(0, dz * 1.1, 0))                     # inclinado: a frente desce
+    for i in range(24):
+        S.seg(ctx, cam, pts[i], pts[i + 1], LINE, 6)
+    for i in range(24):
+        S.seg(ctx, cam, pts[i], pts[i + 1], (0.90, 0.38, 0.12), 3.5)
+    for i in range(0, 24, 3):                                  # rede rasgada: só alguns fios pendurados
+        if i in (6, 9, 15):
+            continue
+        a = pts[i]
+        S.seg(ctx, cam, a, a + v(0.02, -0.30 - 0.1 * (i % 2), 0.0), (0.95, 0.95, 0.95), 1.4)
+    if ball is not None:
+        x, y = cam.px(ball)
+        r = 0.12 * cam.scale(ball)
+        ctx.arc(x, y, r + 1.6, 0, 2 * PI)
+        ctx.set_source_rgb(*LINE)
+        ctx.fill()
+        ctx.arc(x, y, r, 0, 2 * PI)
+        ctx.set_source_rgb(0.92, 0.48, 0.16)
+        ctx.fill()
+        ctx.set_source_rgb(*LINE)
+        ctx.set_line_width(1.2)
+        ctx.move_to(x - r, y)
+        ctx.line_to(x + r, y)
+        ctx.move_to(x, y - r)
+        ctx.line_to(x, y + r)
+        ctx.stroke()
+
+
+# ---------------------------------------------------------------- telhado à noite e o hospital velho
+HOSP_FAR = v(-70.0, 6.0, 460.0)        # hospital velho: longe, numa colina, à esquerda do centro
+
+
+def night_sky(ctx, cam, seed=3):
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.03, 0.04, 0.10)), (0.55, (0.08, 0.10, 0.22)), (0.8, (0.20, 0.17, 0.30)),
+                                (1, (0.34, 0.24, 0.30))])
+    rng = np.random.default_rng(seed)
+    for _ in range(140):
+        x, y = rng.uniform(0, cam.W), rng.uniform(0, cam.H * 0.55)
+        ctx.arc(x, y, rng.uniform(0.6, 1.6), 0, 2 * PI)
+        ctx.set_source_rgba(1, 1, 1, rng.uniform(0.25, 0.8))
+        ctx.fill()
+
+
+def city_night(ctx, cam, t=0.0, base=-18.0):
+    """Cidade iluminada vista do alto (o telhado está a y = 0; a rua fica a y = base)."""
+    S.city(ctx, cam, 340, -500, 500, seed=71, col=(0.10, 0.11, 0.18), hmin=-10, hmax=30, lit=0.45,
+           win=(1.0, 0.82, 0.48), wcol=(0.07, 0.08, 0.13), depth=120, base=base - 8)
+    old_hospital(ctx, cam, t)
+    S.city(ctx, cam, 120, -260, 260, seed=72, col=(0.09, 0.10, 0.16), hmin=-6, hmax=12, lit=0.5,
+           win=(1.0, 0.82, 0.48), wcol=(0.06, 0.07, 0.12), depth=150, base=base)
+    S.city(ctx, cam, 70, -140, 140, seed=73, col=(0.08, 0.08, 0.13), hmin=-14, hmax=-5, lit=0.55,
+           win=(1.0, 0.84, 0.52), wcol=(0.05, 0.06, 0.10), depth=50, base=base)
+    # luzes das ruas: pontos laranja em fila
+    rng = np.random.default_rng(4)
+    for z in np.arange(30, 330, 18):
+        for x in np.arange(-260, 260, 9):
+            if rng.random() < 0.55:
+                continue
+            p = v(x + rng.uniform(-2, 2), base + 0.5, z)
+            if cam.depth(p) < 1:
+                continue
+            px, py = cam.px(p)
+            if -20 < px < cam.W + 20 and -20 < py < cam.H + 20:
+                r = max(0.8, 0.35 * cam.scale(p))
+                ctx.arc(px, py, r, 0, 2 * PI)
+                ctx.set_source_rgba(1.0, 0.72, 0.35, 0.85)
+                ctx.fill()
+
+
+def old_hospital(ctx, cam, t=0.0):
+    """Hospital velho numa colina ao longe: bloco largo com janelas acesas e cruz vermelha luminosa no telhado."""
+    c = HOSP_FAR
+    # colina
+    pts = [c + v(-160 + k * 8, 0, 30 + 10 * math.sin(k * 0.6)) + v(0, 16 * math.exp(-((k - 20) / 8.0) ** 2) - 30, 0)
+           for k in range(41)]
+    pts = [pts[0] + v(0, -40, 0)] + pts + [pts[-1] + v(0, -40, 0)]
+    S.poly(ctx, cam, pts, (0.06, 0.07, 0.12), None, 0)
+    S.box(ctx, cam, c[0] - 24, c[0] + 24, -6, 16, c[2], c[2] + 16, (0.30, 0.30, 0.36), lw=1.0, amb=0.9)
+    S.box(ctx, cam, c[0] - 8, c[0] + 8, 16, 24, c[2] + 2, c[2] + 12, (0.32, 0.32, 0.38), lw=1.0, amb=0.9)
+    rng = np.random.default_rng(9)
+    for i in range(5):
+        for j in range(16):
+            u = c[0] - 22 + j * 2.8
+            y = -3 + i * 3.6
+            on = rng.random() < 0.7
+            S.poly(ctx, cam, [v(u, y, c[2] - 0.1), v(u + 1.6, y, c[2] - 0.1), v(u + 1.6, y + 1.8, c[2] - 0.1),
+                              v(u, y + 1.8, c[2] - 0.1)], (0.95, 0.92, 0.80) if on else (0.12, 0.12, 0.16), None, 0)
+    # cruz vermelha luminosa
+    cc = v(c[0], 29.0, c[2] + 6)
+    x, y = cam.px(cc)
+    s = 3.2 * cam.scale(cc)
+    S.glow(ctx, x, y, max(30, s * 7), (1.0, 0.18, 0.18), 0.55)
+    ctx.set_source_rgb(1.0, 0.22, 0.22)
+    ctx.rectangle(x - s * 0.33, y - s, s * 0.66, s * 2)
+    ctx.rectangle(x - s, y - s * 0.33, s * 2, s * 0.66)
+    ctx.fill()
+    for k in range(3):                                 # luzes de presença
+        p = cc + v(-20 + k * 20, -12, 0)
+        px, py = cam.px(p)
+        S.glow(ctx, px, py, 12, (1.0, 0.9, 0.7), 0.5)
+
+
+ROOF_EDGE_Z = 3.0                      # aresta do parapeito (a cidade fica para +z)
+
+
+def roof_night(ctx, cam, t=0.0):
+    """Telhado do prédio do Ryan: chão de betão, parapeito em z = ROOF_EDGE_Z, depósito de água, antena."""
+    night_sky(ctx, cam)
+    city_night(ctx, cam, t)
+    pz = ROOF_EDGE_Z
+    # fachada do prédio a descer (vê-se quando a câmara está de lado)
+    S.box(ctx, cam, -9.0, 9.0, -18, 0.0, pz - 0.30, pz, (0.20, 0.20, 0.26), lw=1.2)
+    S.poly(ctx, cam, [v(-9, 0, -10), v(9, 0, -10), v(9, 0, pz), v(-9, 0, pz)], (0.30, 0.31, 0.36), LINE, 1.2)
+    S.tiles(ctx, cam, -9, 9, -10, pz, step=1.0, a=0.08)
+
+
+def parapet(ctx, cam):
+    pz = ROOF_EDGE_Z
+    S.box(ctx, cam, -9.0, 9.0, 0.0, 0.62, pz - 0.30, pz, (0.42, 0.42, 0.46), top=(0.50, 0.50, 0.54), lw=1.4)
+
+
+def roof_props(ctx, cam):
+    """Depósito de água e saída da escada (atrás de quem está sentado no parapeito)."""
+    for (x, z) in ((-6.5, -4.0),):
+        for a in (-0.7, 0.7):
+            S.box(ctx, cam, x + a - 0.05, x + a + 0.05, 0, 2.0, z - 0.05, z + 0.05, (0.25, 0.22, 0.20), lw=1.0)
+        S.box(ctx, cam, x - 1.0, x + 1.0, 2.0, 3.6, z - 1.0, z + 1.0, (0.40, 0.30, 0.24), lw=1.4)
+    S.box(ctx, cam, 4.0, 7.0, 0, 2.6, -7.5, -5.0, (0.34, 0.34, 0.38), lw=1.4)
+    S.door(ctx, cam, ("x", 4.0), -6.8, -5.9, h=2.0, col=(0.30, 0.32, 0.36))

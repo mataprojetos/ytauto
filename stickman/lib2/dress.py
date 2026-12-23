@@ -95,6 +95,7 @@ def far_side(cam, J):
 
 # ---------------------------------------------------------------- partes com cor
 LEG_COUNT = {}
+THIN = [1.0]           # grossura do tronco (mudada por `proportions`)
 HAND_SCALE = 0.70      # luva proporcional ao corpo (a de 1.0 tinha ~20 cm e o punho era maior que a cara)
 HANDS = False          # #025: o dono prefere bonecos SEM mãos (o braço acaba numa ponta redonda)
 
@@ -254,11 +255,12 @@ def _torso_shapes(cam, J, o):
     """Peças do tronco (cápsulas em ecrã + polígonos): ombros, peito, cintura, ancas, aba da bata."""
     f, r, tu = J["f"], J["r"], J["tu"]
     pel, nb = J["pel"], J["nb"]
+    k = THIN[0]
     caps = [
-        (J["shL"] + r * 0.01, 0.060, J["shR"] - r * 0.01, 0.060),                 # linha dos ombros
-        (nb - tu * 0.07, 0.112, pel + tu * 0.24, 0.094),                          # peito -> cintura
-        (pel + tu * 0.24, 0.092, pel + tu * 0.02, 0.098),                          # cintura -> bacia
-        (J["hipL"], 0.070, J["hipR"], 0.070),                                      # ancas
+        (J["shL"] + r * 0.01, 0.060 * k, J["shR"] - r * 0.01, 0.060 * k),         # linha dos ombros
+        (nb - tu * 0.07, 0.112 * k, pel + tu * 0.24, 0.094 * k),                  # peito -> cintura
+        (pel + tu * 0.24, 0.092 * k, pel + tu * 0.02, 0.098 * k),                  # cintura -> bacia
+        (J["hipL"], 0.070 * k, J["hipR"], 0.070 * k),                              # ancas
     ]
     polys = []
     if o.coat or o.gown:
@@ -570,3 +572,37 @@ def eyes(ctx, cam, J, state="open", look=None, col=(0.03, 0.03, 0.035)):
             ctx.set_source_rgba(*col, min(1, k * 3))
             ctx.fill()
         ctx.restore()
+
+
+# ---------------------------------------------------------------- idades (LF002: 16 e 18 anos)
+AGES = {"adult": (1.0, 1.0), "18": (0.96, 0.91), "16": (0.92, 0.85)}   # (altura dos ossos, grossura)
+_BONES = ("L_TH", "L_SH", "L_UA", "L_FA", "HIP_W", "SH_W", "TORSO", "NECK")
+
+
+class proportions:
+    """Contexto para um boneco mais novo: ossos x s (a cabeça fica do mesmo tamanho, proporcionalmente maior) e
+    membros/tronco x thin. Use à volta de `solve` E de `draw`. A bacia de pé deve descer na mesma proporção
+    (ex.: `stand(..., hip=0.905 * s)`); sentado, a bacia fica à altura do assento."""
+
+    def __init__(self, s=1.0, thin=1.0):
+        self.s, self.thin = s, thin
+
+    def __enter__(self):
+        self.saved = dict(r3d.R)
+        self.bones = {k: getattr(r3d, k) for k in _BONES}
+        for k, val in self.bones.items():
+            setattr(r3d, k, val * self.s)
+        for k in r3d.R:
+            r3d.R[k] = self.saved[k] * self.thin
+        THIN[0] = self.thin
+        return self
+
+    def __exit__(self, *a):
+        r3d.R.update(self.saved)
+        for k, val in self.bones.items():
+            setattr(r3d, k, val)
+        THIN[0] = 1.0
+
+
+def age(name):
+    return proportions(*AGES[name])
