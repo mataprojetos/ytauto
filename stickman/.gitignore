@@ -5,3 +5,5 @@ out/*_preview_musica.mp4
 longform/lf002_school/ttsm/
 longform/lf002_school/out/*.mp4
 longform/lf002_school/out/_tmp/
+longform/lf002_school/out/*_keys/
+longform/lf002_school/out/*_sb/
