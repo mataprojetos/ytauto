@@ -1196,3 +1196,269 @@ def anatomical_heart(ctx, cam, c, ex, ey, size, lw=1.2):
         ctx.set_source_rgba(0.45, 0.12, 0.14, 0.9)
         ctx.set_line_width(max(1.0, lw * 0.9))
         ctx.stroke()
+
+
+# ================================================================ cap. 4 · banco, terreno na colina, sala de exame
+STONE = (0.86, 0.83, 0.76)
+
+
+def bank_ext(ctx, cam, t=0.0):
+    """Fachada de banco clássica: escadaria, 4 colunas, frontão com «CITY BANK», portas de vidro; passeio e rua."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.62, 0.74, 0.90)), (0.6, (0.86, 0.88, 0.90)), (1, (0.90, 0.88, 0.84))])
+    S.poly(ctx, cam, [v(-60, 0, -12), v(60, 0, -12), v(60, 0, 40), v(-60, 0, 40)], PAVE, None, 0)
+    S.poly(ctx, cam, [v(-60, 0.002, -12), v(60, 0.002, -12), v(60, 0.002, -3.2), v(-60, 0.002, -3.2)], ASPHALT,
+           LINE, 1.0)
+    S.box(ctx, cam, -60, 60, 0, 0.12, -3.2, -3.0, (0.74, 0.72, 0.68), lw=1.0)            # lancil
+    S.tiles(ctx, cam, -14, 14, -3.0, 4.6, step=1.0, a=0.10)
+    for xx in (-24, 24):                                                                  # prédios vizinhos
+        S.box(ctx, cam, xx - 10, xx + 10, 0, 14, 6.0, 16, (0.70, 0.66, 0.62) if xx < 0 else (0.62, 0.64, 0.70),
+              lw=1.2)
+        for fy in range(4):
+            for fx in range(5):
+                x0 = xx - 8 + fx * 3.4
+                S.poly(ctx, cam, S.wall_rect(("z", 6.0), x0, x0 + 1.6, 1.6 + fy * 3.2, 3.4 + fy * 3.2),
+                       (0.48, 0.58, 0.70), LINE, 1.0)
+    S.box(ctx, cam, -9, 9, 0, 9.0, 6.0, 14, STONE, lw=1.6)                                 # corpo do banco
+    for i, (y0, z0) in enumerate(((0.0, 4.0), (0.25, 4.5), (0.50, 5.0))):                  # escadaria
+        S.box(ctx, cam, -6.5 + i * 0.3, 6.5 - i * 0.3, y0, y0 + 0.25, z0, 6.0, (0.90, 0.88, 0.82), lw=1.2)
+    S.box(ctx, cam, -1.4, 1.4, 0.75, 3.6, 5.98, 6.02, (0.22, 0.30, 0.40), lw=1.4)          # portas de vidro
+    S.seg(ctx, cam, v(0, 0.75, 5.97), v(0, 3.6, 5.97), (0.75, 0.75, 0.72), 3)
+    for wx in (-5.5, -3.6, 3.6, 5.5):                                                      # janelas altas
+        S.poly(ctx, cam, S.wall_rect(("z", 6.0), wx - 0.55, wx + 0.55, 1.4, 4.6), (0.30, 0.38, 0.48), LINE, 1.2)
+    S.box(ctx, cam, -7.2, 7.2, 6.4, 7.0, 4.9, 6.0, (0.92, 0.90, 0.84), lw=1.4)              # entablamento
+    S.poly(ctx, cam, [v(-7.2, 7.0, 4.95), v(7.2, 7.0, 4.95), v(0, 8.7, 4.95)], (0.92, 0.90, 0.84), LINE, 1.6)
+    S.text3(ctx, cam, "CITY BANK", v(0, 6.70, 4.88), v(1, 0, 0), v(0, -1, 0), 0.40, (0.30, 0.28, 0.24))
+    cols = [(-4.6, 5.2), (-2.2, 5.2), (2.2, 5.2), (4.6, 5.2)]
+    for cx, cz in sorted(cols, key=lambda c: -cam.depth(v(c[0], 3, c[1]))):               # colunas caneladas
+        S.box(ctx, cam, cx - 0.42, cx + 0.42, 0.75, 1.0, cz - 0.42, cz + 0.42, (0.90, 0.88, 0.82), lw=1.2)
+        S.box(ctx, cam, cx - 0.32, cx + 0.32, 1.0, 6.2, cz - 0.32, cz + 0.32, (0.95, 0.93, 0.88), lw=1.4)
+        for k in (-0.16, 0.0, 0.16):
+            S.seg(ctx, cam, v(cx + k, 1.05, cz - 0.325), v(cx + k, 6.15, cz - 0.325), (0.78, 0.76, 0.70), 1.2)
+        S.box(ctx, cam, cx - 0.45, cx + 0.45, 6.2, 6.4, cz - 0.45, cz + 0.45, (0.90, 0.88, 0.82), lw=1.2)
+
+
+def bank_office(ctx, cam, extra=None):
+    """Gabinete do gerente: paredes cor de creme, alcatifa, secretária de madeira escura, estante, planta,
+    quadro, janela com estores, relógio e placa com o nome na secretária. A secretária vai de x -0.8..0.8,
+    z 0.3..1.1 (o gerente atrás, em +z; o Ryan à frente, em -z). extra(ctx) desenha-se antes da secretária."""
+    wall, floor = (0.88, 0.84, 0.74), (0.46, 0.40, 0.36)
+    S.room(ctx, cam, -3.0, 3.0, -3.0, 3.0, 2.8, wall, floor, ceil=(0.95, 0.94, 0.90))
+    S.poly(ctx, cam, S.wall_rect(("z", 3.0), -3.0, 3.0, 0.0, 0.95, 0.004), (0.60, 0.46, 0.32), LINE, 1.0)  # lambril
+    S.poly(ctx, cam, S.wall_rect(("x", -3.0), -3.0, 3.0, 0.0, 0.95, 0.004), (0.60, 0.46, 0.32), LINE, 1.0)
+
+    def view(c):
+        S.vgrad(c, cam.W, cam.H, [(0, (0.62, 0.74, 0.90)), (1, (0.86, 0.88, 0.90))])
+        S.city(c, cam, 40, -60, 60, seed=81, hmin=8, hmax=30, col=(0.66, 0.70, 0.78), depth=10, base=-12)
+    S.window(ctx, cam, ("z", 3.0), 0.9, 2.5, 1.0, 2.3, view, frame=(0.95, 0.94, 0.90), mullions=(0, 0))
+    for k in range(9):                                                                     # estores
+        y = 2.28 - k * 0.145
+        S.poly(ctx, cam, S.wall_rect(("z", 3.0), 0.9, 2.5, y - 0.05, y, 0.03), (0.94, 0.92, 0.86), LINE, 0.8)
+    S.poly(ctx, cam, S.wall_rect(("z", 3.0), -1.5, -0.1, 1.35, 2.15, 0.006), (0.36, 0.26, 0.16), LINE, 1.4)  # quadro
+    S.poly(ctx, cam, S.wall_rect(("z", 3.0), -1.4, -0.2, 1.45, 2.05, 0.010), (0.56, 0.68, 0.62), LINE, 1.0)
+    S.poly(ctx, cam, [v(-1.4, 1.45, 2.988), v(-0.9, 1.85, 2.988), v(-0.65, 1.65, 2.988), v(-0.2, 1.95, 2.988),
+                      v(-0.2, 1.45, 2.988)], (0.40, 0.52, 0.46), None, 0)
+    wd = (0.42, 0.30, 0.20)                                                                 # estante aberta
+    S.box(ctx, cam, -2.95, -1.95, 0, 2.2, 2.94, 2.98, S.mul(wd, 0.8), lw=1.2)
+    for xs in (-2.95, -1.99):
+        S.box(ctx, cam, xs, xs + 0.04, 0, 2.2, 2.62, 2.98, wd, lw=1.2)
+    for k, y in enumerate((0.02, 0.50, 1.00, 1.50, 2.00)):
+        S.box(ctx, cam, -2.91, -1.99, y, y + 0.03, 2.62, 2.94, wd, lw=1.0)
+        if y < 1.9:
+            for j, bx in enumerate((-2.78, -2.48, -2.18)):
+                S.books(ctx, cam, bx, y + 0.03, 2.80, n=3 + (j + k) % 3, seed=20 + k * 3 + j, w=0.22, d=0.24)
+    S.box(ctx, cam, 2.2, 2.6, 0, 0.42, 2.2, 2.6, (0.70, 0.40, 0.28), lw=1.2)               # vaso + planta
+    for a in np.linspace(0, 2 * PI, 9)[:-1]:
+        tip = v(2.4 + 0.45 * math.cos(a), 1.15 + 0.15 * math.sin(a * 2), 2.4 + 0.45 * math.sin(a))
+        S.seg(ctx, cam, v(2.4, 0.42, 2.4), tip, LINE, 7)
+        S.seg(ctx, cam, v(2.4, 0.42, 2.4), tip, (0.30, 0.56, 0.32), 5)
+    clock_face(ctx, cam, v(-2.99, 2.25, -1.0), v(1, 0, 0), v(0, 1, 0), 0.20, 15.2)
+    if extra:
+        extra(ctx)
+
+
+def manager_desk(ctx, cam):
+    S.desk(ctx, cam, -0.8, 0.8, 0.30, 1.00, col=(0.40, 0.26, 0.16), panel=True, open_side="z1")
+    S.box(ctx, cam, 0.34, 0.70, 0.75, 0.83, 0.82, 0.88, (0.86, 0.74, 0.40), lw=1.0)         # placa com o nome
+    S.text3(ctx, cam, "MANAGER", v(0.52, 0.79, 0.817), v(1, 0, 0), v(0, -1, 0), 0.04, (0.22, 0.18, 0.12))
+    S.box(ctx, cam, -0.72, -0.42, 0.75, 0.77, 0.68, 0.92, (0.20, 0.20, 0.22), lw=1.0)       # telefone/base
+    S.box(ctx, cam, -0.68, -0.46, 0.77, 0.82, 0.71, 0.89, (0.16, 0.16, 0.18), lw=1.0)
+
+
+def business_plan(ctx, cam, c, yaw=0.0, open_k=0.0, pages=4, lw=1.2, scale=1.0):
+    """Plano de negócio pousado (capa branca com faixa vermelha e «BUSINESS PLAN»). c = centro, yaw roda no
+    tampo; open_k 0..pages = páginas viradas (a decimal = página a meio da volta, pela lombada da esquerda)."""
+    c = np.asarray(c, float)
+    ca, sa = math.cos(yaw), math.sin(yaw)
+    ex, ez = v(ca, 0, -sa), v(sa, 0, ca)          # ex = largura (lombada à esquerda), ez = altura da folha (para +z)
+    w, h = 0.21 * scale, 0.297 * scale
+    spine = c - ex * (w / 2)
+
+    def sheet(ang, k, col, cover=False, text=None):
+        lift = 0.003 * k
+        u = ex * math.cos(ang) + v(0, 1, 0) * math.sin(ang)
+        p0 = spine + v(0, lift, 0) - ez * (h / 2)
+        pts = [p0, p0 + u * w, p0 + u * w + ez * h, p0 + ez * h]
+        S.poly(ctx, cam, pts, col, LINE, lw)
+        if cover and ang < PI / 2:
+            S.poly(ctx, cam, [p0 + ez * (h * 0.70), p0 + u * w + ez * (h * 0.70), p0 + u * w + ez * (h * 0.78),
+                              p0 + ez * (h * 0.78)], (0.80, 0.16, 0.16), None, 0)
+            S.text3(ctx, cam, "BUSINESS", p0 + u * (w / 2) + ez * (h * 0.60) + v(0, 0.001, 0), u, -ez,
+                    0.018 * scale, (0.15, 0.15, 0.18))
+            S.text3(ctx, cam, "PLAN", p0 + u * (w / 2) + ez * (h * 0.52) + v(0, 0.001, 0), u, -ez,
+                    0.018 * scale, (0.15, 0.15, 0.18))
+        elif text and ang < PI / 2:
+            for j in range(7):
+                a = p0 + u * (w * 0.12) + ez * (h * (0.85 - 0.10 * j)) + v(0, 0.001, 0)
+                S.seg(ctx, cam, a, a + u * (w * (0.76 - 0.2 * (j % 3 == 2))), (0.62, 0.62, 0.66), 1.0)
+        elif ang >= PI / 2:
+            for j in range(7):
+                a = p0 + u * (w * 0.12) + ez * (h * (0.85 - 0.10 * j)) + v(0, 0.001, 0)
+                S.seg(ctx, cam, a, a + u * (w * 0.7), (0.62, 0.62, 0.66), 1.0)
+    n_done = int(open_k)
+    frac = open_k - n_done
+    sheet(0.0, 0, (0.95, 0.95, 0.93), text=True)                    # última página (fundo)
+    for k in range(pages - 1, n_done, -1):                           # páginas ainda por virar (de baixo para cima)
+        sheet(0.0, pages - k, (0.97, 0.97, 0.95), cover=(k == 0), text=True)
+    if n_done < pages and frac > 0:                                  # a página a virar
+        sheet(PI * (frac * frac * (3 - 2 * frac)), pages + 1, (0.98, 0.98, 0.96), cover=(n_done == 0), text=True)
+    for k in range(n_done):                                          # já viradas (do lado esquerdo)
+        sheet(PI - 0.002 * k, pages + 2 + k, (0.97, 0.97, 0.95))
+
+
+def rusty_sign(ctx, cam, x, z, yaw=0.0, txt="FOR SALE", lean=0.06):
+    """Tabuleta de terreno enferrujada em dois postes de madeira, um pouco torta."""
+    r, u, f = S.rot_y(yaw)
+    u2 = r3d.norm(u + r * lean)
+    for sx in (-0.55, 0.55):
+        base = v(x, 0, z) + r * sx
+        S.obox(ctx, cam, base + u2 * 0.75, (r, u2, f), (0.04, 0.75, 0.04), (0.42, 0.30, 0.20), lw=1.2)
+    c = v(x, 0, z) + u2 * 1.15
+    S.obox(ctx, cam, c, (r, u2, f), (0.70, 0.36, 0.02), (0.72, 0.52, 0.30), lw=1.4)
+    front = c - f * 0.025
+    rng = np.random.default_rng(int(abs(x * 100 + z)) % 999)
+    for _ in range(14):                                                   # manchas de ferrugem
+        p = front + r * rng.uniform(-0.62, 0.62) + u2 * rng.uniform(-0.30, 0.30) - f * 0.002
+        px, py = cam.px(p)
+        rr = rng.uniform(0.02, 0.06) * cam.scale(p)
+        ctx.arc(px, py, rr, 0, 2 * PI)
+        ctx.set_source_rgba(0.50, 0.24, 0.10, 0.55)
+        ctx.fill()
+    S.text3(ctx, cam, txt, front + u2 * 0.02 - f * 0.003, r, -u2, 0.20, (0.96, 0.92, 0.84),
+            stroke=((0.30, 0.16, 0.08, 1.0), 0.01))
+
+
+def weeds(ctx, cam, x0, x1, z0, z1, n=120, seed=5, col=(0.40, 0.52, 0.26), dark=0.0):
+    rng = np.random.default_rng(seed)
+    pts = [(rng.uniform(x0, x1), rng.uniform(z0, z1)) for _ in range(n)]
+    pts.sort(key=lambda p: -cam.depth(v(p[0], 0, p[1])))
+    c = S.mix(col, (0.10, 0.12, 0.16), dark)
+    for x, z in pts:
+        b = v(x, 0, z)
+        if cam.depth(b) < 0.5:
+            continue
+        hgt = rng.uniform(0.18, 0.55)
+        for k in range(4):
+            a = rng.uniform(-0.5, 0.5)
+            tip = b + v(math.sin(a) * hgt * 0.5, hgt * (0.7 + 0.3 * rng.random()), math.cos(a * 3) * 0.05)
+            S.seg(ctx, cam, b, tip, S.mul(c, 0.8 + 0.3 * rng.random()), max(1.0, 1.6 * cam.scale(b) * 0.02))
+
+
+def hill_land(ctx, cam, k=1.0, car_x=None, extra=()):
+    """O terreno vazio na colina por cima da cidade (k = 1 fim de tarde .. 0 noite): erva, lama, ervas daninhas,
+    tabuleta FOR SALE em (1.2, 6.0), estrada de terra à esquerda, a cidade lá em baixo (z > 30) que acende ao
+    escurecer. extra = [(profundidade, fn)] ordenados com a tabuleta e o carro."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, S.mix((0.03, 0.04, 0.10), (0.36, 0.40, 0.70), k)),
+                                (0.45, S.mix((0.08, 0.08, 0.18), (0.94, 0.56, 0.42), k)),
+                                (0.7, S.mix((0.14, 0.10, 0.18), (1.0, 0.78, 0.50), k)),
+                                (1, S.mix((0.10, 0.08, 0.12), (0.80, 0.60, 0.44), k))])
+    if k < 0.6:                                                          # estrelas
+        rng = np.random.default_rng(9)
+        for _ in range(140):
+            ctx.arc(rng.uniform(0, cam.W), rng.uniform(0, cam.H * 0.45), rng.uniform(0.6, 1.6), 0, 2 * PI)
+            ctx.set_source_rgba(1, 1, 1, (0.6 - k) * rng.uniform(0.4, 1.0))
+            ctx.fill()
+    base = -40.0
+    city_ground(ctx, cam, base, k)
+    for z, sd, hmin, hmax, dep in ((420, 91, -24, 10, 140), (200, 92, -30, -8, 120), (90, 93, -36, -22, 50)):
+        S.city(ctx, cam, z, -600 if z > 300 else -300, 600 if z > 300 else 300, seed=sd,
+               col=S.mix((0.08, 0.09, 0.16), (0.50, 0.46, 0.52), k), hmin=hmin, hmax=hmax, lit=0.15 + 0.6 * (1 - k),
+               win=(1.0, 0.84, 0.50), wcol=S.mix((0.06, 0.07, 0.12), (0.42, 0.40, 0.46), k), depth=dep, base=base)
+    grass = S.mix((0.10, 0.13, 0.12), (0.50, 0.58, 0.32), k)
+    # o topo da colina (plano) e a encosta a cair para a cidade a partir de z = 14
+    S.poly(ctx, cam, [v(-80, 0, -20), v(80, 0, -20), v(80, 0, 14), v(-80, 0, 14)], grass, None, 0)
+    S.poly(ctx, cam, [v(-80, 0, 14), v(80, 0, 14), v(80, -26, 40), v(-80, -26, 40)], S.mul(grass, 0.82), None, 0)
+    S.seg(ctx, cam, v(-80, 0, 14), v(80, 0, 14), S.mul(grass, 0.6), 1.5)
+    road = S.mix((0.14, 0.12, 0.12), (0.60, 0.50, 0.38), k)
+    S.poly(ctx, cam, [v(-80, 0.003, -3.6), v(80, 0.003, -3.6), v(80, 0.003, -1.0), v(-80, 0.003, -1.0)], road,
+           None, 0)
+    mud = S.mix((0.08, 0.07, 0.07), (0.42, 0.32, 0.22), k)
+    rng = np.random.default_rng(31)
+    for mx, mz, mr in ((-2.0, 4.0, 1.6), (3.5, 8.0, 2.2), (-5.5, 9.5, 1.8), (1.0, 2.0, 1.0), (6.5, 3.5, 1.3)):
+        pts = [v(mx + mr * math.cos(a) * rng.uniform(0.7, 1.1), 0.004, mz + mr * 0.6 * math.sin(a) *
+                 rng.uniform(0.7, 1.1)) for a in np.linspace(0, 2 * PI, 13)[:-1]]
+        S.poly(ctx, cam, pts, mud, None, 0)
+    weeds(ctx, cam, -14, 14, -0.8, 13.5, n=260, seed=7, dark=1 - k)
+    items = list(extra)
+    items.append((cam.depth(v(1.2, 1.0, 6.0)), lambda: rusty_sign(ctx, cam, 1.2, 6.0, yaw=0.15)))
+    if car_x is not None:
+        items.append((cam.depth(v(car_x + 2.1, 0.8, -3.2)),
+                      lambda: S.car(ctx, cam, car_x, -3.2, col=(0.52, 0.12, 0.14), facing=+1, lights=0.0)))
+    for _, fn in sorted(items, key=lambda it: -it[0]):
+        fn()
+
+
+def classroom(ctx, cam):
+    """Sala de aula da faculdade: quadro verde com «ANATOMY II · RESULTS», janelas à direita, chão de madeira."""
+    wall, floor = (0.90, 0.88, 0.82), (0.66, 0.54, 0.40)
+    S.room(ctx, cam, -5.0, 5.0, -3.0, 7.0, 3.0, wall, floor, ceil=(0.95, 0.95, 0.93))
+    S.planks(ctx, cam, -5, 5, -3, 7, step=0.20, a=0.12)
+    S.poly(ctx, cam, S.wall_rect(("z", -3.0), -2.6, 2.6, 0.95, 2.35, 0.006), (0.70, 0.60, 0.48), LINE, 1.4)
+    S.poly(ctx, cam, S.wall_rect(("z", -3.0), -2.5, 2.5, 1.02, 2.28, 0.010), (0.20, 0.34, 0.28), LINE, 1.2)
+    S.text3(ctx, cam, "ANATOMY II", v(-0.9, 1.95, -2.985), v(-1, 0, 0), v(0, -1, 0), 0.18, (0.92, 0.94, 0.90),
+            font="Inter Display")
+    S.text3(ctx, cam, "FINAL EXAM - RESULTS", v(-0.9, 1.55, -2.985), v(-1, 0, 0), v(0, -1, 0), 0.12,
+            (0.92, 0.94, 0.90), font="Inter Display")
+
+    def view(c):
+        S.vgrad(c, cam.W, cam.H, [(0, (0.66, 0.78, 0.92)), (1, (0.88, 0.90, 0.90))])
+    for z0 in (-1.6, 1.4, 4.4):
+        S.window(ctx, cam, ("x", 5.0), z0, z0 + 1.8, 1.0, 2.4, view, mullions=(1, 0))
+    S.desk(ctx, cam, -1.0, 1.0, -2.3, -1.6, col=(0.56, 0.42, 0.28))                      # mesa do professor
+
+
+def exam_paper(ctx, cam, c, ex, ey, flip=1.0, grade="38", w=0.21, h=0.297, lw=1.2):
+    """Folha de exame no plano (c centro, ex largura, ey 'para baixo' da folha). flip 0 = virada para baixo
+    (verso em branco) .. 1 = de frente (nota vermelha circulada e «FAIL»). A volta é em torno do eixo ey."""
+    c, ex, ey = np.asarray(c, float), r3d.norm(ex), r3d.norm(ey)
+    nrm = r3d.norm(np.cross(ex, ey))
+    ang = PI * (1 - flip)
+    ex2 = ex * math.cos(ang) + nrm * math.sin(ang)          # a folha levanta-se ao virar
+    pts = [c - ex2 * (w / 2) - ey * (h / 2), c + ex2 * (w / 2) - ey * (h / 2), c + ex2 * (w / 2) + ey * (h / 2),
+           c - ex2 * (w / 2) + ey * (h / 2)]
+    front = math.cos(ang) > 0
+    S.poly(ctx, cam, pts, (0.98, 0.98, 0.96) if front else (0.92, 0.92, 0.90), LINE, lw)
+    if not front:
+        return
+    lift = nrm * 0.0015
+    S.text3(ctx, cam, "ANATOMY II - FINAL EXAM", c - ey * (h * 0.40) + lift, ex2, ey, h * 0.035,
+            (0.20, 0.20, 0.24), font="Inter Display")
+    for j in range(8):
+        a = c - ex2 * (w * 0.40) - ey * (h * (0.25 - 0.075 * j)) + lift
+        S.seg(ctx, cam, a, a + ex2 * (w * (0.55 - 0.15 * (j % 3 == 1))), (0.62, 0.62, 0.66), 1.0)
+        m = a + ex2 * (w * 0.68)
+        S.seg(ctx, cam, m - ex2 * 0.006 - ey * 0.006, m + ex2 * 0.006 + ey * 0.006, (0.86, 0.14, 0.12), 1.6)
+        S.seg(ctx, cam, m - ex2 * 0.006 + ey * 0.006, m + ex2 * 0.006 - ey * 0.006, (0.86, 0.14, 0.12), 1.6)
+    g = c + ex2 * (w * 0.24) - ey * (h * 0.20) + lift                     # nota a vermelho, circulada
+    S.text3(ctx, cam, grade, g, ex2, ey, h * 0.13, (0.86, 0.14, 0.12), font="Inter Display Black")
+    ring = [g + ex2 * (math.cos(a) * w * 0.17) + ey * (math.sin(a) * h * 0.09)
+            for a in np.linspace(0, 2 * PI * 1.08, 30)]
+    pp = [cam.px(p) for p in ring]
+    ctx.new_path()
+    ctx.move_to(*pp[0])
+    for q in pp[1:]:
+        ctx.line_to(*q)
+    ctx.set_source_rgb(0.86, 0.14, 0.12)
+    ctx.set_line_width(max(1.5, min(4.0, 0.004 * cam.scale(g))))
+    ctx.stroke()
+    S.text3(ctx, cam, "FAIL", c + ex2 * (w * 0.24) - ey * (h * 0.04) + lift, ex2, ey, h * 0.06,
+            (0.86, 0.14, 0.12), font="Inter Display Black")

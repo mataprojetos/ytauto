@@ -358,7 +358,11 @@ def plane_text(ctx, cam, text, origin, ex, ey, height_m, rgba, font="Inter Displ
     ex, ey = r3d.norm(np.asarray(ex, float)), r3d.norm(np.asarray(ey, float))
     if cam.depth(o) < 0.3:
         return
-    p0, p1, p2 = cam.px(o), cam.px(o + ex), cam.px(o + ey)
+    # aproximação afim LOCAL (vetores à escala do texto): com vetores de 1 m, texto perto da câmara ficava esticado
+    e = max(0.02, min(1.0, height_m * 2.0))
+    p0, p1, p2 = cam.px(o), cam.px(o + ex * e), cam.px(o + ey * e)
+    p1 = (p0[0] + (p1[0] - p0[0]) / e, p0[1] + (p1[1] - p0[1]) / e)
+    p2 = (p0[0] + (p2[0] - p0[0]) / e, p0[1] + (p2[1] - p0[1]) / e)
     size = 100.0
     ctx.save()
     ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)

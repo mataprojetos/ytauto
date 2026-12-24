@@ -332,7 +332,10 @@ def desk(ctx, cam, x0, x1, z0, z1, h=0.75, col=WOOD, top=None, legs=(0.04,), lw=
     elif panel:
         box(ctx, cam, x0, x0 + 0.03, 0, h - t, z0 + 0.03, z1 - 0.03, mul(col, 0.9), lw=lw)
         box(ctx, cam, x1 - 0.03, x1, 0, h - t, z0 + 0.03, z1 - 0.03, mul(col, 0.9), lw=lw)
-        box(ctx, cam, x0 + 0.03, x1 - 0.03, 0.30, h - t, z1 - 0.06, z1 - 0.03, mul(col, 0.8), lw=lw)
+        if open_side == "z1":                     # senta-se do lado z1: o painel de fundo fica do lado z0
+            box(ctx, cam, x0 + 0.03, x1 - 0.03, 0.30, h - t, z0 + 0.03, z0 + 0.06, mul(col, 0.8), lw=lw)
+        else:
+            box(ctx, cam, x0 + 0.03, x1 - 0.03, 0.30, h - t, z1 - 0.06, z1 - 0.03, mul(col, 0.8), lw=lw)
     else:
         legs_xz = [(x0 + 0.03, z0 + 0.03), (x1 - 0.03 - lg, z0 + 0.03), (x0 + 0.03, z1 - 0.03 - lg),
                    (x1 - 0.03 - lg, z1 - 0.03 - lg)]

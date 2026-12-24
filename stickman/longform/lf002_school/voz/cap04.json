@@ -1,0 +1,259 @@
+{
+ "cap": 4,
+ "dur": 74.813,
+ "lines": [
+  {
+   "t0": 0.134,
+   "t1": 3.213,
+   "text": "Ideas are cheap. Ryan found out how cheap.",
+   "subs": [
+    {
+     "t0": 0.134,
+     "t1": 1.336,
+     "text": "Ideas are cheap."
+    },
+    {
+     "t0": 1.336,
+     "t1": 3.213,
+     "text": "Ryan found out how cheap."
+    }
+   ]
+  },
+  {
+   "t0": 3.932,
+   "t1": 9.961,
+   "text": "He walked into the bank with a plan, a suit that didn't fit, and every dollar he had ever saved.",
+   "subs": [
+    {
+     "t0": 3.932,
+     "t1": 6.241,
+     "text": "He walked into the bank with a plan,"
+    },
+    {
+     "t0": 6.241,
+     "t1": 7.716,
+     "text": "a suit that didn't fit,"
+    },
+    {
+     "t0": 7.716,
+     "t1": 9.961,
+     "text": "and every dollar he had ever saved."
+    }
+   ]
+  },
+  {
+   "t0": 10.58,
+   "t1": 16.062,
+   "text": "The manager flipped through the pages for nine seconds... and slid them back across the desk.",
+   "subs": [
+    {
+     "t0": 10.58,
+     "t1": 13.976,
+     "text": "The manager flipped through the pages for nine seconds..."
+    },
+    {
+     "t0": 13.976,
+     "t1": 16.062,
+     "text": "and slid them back across the desk."
+    }
+   ]
+  },
+  {
+   "t0": 16.781,
+   "t1": 19.293,
+   "text": "\"I'm sorry. We don't lend money to dreams.\"",
+   "subs": [
+    {
+     "t0": 16.781,
+     "t1": 17.439,
+     "text": "\"I'm sorry."
+    },
+    {
+     "t0": 17.439,
+     "t1": 19.293,
+     "text": "We don't lend money to dreams.\""
+    }
+   ]
+  },
+  {
+   "t0": 19.952,
+   "t1": 28.507,
+   "text": "That evening, he drove up the hill and stopped in front of an empty piece of land. Weeds. Mud. A rusty sign that said \"For Sale\".",
+   "subs": [
+    {
+     "t0": 19.952,
+     "t1": 20.835,
+     "text": "That evening,"
+    },
+    {
+     "t0": 20.835,
+     "t1": 25.451,
+     "text": "he drove up the hill and stopped in front of an empty piece of land."
+    },
+    {
+     "t0": 25.451,
+     "t1": 26.198,
+     "text": "Weeds. Mud."
+    },
+    {
+     "t0": 26.198,
+     "t1": 28.507,
+     "text": "A rusty sign that said \"For Sale\"."
+    }
+   ]
+  },
+  {
+   "t0": 29.257,
+   "t1": 34.536,
+   "text": "It would cost him everything. His savings. His car. Every loan he could still get.",
+   "subs": [
+    {
+     "t0": 29.257,
+     "t1": 31.171,
+     "text": "It would cost him everything."
+    },
+    {
+     "t0": 31.171,
+     "t1": 32.556,
+     "text": "His savings. His car."
+    },
+    {
+     "t0": 32.556,
+     "t1": 34.536,
+     "text": "Every loan he could still get."
+    }
+   ]
+  },
+  {
+   "t0": 35.384,
+   "t1": 37.715,
+   "text": "He stared at it until it got dark.",
+   "subs": [
+    {
+     "t0": 35.384,
+     "t1": 37.715,
+     "text": "He stared at it until it got dark."
+    }
+   ]
+  },
+  {
+   "t0": 38.623,
+   "t1": 41.188,
+   "text": "\"All in,\" he said. \"Everything or nothing.\"",
+   "subs": [
+    {
+     "t0": 38.623,
+     "t1": 39.722,
+     "text": "\"All in,\" he said."
+    },
+    {
+     "t0": 39.722,
+     "t1": 41.188,
+     "text": "\"Everything or nothing.\""
+    }
+   ]
+  },
+  {
+   "t0": 41.908,
+   "t1": 48.888,
+   "text": "Two hundred kilometres away, a professor was walking between the desks, handing back the exam results.",
+   "subs": [
+    {
+     "t0": 41.908,
+     "t1": 43.862,
+     "text": "Two hundred kilometres away,"
+    },
+    {
+     "t0": 43.862,
+     "t1": 46.794,
+     "text": "a professor was walking between the desks,"
+    },
+    {
+     "t0": 46.794,
+     "t1": 48.888,
+     "text": "handing back the exam results."
+    }
+   ]
+  },
+  {
+   "t0": 49.497,
+   "t1": 56.787,
+   "text": "Ethan turned his paper over. A red number. Failed. The exam that decides who stays... and who goes home.",
+   "subs": [
+    {
+     "t0": 49.497,
+     "t1": 51.518,
+     "text": "Ethan turned his paper over."
+    },
+    {
+     "t0": 51.518,
+     "t1": 53.034,
+     "text": "A red number. Failed."
+    },
+    {
+     "t0": 53.034,
+     "t1": 55.488,
+     "text": "The exam that decides who stays..."
+    },
+    {
+     "t0": 55.488,
+     "t1": 56.787,
+     "text": "and who goes home."
+    }
+   ]
+  },
+  {
+   "t0": 59.481,
+   "t1": 64.29,
+   "text": "That night, two young men who hadn't spoken in years were both ready to give up.",
+   "subs": [
+    {
+     "t0": 59.481,
+     "t1": 64.29,
+     "text": "That night, two young men who hadn't spoken in years were both ready to give up."
+    }
+   ]
+  },
+  {
+   "t0": 65.001,
+   "t1": 69.688,
+   "text": "And both of them remembered the same night. A roof. A city. A handshake.",
+   "subs": [
+    {
+     "t0": 65.001,
+     "t1": 68.896,
+     "text": "And both of them remembered the same night. A roof. A city."
+    },
+    {
+     "t0": 68.896,
+     "t1": 69.688,
+     "text": "A handshake."
+    }
+   ]
+  },
+  {
+   "t0": 70.343,
+   "t1": 71.788,
+   "text": "\"Then you'll have to catch me.\"",
+   "subs": [
+    {
+     "t0": 70.343,
+     "t1": 71.788,
+     "text": "\"Then you'll have to catch me.\""
+    }
+   ]
+  },
+  {
+   "t0": 72.7,
+   "t1": 74.128,
+   "text": "Neither of them gave up.",
+   "subs": [
+    {
+     "t0": 72.7,
+     "t1": 74.128,
+     "text": "Neither of them gave up."
+    }
+   ]
+  }
+ ]
+}
