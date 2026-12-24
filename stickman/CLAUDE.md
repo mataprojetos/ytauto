@@ -592,6 +592,20 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   **ABANDONADO pelo dono (22/12/2026, depois da v3): "esquece isto, não sabes fazer".** Não retomar o #026 nem
   propor cópias plano a plano de vídeos de referência com este motor sem o dono pedir explicitamente.
 
+
+- **#027 a mochila (`videos/027_mochila.py`, 24/12/2026)**: metáfora simples (sem nomes, sem texto além das pedras).
+  Encosta numa crista a 30° (silhueta contra o céu, face de rocha a pique à frente, cordilheiras e névoa atrás),
+  boneco #022 (chapado, luvas) com mochila gigante (prisma de cantos arredondados com fitas e bolso, pedras a
+  transbordar; `fullness` encolhe-a). Gancho: curvado, cai sobre um joelho em 1,02 s; passos pesados nas batidas;
+  corredor leve passa à frente (3,5–5,5 s); cai de joelhos 7,50, a mochila sai das costas e bate no chão 8,22, vira-se
+  de joelhos para a câmara; uma pedra por batida (9,66…13,26: WHAT THEY THINK, PAST MISTAKES, SELF-DOUBT, OTHERS'
+  EXPECTATIONS, FEAR, COMPARISON; mostra-a à câmara na batida e atira 0,24 s depois, física com ressaltos no trilho);
+  REGRET puxada a tremer na pausa e atirada no drop; levanta-se, mochila vazia ao ombro, corre ao nascer do sol e
+  ergue o punho no cume (20,46), corte 21,17. X-COOL no 0. Render 4 processos ~2 min.
+  Lições: palavras nas pedras só se leem com a câmara a ≤3 m e pedras de ~0,45 m; de joelhos visto de frente parece
+  de pé (a continuidade da queda lateral ajuda); alvo da mão fora do alcance faz o IK esticar e saltar (limitar ao
+  comprimento do braço antes de misturar).
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
