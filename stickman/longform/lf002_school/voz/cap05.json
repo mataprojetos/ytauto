@@ -1,0 +1,198 @@
+{
+ "cap": 5,
+ "dur": 63.404,
+ "lines": [
+  {
+   "t0": 0.049,
+   "t1": 1.963,
+   "text": "The sign came down a month later.",
+   "subs": [
+    {
+     "t0": 0.049,
+     "t1": 1.963,
+     "text": "The sign came down a month later."
+    }
+   ]
+  },
+  {
+   "t0": 2.871,
+   "t1": 9.623,
+   "text": "What went up in its place was small. One floor. Two doctors. One nurse. But everything in it was new.",
+   "subs": [
+    {
+     "t0": 2.871,
+     "t1": 6.076,
+     "text": "What went up in its place was small. One floor."
+    },
+    {
+     "t0": 6.076,
+     "t1": 7.645,
+     "text": "Two doctors. One nurse."
+    },
+    {
+     "t0": 7.645,
+     "t1": 9.623,
+     "text": "But everything in it was new."
+    }
+   ]
+  },
+  {
+   "t0": 10.358,
+   "t1": 14.099,
+   "text": "His first patient was his grandmother. She waited four minutes.",
+   "subs": [
+    {
+     "t0": 10.358,
+     "t1": 12.651,
+     "text": "His first patient was his grandmother."
+    },
+    {
+     "t0": 12.651,
+     "t1": 14.099,
+     "text": "She waited four minutes."
+    }
+   ]
+  },
+  {
+   "t0": 17.753,
+   "t1": 26.942,
+   "text": "Then came a second floor. A new wing. A crane. And year after year, the little clinic on the hill kept growing... into something much bigger.",
+   "subs": [
+    {
+     "t0": 17.753,
+     "t1": 20.816,
+     "text": "Then came a second floor. A new wing. A crane."
+    },
+    {
+     "t0": 20.816,
+     "t1": 22.148,
+     "text": "And year after year,"
+    },
+    {
+     "t0": 22.148,
+     "t1": 25.144,
+     "text": "the little clinic on the hill kept growing..."
+    },
+    {
+     "t0": 25.144,
+     "t1": 26.942,
+     "text": "into something much bigger."
+    }
+   ]
+  },
+  {
+   "t0": 30.681,
+   "t1": 33.212,
+   "text": "Ethan took the exam again. And passed.",
+   "subs": [
+    {
+     "t0": 30.681,
+     "t1": 33.212,
+     "text": "Ethan took the exam again. And passed."
+    }
+   ]
+  },
+  {
+   "t0": 33.92,
+   "t1": 39.168,
+   "text": "Years later, he threw his graduation cap into the air with three hundred others.",
+   "subs": [
+    {
+     "t0": 33.92,
+     "t1": 34.717,
+     "text": "Years later,"
+    },
+    {
+     "t0": 34.717,
+     "t1": 39.168,
+     "text": "he threw his graduation cap into the air with three hundred others."
+    }
+   ]
+  },
+  {
+   "t0": 39.805,
+   "t1": 47.954,
+   "text": "He went home, opened his laptop, and started looking for a job. Hospital after hospital. Application after application.",
+   "subs": [
+    {
+     "t0": 39.805,
+     "t1": 42.053,
+     "text": "He went home, opened his laptop,"
+    },
+    {
+     "t0": 42.053,
+     "t1": 44.161,
+     "text": "and started looking for a job."
+    },
+    {
+     "t0": 44.161,
+     "t1": 45.847,
+     "text": "Hospital after hospital."
+    },
+    {
+     "t0": 45.847,
+     "t1": 47.954,
+     "text": "Application after application."
+    }
+   ]
+  },
+  {
+   "t0": 48.723,
+   "t1": 53.031,
+   "text": "One of them caught his eye. A new hospital, looking for young doctors.",
+   "subs": [
+    {
+     "t0": 48.723,
+     "t1": 50.408,
+     "text": "One of them caught his eye."
+    },
+    {
+     "t0": 50.408,
+     "t1": 53.031,
+     "text": "A new hospital, looking for young doctors."
+    }
+   ]
+  },
+  {
+   "t0": 53.787,
+   "t1": 55.905,
+   "text": "He sent his CV... and waited.",
+   "subs": [
+    {
+     "t0": 53.787,
+     "t1": 55.905,
+     "text": "He sent his CV... and waited."
+    }
+   ]
+  },
+  {
+   "t0": 56.684,
+   "t1": 58.938,
+   "text": "Four days later, an email arrived.",
+   "subs": [
+    {
+     "t0": 56.684,
+     "t1": 58.938,
+     "text": "Four days later, an email arrived."
+    }
+   ]
+  },
+  {
+   "t0": 59.624,
+   "t1": 62.778,
+   "text": "\"Interview invitation. Thursday, ten a.m.\"",
+   "subs": [
+    {
+     "t0": 59.624,
+     "t1": 61.316,
+     "text": "\"Interview invitation."
+    },
+    {
+     "t0": 61.316,
+     "t1": 62.778,
+     "text": "Thursday, ten a.m.\""
+    }
+   ]
+  }
+ ]
+}

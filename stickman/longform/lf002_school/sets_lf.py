@@ -1325,9 +1325,11 @@ def business_plan(ctx, cam, c, yaw=0.0, open_k=0.0, pages=4, lw=1.2, scale=1.0):
         sheet(PI - 0.002 * k, pages + 2 + k, (0.97, 0.97, 0.95))
 
 
-def rusty_sign(ctx, cam, x, z, yaw=0.0, txt="FOR SALE", lean=0.06):
-    """Tabuleta de terreno enferrujada em dois postes de madeira, um pouco torta."""
+def rusty_sign(ctx, cam, x, z, yaw=0.0, txt="FOR SALE", lean=0.06, fall=0.0):
+    """Tabuleta de terreno enferrujada em dois postes de madeira, um pouco torta. fall = ângulo (rad) a tombar
+    para trás (roda em torno da base)."""
     r, u, f = S.rot_y(yaw)
+    u, f = r3d.norm(u * math.cos(fall) + f * math.sin(fall)), r3d.norm(f * math.cos(fall) - u * math.sin(fall))
     u2 = r3d.norm(u + r * lean)
     for sx in (-0.55, 0.55):
         base = v(x, 0, z) + r * sx
@@ -1363,7 +1365,7 @@ def weeds(ctx, cam, x0, x1, z0, z1, n=120, seed=5, col=(0.40, 0.52, 0.26), dark=
             S.seg(ctx, cam, b, tip, S.mul(c, 0.8 + 0.3 * rng.random()), max(1.0, 1.6 * cam.scale(b) * 0.02))
 
 
-def hill_land(ctx, cam, k=1.0, car_x=None, extra=()):
+def hill_land(ctx, cam, k=1.0, car_x=None, extra=(), sign=True, sign_fall=0.0, weeds_on=True, mud_on=True):
     """O terreno vazio na colina por cima da cidade (k = 1 fim de tarde .. 0 noite): erva, lama, ervas daninhas,
     tabuleta FOR SALE em (1.2, 6.0), estrada de terra à esquerda, a cidade lá em baixo (z > 30) que acende ao
     escurecer. extra = [(profundidade, fn)] ordenados com a tabuleta e o carro."""
@@ -1393,13 +1395,16 @@ def hill_land(ctx, cam, k=1.0, car_x=None, extra=()):
            None, 0)
     mud = S.mix((0.08, 0.07, 0.07), (0.42, 0.32, 0.22), k)
     rng = np.random.default_rng(31)
-    for mx, mz, mr in ((-2.0, 4.0, 1.6), (3.5, 8.0, 2.2), (-5.5, 9.5, 1.8), (1.0, 2.0, 1.0), (6.5, 3.5, 1.3)):
+    for mx, mz, mr in (((-2.0, 4.0, 1.6), (3.5, 8.0, 2.2), (-5.5, 9.5, 1.8), (1.0, 2.0, 1.0), (6.5, 3.5, 1.3))
+                       if mud_on else ()):
         pts = [v(mx + mr * math.cos(a) * rng.uniform(0.7, 1.1), 0.004, mz + mr * 0.6 * math.sin(a) *
                  rng.uniform(0.7, 1.1)) for a in np.linspace(0, 2 * PI, 13)[:-1]]
         S.poly(ctx, cam, pts, mud, None, 0)
-    weeds(ctx, cam, -14, 14, -0.8, 13.5, n=260, seed=7, dark=1 - k)
+    if weeds_on:
+        weeds(ctx, cam, -14, 14, -0.8, 13.5, n=260, seed=7, dark=1 - k)
     items = list(extra)
-    items.append((cam.depth(v(1.2, 1.0, 6.0)), lambda: rusty_sign(ctx, cam, 1.2, 6.0, yaw=0.15)))
+    if sign:
+        items.append((cam.depth(v(1.2, 1.0, 6.0)), lambda: rusty_sign(ctx, cam, 1.2, 6.0, yaw=0.15, fall=sign_fall)))
     if car_x is not None:
         items.append((cam.depth(v(car_x + 2.1, 0.8, -3.2)),
                       lambda: S.car(ctx, cam, car_x, -3.2, col=(0.52, 0.12, 0.14), facing=+1, lights=0.0)))
@@ -1426,7 +1431,8 @@ def classroom(ctx, cam):
     S.desk(ctx, cam, -1.0, 1.0, -2.3, -1.6, col=(0.56, 0.42, 0.28))                      # mesa do professor
 
 
-def exam_paper(ctx, cam, c, ex, ey, flip=1.0, grade="38", w=0.21, h=0.297, lw=1.2):
+def exam_paper(ctx, cam, c, ex, ey, flip=1.0, grade="38", w=0.21, h=0.297, lw=1.2, mark="FAIL",
+               ink=(0.86, 0.14, 0.12)):
     """Folha de exame no plano (c centro, ex largura, ey 'para baixo' da folha). flip 0 = virada para baixo
     (verso em branco) .. 1 = de frente (nota vermelha circulada e «FAIL»). A volta é em torno do eixo ey."""
     c, ex, ey = np.asarray(c, float), r3d.norm(ex), r3d.norm(ey)
@@ -1446,10 +1452,14 @@ def exam_paper(ctx, cam, c, ex, ey, flip=1.0, grade="38", w=0.21, h=0.297, lw=1.
         a = c - ex2 * (w * 0.40) - ey * (h * (0.25 - 0.075 * j)) + lift
         S.seg(ctx, cam, a, a + ex2 * (w * (0.55 - 0.15 * (j % 3 == 1))), (0.62, 0.62, 0.66), 1.0)
         m = a + ex2 * (w * 0.68)
-        S.seg(ctx, cam, m - ex2 * 0.006 - ey * 0.006, m + ex2 * 0.006 + ey * 0.006, (0.86, 0.14, 0.12), 1.6)
-        S.seg(ctx, cam, m - ex2 * 0.006 + ey * 0.006, m + ex2 * 0.006 - ey * 0.006, (0.86, 0.14, 0.12), 1.6)
+        if mark == "FAIL":                                                 # cruzes
+            S.seg(ctx, cam, m - ex2 * 0.006 - ey * 0.006, m + ex2 * 0.006 + ey * 0.006, ink, 1.6)
+            S.seg(ctx, cam, m - ex2 * 0.006 + ey * 0.006, m + ex2 * 0.006 - ey * 0.006, ink, 1.6)
+        else:                                                              # certos
+            S.seg(ctx, cam, m - ex2 * 0.007, m + ey * 0.006, ink, 1.6)
+            S.seg(ctx, cam, m + ey * 0.006, m + ex2 * 0.009 - ey * 0.009, ink, 1.6)
     g = c + ex2 * (w * 0.24) - ey * (h * 0.20) + lift                     # nota a vermelho, circulada
-    S.text3(ctx, cam, grade, g, ex2, ey, h * 0.13, (0.86, 0.14, 0.12), font="Inter Display Black")
+    S.text3(ctx, cam, grade, g, ex2, ey, h * 0.13, ink, font="Inter Display Black")
     ring = [g + ex2 * (math.cos(a) * w * 0.17) + ey * (math.sin(a) * h * 0.09)
             for a in np.linspace(0, 2 * PI * 1.08, 30)]
     pp = [cam.px(p) for p in ring]
@@ -1457,8 +1467,197 @@ def exam_paper(ctx, cam, c, ex, ey, flip=1.0, grade="38", w=0.21, h=0.297, lw=1.
     ctx.move_to(*pp[0])
     for q in pp[1:]:
         ctx.line_to(*q)
-    ctx.set_source_rgb(0.86, 0.14, 0.12)
+    ctx.set_source_rgb(*ink)
     ctx.set_line_width(max(1.5, min(4.0, 0.004 * cam.scale(g))))
     ctx.stroke()
-    S.text3(ctx, cam, "FAIL", c + ex2 * (w * 0.24) - ey * (h * 0.04) + lift, ex2, ey, h * 0.06,
-            (0.86, 0.14, 0.12), font="Inter Display Black")
+    S.text3(ctx, cam, mark, c + ex2 * (w * 0.24) - ey * (h * 0.04) + lift, ex2, ey, h * 0.06,
+            ink, font="Inter Display Black")
+
+
+
+# ================================================================ cap. 5 · a clínica na colina cresce; graduação; ecrãs
+CLINIC_WALL = (0.95, 0.95, 0.93)
+TRIM = (0.30, 0.46, 0.56)
+
+
+def red_cross(ctx, cam, c, ex, ey, s_, glow=0.0):
+    c = np.asarray(c, float)
+    for a, b in ((ex * s_, ey * (s_ / 3)), (ex * (s_ / 3), ey * s_)):
+        S.poly(ctx, cam, [c - a - b, c + a - b, c + a + b, c - a + b], (0.86, 0.14, 0.14), None, 0)
+    if glow > 0:
+        px, py = cam.px(c)
+        S.glow(ctx, px, py, 2.5 * s_ * cam.scale(c), (1.0, 0.3, 0.3), 0.5 * glow)
+
+
+def _windows(ctx, cam, x0, x1, y0, y1, z, n, lit=0.0, col=(0.62, 0.78, 0.88), face_z=True):
+    for i in range(n):
+        u0 = x0 + (x1 - x0) * (i + 0.2) / n
+        u1 = x0 + (x1 - x0) * (i + 0.8) / n
+        wc = S.mix(col, (1.0, 0.86, 0.56), lit * (0.6 + 0.4 * ((i * 7) % 3 > 0)))
+        if face_z:
+            S.poly(ctx, cam, S.wall_rect(("z", z), u0, u1, y0, y1, -0.01), wc, LINE, 1.0)
+        else:
+            S.poly(ctx, cam, S.wall_rect(("x", z), u0, u1, y0, y1, 0.01), wc, LINE, 1.0)
+
+
+def hill_clinic(ctx, cam, g=0.0, night=0.0):
+    """A clínica do Ryan no terreno da colina (frente em z = 5, para -z; x -3..3). g = crescimento 0..1:
+    0 = 1 piso novo · 0,15–0,3 2.º piso · 0,3–0,45 ala nova (x 3..8) · 0,45–0,85 grua + torre atrás a subir ·
+    0,85–1 torre acabada (a grua sai). Sem nome nem letreiro: só a cruz vermelha. night acende as janelas."""
+    def ramp_(a, b):
+        return min(1.0, max(0.0, (g - a) / (b - a)))
+    lit = night
+    items = []
+    # torre atrás (z 9..13.5)
+    tk = ramp_(0.45, 0.85)
+    if tk > 0:
+        floors = 12
+        built = max(1, int(round(floors * tk)))
+
+        def tower():
+            if g < 0.85:
+                S.frame_building(ctx, cam, -3.0, 5.0, 9.2, 13.4, built, fh=3.2, done=max(0.0, (tk - 0.15) / 0.85),
+                                 col=(0.76, 0.76, 0.78))
+            else:
+                h = floors * 3.2
+                S.box(ctx, cam, -3.0, 5.0, 0, h, 9.2, 13.4, (0.86, 0.90, 0.94), lw=1.4)
+                for fl in range(floors):
+                    _windows(ctx, cam, -3.0, 5.0, fl * 3.2 + 0.8, fl * 3.2 + 2.6, 9.2, 6, lit=lit)
+                    _windows(ctx, cam, 9.2, 13.4, fl * 3.2 + 0.8, fl * 3.2 + 2.6, -3.0, 3, lit=lit, face_z=False)
+                red_cross(ctx, cam, v(1.0, h - 1.6, 9.15), v(1, 0, 0), v(0, 1, 0), 0.9, glow=0.4 + 0.6 * night)
+        items.append((cam.depth(v(1.0, 6, 11.3)), tower))
+    ck = ramp_(0.45, 0.55) * (1 - ramp_(0.85, 0.92))
+    if ck > 0:
+        items.append((cam.depth(v(8.5, 10, 12.0)), lambda: S.crane(ctx, cam, 8.5, 12.0, h=8 + 34 * ramp_(0.45, 0.85),
+                                                                   jib=18.0, yaw=-0.6)))
+    # ala nova (x 3..8), dois pisos, a crescer para +x
+    wk = ramp_(0.30, 0.45)
+    if wk > 0:
+        xw = 3.0 + 5.0 * wk
+
+        def wing():
+            S.box(ctx, cam, 3.0, xw, 0, 6.2, 5.6, 9.0, CLINIC_WALL, lw=1.4)
+            S.box(ctx, cam, 3.0, xw, 6.2, 6.4, 5.5, 9.1, TRIM, lw=1.2)
+            for fl in range(2):
+                _windows(ctx, cam, 3.0, xw, fl * 3.1 + 1.0, fl * 3.1 + 2.4, 5.6, max(1, int(4 * wk)), lit=lit)
+        items.append((cam.depth(v(5.5, 3, 7.3)), wing))
+
+    def main():
+        f2 = ramp_(0.15, 0.30)
+        top = 3.2 + 3.1 * f2
+        S.box(ctx, cam, -3.0, 3.0, 0, top, 5.0, 9.0, CLINIC_WALL, lw=1.6)
+        S.box(ctx, cam, -3.1, 3.1, top, top + 0.22, 4.9, 9.1, TRIM, lw=1.2)                      # platibanda
+        S.box(ctx, cam, -3.0, 3.0, 0, 0.35, 4.98, 9.0, (0.80, 0.80, 0.80), lw=1.0)
+        S.poly(ctx, cam, S.wall_rect(("z", 5.0), -0.75, 0.75, 0.0, 2.3, -0.01), (0.40, 0.55, 0.66), LINE, 1.4)
+        S.seg(ctx, cam, v(0, 0.0, 4.985), v(0, 2.3, 4.985), (0.85, 0.88, 0.90), 2)
+        S.box(ctx, cam, -1.2, 1.2, 2.45, 2.6, 4.4, 5.0, TRIM, lw=1.2)                           # pala
+        red_cross(ctx, cam, v(0, 2.95, 4.97), v(1, 0, 0), v(0, 1, 0), 0.22, glow=night)
+        for x0 in (-2.6, 1.3):
+            S.poly(ctx, cam, S.wall_rect(("z", 5.0), x0, x0 + 1.3, 1.0, 2.2, -0.01),
+                   S.mix((0.62, 0.78, 0.88), (1.0, 0.86, 0.56), lit), LINE, 1.2)
+        if f2 > 0.6:
+            _windows(ctx, cam, -3.0, 3.0, 4.2, 5.5, 5.0, 3, lit=lit)
+        S.box(ctx, cam, -1.4, 1.4, 0, 0.12, 3.9, 5.0, (0.86, 0.86, 0.84), lw=1.0)              # entrada
+    items.append((cam.depth(v(0, 2, 7.0)), main))
+    for _, fn in sorted(items, key=lambda it: -it[0]):
+        fn()
+
+
+def clinic_site(ctx, cam, k=1.0, g=0.0, night=0.0, extra=()):
+    """O terreno da colina já sem lama nem ervas: relva, caminho, parque com 3 lugares e a clínica."""
+    pave = S.mix((0.20, 0.20, 0.24), (0.78, 0.78, 0.76), k)
+
+    def ground_bits():
+        S.poly(ctx, cam, [v(-1.4, 0.004, -1.0), v(1.4, 0.004, -1.0), v(1.4, 0.004, 3.9), v(-1.4, 0.004, 3.9)],
+               pave, LINE, 1.0)
+        S.poly(ctx, cam, [v(-8.0, 0.004, 0.0), v(-2.2, 0.004, 0.0), v(-2.2, 0.004, 3.6), v(-8.0, 0.004, 3.6)],
+               S.mix((0.14, 0.14, 0.16), (0.42, 0.42, 0.44), k), LINE, 1.0)
+        for xx in (-7.4, -5.6, -3.8):
+            S.seg(ctx, cam, v(xx, 0.006, 0.4), v(xx, 0.006, 3.2), (0.92, 0.92, 0.90), 2)
+    hill_land(ctx, cam, k=k, extra=[(1e9, ground_bits), (cam.depth(v(0, 2, 7)) - 0.01,
+                                                         lambda: hill_clinic(ctx, cam, g, night))] + list(extra),
+              sign=False, weeds_on=False, mud_on=False)
+
+
+def new_waiting_room(ctx, cam, minutes=0.0):
+    """Sala de espera da clínica nova: branca, chão verde-água, poucas cadeiras novas, planta, relógio grande."""
+    wall, floor = (0.95, 0.96, 0.95), (0.70, 0.84, 0.80)
+    S.room(ctx, cam, -3.0, 3.0, -2.0, 3.0, 2.8, wall, floor, ceil=(0.98, 0.98, 0.97))
+    S.tiles(ctx, cam, -3, 3, -2, 3, step=0.6, a=0.08)
+    S.poly(ctx, cam, S.wall_rect(("z", 3.0), -3.0, 3.0, 0.9, 0.98, 0.004), TRIM, LINE, 1.0)
+    clock_face(ctx, cam, v(0.0, 2.05, 2.985), v(0, 0, -1), v(0, 1, 0), 0.34, 10.0 + minutes / 60.0)
+    red_cross(ctx, cam, v(-1.9, 2.0, 2.985), v(-1, 0, 0), v(0, 1, 0), 0.14)
+    S.door(ctx, cam, ("z", 3.0), 1.4, 2.4, h=2.1, col=(0.86, 0.90, 0.92), window=(0.80, 0.88, 0.92))
+    S.box(ctx, cam, -2.9, -2.5, 0, 0.40, 2.5, 2.9, (0.90, 0.90, 0.88), lw=1.2)              # vaso + planta
+    for a in np.linspace(0, 2 * PI, 9)[:-1]:
+        tip = v(-2.7 + 0.40 * math.cos(a), 1.1 + 0.15 * math.sin(a * 2), 2.7 + 0.40 * math.sin(a))
+        S.seg(ctx, cam, v(-2.7, 0.40, 2.7), tip, LINE, 7)
+        S.seg(ctx, cam, v(-2.7, 0.40, 2.7), tip, (0.30, 0.62, 0.34), 5)
+
+
+def grad_stage(ctx, cam):
+    """Relvado da cerimónia: palco com toldo e grinalda azul, céu limpo, edifício da universidade ao fundo."""
+    S.vgrad(ctx, cam.W, cam.H, [(0, (0.50, 0.70, 0.95)), (0.7, (0.82, 0.90, 0.98)), (1, (0.90, 0.94, 0.96))])
+    S.poly(ctx, cam, [v(-80, 0, -30), v(80, 0, -30), v(80, 0, 80), v(-80, 0, 80)], GRASS, None, 0)
+    S.box(ctx, cam, -22, 22, 0, 9, 34, 44, BRICK, lw=1.4)
+    for fl in range(2):
+        _windows(ctx, cam, -21, 21, 1.5 + fl * 3.6, 3.6 + fl * 3.6, 34, 14)
+    S.box(ctx, cam, -6, 6, 0, 1.0, 18, 22, (0.92, 0.90, 0.86), lw=1.4)                       # palco
+    S.box(ctx, cam, -6.2, 6.2, 4.4, 4.7, 17.6, 22.2, (0.20, 0.36, 0.70), lw=1.2)               # toldo
+    for xx in (-6.0, 6.0):
+        S.box(ctx, cam, xx - 0.1, xx + 0.1, 1.0, 4.4, 17.8, 18.0, (0.92, 0.92, 0.90), lw=1.0)
+    S.box(ctx, cam, -0.5, 0.5, 1.0, 2.2, 18.4, 18.9, (0.42, 0.30, 0.20), lw=1.2)               # púlpito
+
+
+def flying_cap(ctx, cam, p, ang, s_=0.30):
+    """Barrete a voar: quadrado preto a rodar com borla dourada."""
+    p = np.asarray(p, float)
+    a1 = v(math.cos(ang), math.sin(ang * 0.7) * 0.5, math.sin(ang))
+    a1 = r3d.norm(a1)
+    a2 = r3d.norm(np.cross(a1, v(0.2, 1, 0.1)))
+    pts = [p + (a1 * sx + a2 * sz) * (s_ / 2) for sx, sz in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    S.poly(ctx, cam, pts, (0.10, 0.10, 0.12), LINE, 1.2)
+    S.seg(ctx, cam, p, p + v(0.05, -0.16, 0.02), (0.95, 0.78, 0.25), 2.5)
+
+
+def ui_panel(draw2d, uw=1600.0, uh=1000.0):
+    """Conteúdo de ecrã desenhado em 2D (uw x uh unidades) mapeado nos cantos do ecrã do portátil."""
+    def content(ctx, ins):
+        cam = content.cam
+        p0, p1, p2, p3 = [cam.px(q) for q in ins]   # base esq., base dir., topo dir., topo esq.
+        ex = ((p2[0] - p3[0]) / uw, (p2[1] - p3[1]) / uw)
+        ey = ((p0[0] - p3[0]) / uh, (p0[1] - p3[1]) / uh)
+        det = ex[0] * ey[1] - ex[1] * ey[0]
+        if abs(det) < 1e-6:
+            return
+        ctx.save()
+        ctx.new_path()
+        ctx.move_to(*p0)
+        for q in (p1, p2, p3):
+            ctx.line_to(*q)
+        ctx.close_path()
+        ctx.clip()
+        ctx.transform(cairo.Matrix(ex[0], ex[1], ey[0], ey[1], p3[0], p3[1]))
+        draw2d(ctx, uw, uh)
+        ctx.restore()
+    return content
+
+
+def ui_text(ctx, txt, x, y, size, col=(0.15, 0.18, 0.25), weight=cairo.FONT_WEIGHT_NORMAL, font="Inter Display"):
+    ctx.select_font_face(font, cairo.FONT_SLANT_NORMAL, weight)
+    ctx.set_font_size(size)
+    ctx.move_to(x, y)
+    ctx.set_source_rgb(*col)
+    ctx.show_text(txt)
+    return ctx.text_extents(txt).x_advance
+
+
+def ui_rrect(ctx, x, y, w, h, r, col, a=1.0):
+    ctx.new_sub_path()
+    ctx.arc(x + w - r, y + r, r, -PI / 2, 0)
+    ctx.arc(x + w - r, y + h - r, r, 0, PI / 2)
+    ctx.arc(x + r, y + h - r, r, PI / 2, PI)
+    ctx.arc(x + r, y + r, r, PI, 3 * PI / 2)
+    ctx.close_path()
+    ctx.set_source_rgba(*col, a)
+    ctx.fill()

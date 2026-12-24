@@ -35,7 +35,9 @@ def chapters():
 
 def sub_chunks(text, maxc=52):
     """Parte uma linha em legendas curtas (por frase; frases longas pelas vírgulas/reticências)."""
+    text = text.replace("a.m.", "a\u2024m\u2024").replace("p.m.", "p\u2024m\u2024")   # não partir «a.m.»
     sents = re.findall(r'[^.!?…]+(?:\.\.\.|[.!?…]+)?["”]?\s*', text)
+    sents = [x.replace("\u2024", ".") for x in sents]
     out = []
     for s in (x.strip() for x in sents):
         if not s:
