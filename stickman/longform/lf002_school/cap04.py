@@ -115,7 +115,7 @@ def manager_pose(t):
         f, r = r3d.basis(PI)
         take = ramp(t, 7.4, 7.9)
         back = ramp(t, 14.6, 14.9) * (1 - ramp(t, 16.4, 17.0))
-        rest = np.asarray(q["pel"]) + f * 0.30 + v(0, 0.12, 0)
+        rest = v(MG_X, 0.79, 0.88) + r * 0.0                   # em repouso: mãos pousadas no tampo, à frente dele
         pz = plan_z(t)
         # mão direita (-x) a virar as páginas / a empurrar o plano de volta; esquerda (+x) segura do lado da lombada
         flip = clamp((t - 11.5) / 2.9) * 4.0
@@ -123,8 +123,9 @@ def manager_pose(t):
         sw = math.sin(PI * ph)                       # a mão leva a página para a esquerda e volta (sem saltos)
         edge = v(-0.10 + 0.20 * sw, 0.80 + 0.06 * sw, max(pz, PLAN_MID) + 0.10)
         hold = v(0.13, 0.79, pz + 0.12)
-        handR = rest - r * 0.12 + (edge - (rest - r * 0.12)) * max(take * (1 - ramp(t, 14.4, 14.7)), back)
-        handL = rest + r * 0.12 + (hold - (rest + r * 0.12)) * take * (1 - ramp(t, 14.4, 14.7))
+        rR, rL = rest + r * 0.16, rest - r * 0.16                 # cada mão do seu lado (sem cruzar os braços)
+        handR = rR + (edge - rR) * max(take * (1 - ramp(t, 14.4, 14.7)), back)
+        handL = rL + (hold - rL) * take * (1 - ramp(t, 14.4, 14.7))
         q["handR"], q["handL"] = handR, handL
         q["lean"] = 0.10 + 0.25 * max(take * (1 - ramp(t, 16.4, 17.2)), back)
         q["head"] = 0.15 + 0.30 * take * (1 - ramp(t, 16.3, 16.8))
@@ -140,9 +141,24 @@ def office_people(ctx, cam, t, mg_head_yaw=0.0):
         q = manager_pose(t)(q)
         q["head_yaw"] = mg_head_yaw
         return q
-    items = [(cam.depth(v(MG_X, 0.9, MG_Z)), lambda: seated_person(ctx, cam, "manager", MG_X, MG_Z, PI, MANAGER, A,
-                                                                  chair_col=(0.16, 0.14, 0.14), pose_fn=mg)),
-             (cam.depth(v(0, 0.75, 0.7)), lambda: (L.manager_desk(ctx, cam), plan())),
+    def manager_and_desk():
+        """Gerente com as pernas DEBAIXO da secretária: cadeira + pernas, depois a secretária e o plano, depois o
+        tronco e os braços (por cima do tampo). O encosto da cadeira fica atrás dele."""
+        f, _ = r3d.basis(PI)
+        q = mg(sit(MG_X + f[0] * 0.04, MG_Z + f[2] * 0.04, PI, seat=0.46))
+        col = (0.16, 0.14, 0.14)
+        back_front = cam.depth(v(MG_X, 0.71, MG_Z) - f * 0.20) < cam.depth(np.asarray(q["pel"]) + v(0, 0.25, 0))
+        chair_parts(ctx, cam, MG_X, MG_Z, PI, col, part="base")
+        if not back_front:
+            chair_parts(ctx, cam, MG_X, MG_Z, PI, col, part="back")
+        fig(ctx, cam, "manager", q, MANAGER, A, only="legs")
+        fig(ctx, cam, "manager", q, MANAGER, A, only="body")      # tronco atrás do tampo (anca escondida)
+        L.manager_desk(ctx, cam)
+        plan()
+        fig(ctx, cam, "manager", q, MANAGER, A, only="arms")      # os braços pousados por cima
+        if back_front:
+            chair_parts(ctx, cam, MG_X, MG_Z, PI, col, part="back")
+    items = [(cam.depth(v(MG_X, 0.9, MG_Z)), manager_and_desk),
              (cam.depth(v(RY_X, 0.9, RY_Z)), lambda: seated_person(ctx, cam, "ryan", RY_X, RY_Z, 0.0, RYAN_SUIT, A,
                                                                   chair_col=(0.40, 0.30, 0.22), pose_fn=ryan_pose(t)))]
     ordered(items)
@@ -172,12 +188,7 @@ def shot43(t):
     cam = CAM43(t)
     s, ctx = new_surface()
     L.bank_office(ctx, cam)
-    seated_person(ctx, cam, "manager", MG_X, MG_Z, PI, MANAGER, A, chair_col=(0.16, 0.14, 0.14),
-                  pose_fn=manager_pose(t))
-    L.manager_desk(ctx, cam)
-    L.business_plan(ctx, cam, v(0.0, 0.757, plan_z(t)), yaw=PI, open_k=plan_open(t))
-    q = manager_pose(t)(sit(MG_X, MG_Z - 0.04, PI, seat=0.46))
-    fig(ctx, cam, "manager", q, MANAGER, A, only="arms")        # os braços por cima do tampo
+    office_people(ctx, cam, t)
     grade(ctx, 0.12, 0.35)
     return s
 

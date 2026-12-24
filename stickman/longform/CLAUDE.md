@@ -70,6 +70,7 @@ Responde sempre em português de Portugal, de forma curta. Os vídeos são em in
   (calote na cabeça vista de qualquer ângulo, `_sphere_cap`), `cap` (boné com pala), `satchel`; `sets_lf` com
   `envelope`, `mailbox(open_, letter)`, `kitchen(warm)`, `station`. Cartas lidas em plano do ponto de vista (câmara
   nos olhos, só os braços): por cima do ombro a cabeça tapava a carta.
+- Cap. 4 aprovado em storyboard e animado: `out/cap04_v1.mp4` (1:17). Banco (`bank_ext`, `bank_office`, `business_plan`), colina (`hill_land`, `rusty_sign`), sala de exame (`classroom`, `exam_paper`), ecrã dividido (câmaras com `W=960`) e flashback com os próprios planos do cap. 1 (meio dessaturado e quente). Quem está sentado a uma secretária: pernas -> tronco -> secretária -> braços (senão a anca/pernas ficam por cima do tampo). `plane_text` usa aproximação afim LOCAL (texto perto da câmara ficava esticado). `sets.desk(open_side="z1")` põe o painel do lado z0.
 - Cap. 3 aprovado em storyboard e animado: `out/cap03_v1.mp4` (1:27). `topdown.plane_text` já não rebenta com planos quase de lado (freetype estragava o contexto do cairo): mede antes de transformar e salta transformações degeneradas.
 - Revisão da rua (pedidos do dono, 23/12/2026): telhados com grossura (água de trás desenhada antes das paredes,
   senão o beiral de trás aparecia por cima da fachada; pontas rentes às empenas), janelas simétricas e centradas

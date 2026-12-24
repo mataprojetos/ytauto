@@ -337,10 +337,71 @@ def cap03_audio(m):
     return mix
 
 
+def crickets(n, seed=60):
+    """Grilos ao longe: pulsos de ~4,6 kHz em trios, aleatórios, baixos."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(n, np.float32)
+    t = 0.0
+    while t < n / SR - 0.3:
+        f = rng.uniform(4300, 4900)
+        for k in range(3):
+            i = int((t + k * 0.045) * SR)
+            m = int(0.025 * SR)
+            tt = np.arange(m) / SR
+            out[i:i + m] += (np.sin(2 * np.pi * f * tt) * np.sin(np.pi * tt / 0.025)).astype(np.float32)[:max(0, n - i)]
+        t += rng.uniform(0.25, 0.9)
+    return out * 0.5
+
+
+def car_engine(n, seed=61):
+    t = np.arange(n) / SR
+    base = 0.6 * np.sin(2 * np.pi * 38 * t) + 0.3 * np.sin(2 * np.pi * 76 * t)
+    return (base * 0.4 + sfx._band(noise(n / SR, seed), 60, 400, 2) * 0.8).astype(np.float32)
+
+
+def soft_place(seed=0):
+    return sfx._band(noise(0.08, seed), 300, 2500, 2) * sfx._env(int(0.08 * SR), 0.002, 0.05)
+
+
+def cap04_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    E = lambda a, b, f=0.10: env_between(n, a, b, f)
+    mix.add(traffic_far(n, 62) * E(0.0, 5.6), 0.0, gain_db=-34)                                 # rua do banco
+    steps_from_walk(mix, m.TO_BANK, 0.0, 5.6, -34)
+    office = E(5.6, 20.5)
+    mix.add(room_tone(n) * office, 0.0, gain_db=-42)
+    mix.add(clock_tick(n, 5.6, 20.5) * office, 0.0, gain_db=-44)
+    mix.add(paper(0.5, 63), 6.4, gain_db=-34)                                                   # empurra o plano
+    for k in range(4):                                                                          # nove segundos a folhear
+        mix.add(paper(0.35, 64 + k), 11.6 + k * 0.72, gain_db=-34)
+    mix.add(paper(0.9, 68), 14.8, gain_db=-35)                                                  # devolve-o
+    eng = car_engine(n) * np.clip(1 - (np.arange(n) / SR - 24.3) / 0.8, 0, 1).astype(np.float32)
+    mix.add(eng * E(20.5, 25.2), 0.0, gain_db=-34)                                              # o carro a chegar
+    mix.add(door_latch(), 24.9, gain_db=-34)
+    hill = E(20.5, 42.4, 0.15)
+    mix.add(wind(n, 65) * hill, 0.0, gain_db=-36)
+    steps_from_walk(mix, m.TO_SIGN, 25.0, 28.6, -38, fn=grass_step)
+    for k, (t0, _, _) in enumerate(m.HOOD_ITEMS):
+        mix.add(soft_place(70 + k), t0 + 0.25, gain_db=-34)
+    mix.add(crickets(n, 66) * (E(36.5, 42.4, 0.4) + E(60.0, 65.5, 0.3) + E(72.5, m.DUR, 0.3)), 0.0, gain_db=-40)
+    mix.add(crowd_far(n, 67) * E(42.4, 49.9), 0.0, gain_db=-42)                                 # sala de exame
+    steps_from_walk(mix, m.PROF_WALK, 42.4, 48.0, -38)
+    mix.add(paper(0.4, 71), 48.3, gain_db=-34)
+    mix.add(paper(0.5, 72), 50.3, gain_db=-32)                                                  # vira a folha
+    mix.add(room_tone(n) * E(49.9, 60.0), 0.0, gain_db=-46)
+    mix.add(clock_tick(n, 60.0, 65.5), 0.0, gain_db=-46)                                       # quarto do Ethan
+    mix.add((traffic_far(n, 73) * 0.6 + wind(n, 74) * 0.4) * E(65.5, 72.5, 0.4), 0.0, gain_db=-38)  # memória
+    fade = np.clip((m.DUR - 0.2 - np.arange(n) / SR) / 1.0, 0, 1).astype(np.float32)
+    mix.buf *= fade[:, None]
+    add_voice(mix, 4, m.VO_AT)
+    return mix
+
+
 def cap_audio(n_cap):
     import importlib
     m = importlib.import_module(f"cap{n_cap:02d}")
-    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio}[n_cap](m)
+    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio, 4: cap04_audio}[n_cap](m)
     out = mix.buf.copy()
     pk = float(np.abs(out).max())
     if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)
