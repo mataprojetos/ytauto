@@ -1363,5 +1363,160 @@ if __name__ == "__main__":
     elif args and args[0] == "--test":
         a, b = [float(x) for x in args[1].split(",")]
         render_video(os.path.join(OUT, "028_test.mp4"), int(a * FPS), int(b * FPS))
+    elif args and args[0] == "--sfx":
+        pass
     else:
         render_video(os.path.join(OUT, "028_pipeline.mp4"))
+
+
+# ------------------------------------------------------------------ som (moedas), sintetizado e sincronizado
+SR = 48000
+
+
+def _clink(f, dur=0.22, bright=1.0, seed=0):
+    """Tilintar metálico: parciais inarmónicos com decaimento rápido + ataque de ruído."""
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    out = np.zeros(n)
+    for k, (r, a, d) in enumerate(((1.0, 1.0, 22), (2.76, 0.55 * bright, 30), (5.40, 0.35 * bright, 42),
+                                   (8.93, 0.18 * bright, 60))):
+        out += a * np.sin(2 * np.pi * f * r * (1 + rng.uniform(-0.01, 0.01)) * t + rng.uniform(0, 6)) * np.exp(-d * t)
+    att = rng.normal(0, 1, n) * np.exp(-t * 900) * 0.5
+    return (out + att) / 2.0
+
+
+def _tick(seed=0, dur=0.05):
+    rng = np.random.default_rng(seed)
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    x = rng.normal(0, 1, n)
+    x = np.diff(np.concatenate([[0], x]))          # agudo
+    return x * np.exp(-t * 160) * 0.35
+
+
+def _thud(f=150, dur=0.18):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    return np.sin(2 * np.pi * (f * t - 60 * t * t)) * np.exp(-t * 28)
+
+
+def _gulp(dur=0.16):
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 260 + 380 * np.exp(-t * 25)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / dur) * 0.8
+
+
+def _land_time(x0, y0, vx, vy, ground_fn, t0, tmax=1.5):
+    for k in range(1, int(tmax * 600)):
+        s = k / 600
+        x = x0 + vx * s
+        y = y0 + vy * s + 0.5 * G * s * s
+        if s > 0.1 and y > ground_fn(x) - 3:
+            return t0 + s, x
+    return None, None
+
+
+def sound_events():
+    """[(tempo, tipo, volume, pan, semente)] dentro de um loop (os eventos do loop anterior entram também)."""
+    ev = []
+    pan_x = lambda x: clamp((x - 545) / 500, -0.8, 0.8)  # noqa: E731
+    # moedas emitidas: tique abafado no cano + chegada à boca + ressaltos para o monte
+    for k_loop in (-1, 0):
+        for i, te0 in enumerate(_EMIT):
+            te = te0 + k_loop * T
+            who = "mgmt" if is_mgmt(i) else "ceo"
+            B, pose, tap, pile = ((MGMT, mgmt_pose, TAP_MGMT, PILE_MGMT) if who == "mgmt"
+                                  else (CEO, ceo_pose, TAP_CEO, PILE_CEO))
+            ev.append((te + 0.05, "tick", 0.05, 0.6, i))
+            ta = te + (L_MGMT if who == "mgmt" else L_CEO) / SPEED
+            J = B.solve(pose(ta + 0.1))
+            mx, my = B.mouth(J)
+            th = ta + fall_to(tap[1], my)
+            vol = 0.10 if who == "ceo" else 0.07
+            if i % 2 == 1:   # ressalta e cai no monte
+                ev.append((th, "clink", vol * 0.8, pan_x(mx), i))
+                vx = (h01(i, 7) - 0.8) * 480
+                vy = -(260 + h01(i, 8) * 300)
+                tl, xl = _land_time(tap[0], my - 8, vx, vy, lambda x: pile.top(x), th)
+                if tl:
+                    ev.append((tl, "pile", vol * 0.9, pan_x(xl), i + 7))
+            else:            # entra na boca
+                ev.append((th, "mouth", vol, pan_x(mx), i))
+    # punhados do CEO
+    for k, ts in enumerate(TOSS_T):
+        J = CEO.solve(ceo_pose(ts))
+        hx, hy = J["hf"]
+        big = 2.05 <= ts <= 3.6
+        vx = (h01(k, 11) - 0.65) * (520 if big else 300)
+        vy = -((380 + h01(k, 12) * 520) if big else (220 + h01(k, 12) * 260))
+        g = lambda x: PILE_CEO.top(x) if abs(x - PILE_CEO.cx) < PILE_CEO.hw else FLOORS["ceo"]  # noqa: E731
+        tl, xl = _land_time(hx, hy, vx, vy, g, ts)
+        if tl:
+            ev.append((tl, "pile", 0.07 if big else 0.05, pan_x(xl), 300 + k))
+    # moeda única (mais presente)
+    ev += [(T_PICK + 0.03, "pile", 0.16, -0.1, 901), (T_CATCH_M, "clink_hi", 0.30, -0.3, 902),
+           (T_HIT_E, "bonk", 0.42, -0.35, 903), (T_CATCH_E, "clink_hi", 0.30, -0.25, 904),
+           (T_EAT_E - 0.02, "gulp", 0.35, -0.35, 905)]
+    return ev
+
+
+def build_audio(path):
+    n = int(round(T * SR))
+    L = np.zeros(n)
+    R = np.zeros(n)
+    for t0, kind, vol, pan, seed in sound_events():
+        rng = np.random.default_rng(seed)
+        if kind == "tick":
+            x = _tick(seed)
+        elif kind == "mouth":
+            x = _clink(rng.uniform(1900, 2600), 0.14, 0.5, seed)
+            x[:len(x)] *= np.linspace(1, 0.6, len(x))
+        elif kind == "clink":
+            x = _clink(rng.uniform(2600, 3600), 0.22, 1.0, seed)
+        elif kind == "pile":
+            x = _clink(rng.uniform(2300, 3400), 0.18, 0.8, seed)
+            y = _clink(rng.uniform(2500, 3800), 0.14, 0.7, seed + 1) * 0.5
+            d = int(rng.uniform(0.03, 0.07) * SR)
+            x = np.concatenate([x, np.zeros(d)])
+            x[d:d + len(y)] += y[:len(x) - d]
+        elif kind == "clink_hi":
+            x = _clink(3200, 0.45, 1.0, seed)
+        elif kind == "bonk":
+            x = _thud(180, 0.2) * 0.9
+            c = _clink(2900, 0.4, 1.0, seed) * 0.8
+            x = np.concatenate([x, np.zeros(len(c) - len(x))]) + c
+        elif kind == "gulp":
+            x = _gulp()
+        else:
+            continue
+        i0 = int(round(wrap(t0) * SR))
+        idx = (np.arange(len(x)) + i0) % n                  # cauda dá a volta (loop sem costura)
+        gl, gr = vol * math.sqrt((1 - pan) / 2), vol * math.sqrt((1 + pan) / 2)
+        np.add.at(L, idx, x * gl)
+        np.add.at(R, idx, x * gr)
+    # pequena sala (ecos curtos), também em anel
+    for d, a in ((0.031, 0.22), (0.047, 0.16), (0.073, 0.10), (0.11, 0.06)):
+        k = int(d * SR)
+        L, R = L + np.roll(R, k) * a, R + np.roll(L, k) * a
+    peak = max(np.abs(L).max(), np.abs(R).max())
+    st = np.stack([L, R], 1) * (0.7 / peak)
+    st = np.tanh(st * 2.2) / math.tanh(2.2 * 0.7) * 0.85 * 0.7   # compressão suave: tilintares mais presentes
+    import wave
+    with wave.open(path, "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((st * 32767).astype(np.int16).tobytes())
+    print(path)
+
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--sfx"]:
+    wav = os.path.join(OUT, "028_sfx.wav")
+    build_audio(wav)
+    src = os.path.join(OUT, "028_pipeline.mp4")
+    dst = os.path.join(OUT, "028_pipeline_som.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", src, "-i", wav, "-map", "0:v", "-map", "1:a",
+                    "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", dst], check=True)
+    print(dst)
