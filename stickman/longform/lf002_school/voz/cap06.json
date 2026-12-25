@@ -1,0 +1,159 @@
+{
+ "cap": 6,
+ "dur": 39.888,
+ "lines": [
+  {
+   "t0": 0.08,
+   "t1": 4.507,
+   "text": "Thursday. Nine forty-five. Ethan was early. He always was.",
+   "subs": [
+    {
+     "t0": 0.08,
+     "t1": 0.804,
+     "text": "Thursday."
+    },
+    {
+     "t0": 0.804,
+     "t1": 2.092,
+     "text": "Nine forty-five."
+    },
+    {
+     "t0": 2.092,
+     "t1": 3.38,
+     "text": "Ethan was early."
+    },
+    {
+     "t0": 3.38,
+     "t1": 4.507,
+     "text": "He always was."
+    }
+   ]
+  },
+  {
+   "t0": 7.157,
+   "t1": 15.607,
+   "text": "Human Resources. Top floor. A long table, a window full of city... and at the far end, a chair turned towards the glass.",
+   "subs": [
+    {
+     "t0": 7.157,
+     "t1": 9.107,
+     "text": "Human Resources. Top floor."
+    },
+    {
+     "t0": 9.107,
+     "t1": 11.852,
+     "text": "A long table, a window full of city..."
+    },
+    {
+     "t0": 11.852,
+     "t1": 13.224,
+     "text": "and at the far end,"
+    },
+    {
+     "t0": 13.224,
+     "t1": 15.607,
+     "text": "a chair turned towards the glass."
+    }
+   ]
+  },
+  {
+   "t0": 16.255,
+   "t1": 17.886,
+   "text": "\"The director will see you now.\"",
+   "subs": [
+    {
+     "t0": 16.255,
+     "t1": 17.886,
+     "text": "\"The director will see you now.\""
+    }
+   ]
+  },
+  {
+   "t0": 20.064,
+   "t1": 21.055,
+   "text": "The chair turned.",
+   "subs": [
+    {
+     "t0": 20.064,
+     "t1": 21.055,
+     "text": "The chair turned."
+    }
+   ]
+  },
+  {
+   "t0": 23.872,
+   "t1": 25.692,
+   "text": "For a moment, nobody breathed.",
+   "subs": [
+    {
+     "t0": 23.872,
+     "t1": 25.692,
+     "text": "For a moment, nobody breathed."
+    }
+   ]
+  },
+  {
+   "t0": 26.306,
+   "t1": 29.202,
+   "text": "Twelve years. A fence. A roof. Two letters.",
+   "subs": [
+    {
+     "t0": 26.306,
+     "t1": 28.374,
+     "text": "Twelve years. A fence. A roof."
+    },
+    {
+     "t0": 28.374,
+     "t1": 29.202,
+     "text": "Two letters."
+    }
+   ]
+  },
+  {
+   "t0": 29.966,
+   "t1": 33.473,
+   "text": "Ryan slid a contract across the table. Ethan signed it.",
+   "subs": [
+    {
+     "t0": 29.966,
+     "t1": 32.434,
+     "text": "Ryan slid a contract across the table."
+    },
+    {
+     "t0": 32.434,
+     "t1": 33.473,
+     "text": "Ethan signed it."
+    }
+   ]
+  },
+  {
+   "t0": 34.197,
+   "t1": 35.244,
+   "text": "They shook hands.",
+   "subs": [
+    {
+     "t0": 34.197,
+     "t1": 35.244,
+     "text": "They shook hands."
+    }
+   ]
+  },
+  {
+   "t0": 36.039,
+   "t1": 39.266,
+   "text": "Neither of them mentioned the letters. They didn't need to.",
+   "subs": [
+    {
+     "t0": 36.039,
+     "t1": 38.153,
+     "text": "Neither of them mentioned the letters."
+    },
+    {
+     "t0": 38.153,
+     "t1": 39.266,
+     "text": "They didn't need to."
+    }
+   ]
+  }
+ ]
+}

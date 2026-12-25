@@ -863,7 +863,7 @@ def station(ctx, cam, train_dz=0.0, train=True, people=None):
 def clock_face(ctx, cam, c, n, up, r, t_hours, col=(0.97, 0.97, 0.95), rim=(0.25, 0.25, 0.28)):
     """Relógio de parede (centro c, normal n): ponteiros pela hora t_hours (0..24, contínuo)."""
     c, n, up = np.asarray(c, float), r3d.norm(n), r3d.norm(up)
-    rt = r3d.norm(np.cross(up, n))
+    rt = r3d.norm(np.cross(n, up))                 # direita de quem olha para o relógio (antes estava ao espelho)
     pts = [c + (rt * math.cos(a) + up * math.sin(a)) * r for a in np.linspace(0, 2 * PI, 33)[:-1]]
     if float(np.dot(cam.pos - c, n)) <= 0:
         return
@@ -1365,14 +1365,18 @@ def weeds(ctx, cam, x0, x1, z0, z1, n=120, seed=5, col=(0.40, 0.52, 0.26), dark=
             S.seg(ctx, cam, b, tip, S.mul(c, 0.8 + 0.3 * rng.random()), max(1.0, 1.6 * cam.scale(b) * 0.02))
 
 
-def hill_land(ctx, cam, k=1.0, car_x=None, extra=(), sign=True, sign_fall=0.0, weeds_on=True, mud_on=True):
+def hill_land(ctx, cam, k=1.0, car_x=None, extra=(), sign=True, sign_fall=0.0, weeds_on=True, mud_on=True,
+              morning=False):
     """O terreno vazio na colina por cima da cidade (k = 1 fim de tarde .. 0 noite): erva, lama, ervas daninhas,
     tabuleta FOR SALE em (1.2, 6.0), estrada de terra à esquerda, a cidade lá em baixo (z > 30) que acende ao
     escurecer. extra = [(profundidade, fn)] ordenados com a tabuleta e o carro."""
-    S.vgrad(ctx, cam.W, cam.H, [(0, S.mix((0.03, 0.04, 0.10), (0.36, 0.40, 0.70), k)),
-                                (0.45, S.mix((0.08, 0.08, 0.18), (0.94, 0.56, 0.42), k)),
-                                (0.7, S.mix((0.14, 0.10, 0.18), (1.0, 0.78, 0.50), k)),
-                                (1, S.mix((0.10, 0.08, 0.12), (0.80, 0.60, 0.44), k))])
+    if morning:                                       # manhã limpa (céu azul)
+        S.vgrad(ctx, cam.W, cam.H, [(0, (0.42, 0.62, 0.92)), (0.55, (0.70, 0.82, 0.96)), (1, (0.88, 0.92, 0.96))])
+    else:
+        S.vgrad(ctx, cam.W, cam.H, [(0, S.mix((0.03, 0.04, 0.10), (0.36, 0.40, 0.70), k)),
+                                    (0.45, S.mix((0.08, 0.08, 0.18), (0.94, 0.56, 0.42), k)),
+                                    (0.7, S.mix((0.14, 0.10, 0.18), (1.0, 0.78, 0.50), k)),
+                                    (1, S.mix((0.10, 0.08, 0.12), (0.80, 0.60, 0.44), k))])
     if k < 0.6:                                                          # estrelas
         rng = np.random.default_rng(9)
         for _ in range(140):
@@ -1500,7 +1504,7 @@ def _windows(ctx, cam, x0, x1, y0, y1, z, n, lit=0.0, col=(0.62, 0.78, 0.88), fa
             S.poly(ctx, cam, S.wall_rect(("x", z), u0, u1, y0, y1, 0.01), wc, LINE, 1.0)
 
 
-def hill_clinic(ctx, cam, g=0.0, night=0.0):
+def hill_clinic(ctx, cam, g=0.0, night=0.0, name=None, door_open=0.0):
     """A clínica do Ryan no terreno da colina (frente em z = 5, para -z; x -3..3). g = crescimento 0..1:
     0 = 1 piso novo · 0,15–0,3 2.º piso · 0,3–0,45 ala nova (x 3..8) · 0,45–0,85 grua + torre atrás a subir ·
     0,85–1 torre acabada (a grua sai). Sem nome nem letreiro: só a cruz vermelha. night acende as janelas."""
@@ -1525,6 +1529,8 @@ def hill_clinic(ctx, cam, g=0.0, night=0.0):
                     _windows(ctx, cam, -3.0, 5.0, fl * 3.2 + 0.8, fl * 3.2 + 2.6, 9.2, 6, lit=lit)
                     _windows(ctx, cam, 9.2, 13.4, fl * 3.2 + 0.8, fl * 3.2 + 2.6, -3.0, 3, lit=lit, face_z=False)
                 red_cross(ctx, cam, v(1.0, h - 1.6, 9.15), v(1, 0, 0), v(0, 1, 0), 0.9, glow=0.4 + 0.6 * night)
+                if name:                                   # o nome no topo da torre (só a partir do cap. 6)
+                    S.text3(ctx, cam, name, v(1.0, h - 3.3, 9.14), v(1, 0, 0), v(0, -1, 0), 1.1, (0.18, 0.30, 0.46))
         items.append((cam.depth(v(1.0, 6, 11.3)), tower))
     ck = ramp_(0.45, 0.55) * (1 - ramp_(0.85, 0.92))
     if ck > 0:
@@ -1548,10 +1554,18 @@ def hill_clinic(ctx, cam, g=0.0, night=0.0):
         S.box(ctx, cam, -3.0, 3.0, 0, top, 5.0, 9.0, CLINIC_WALL, lw=1.6)
         S.box(ctx, cam, -3.1, 3.1, top, top + 0.22, 4.9, 9.1, TRIM, lw=1.2)                      # platibanda
         S.box(ctx, cam, -3.0, 3.0, 0, 0.35, 4.98, 9.0, (0.80, 0.80, 0.80), lw=1.0)
-        S.poly(ctx, cam, S.wall_rect(("z", 5.0), -0.75, 0.75, 0.0, 2.3, -0.01), (0.40, 0.55, 0.66), LINE, 1.4)
-        S.seg(ctx, cam, v(0, 0.0, 4.985), v(0, 2.3, 4.985), (0.85, 0.88, 0.90), 2)
+        S.poly(ctx, cam, S.wall_rect(("z", 5.0), -0.75, 0.75, 0.0, 2.3, -0.008), (0.30, 0.34, 0.40), LINE, 1.0)
+        dx = 0.72 * door_open                                                                     # porta automática
+        for sg in (-1, 1):
+            a0, a1 = sorted((sg * (0.0 + dx), sg * (0.75 + dx)))
+            a0, a1 = max(-1.45, a0), min(1.45, a1)
+            S.poly(ctx, cam, S.wall_rect(("z", 5.0), a0, a1, 0.0, 2.3, -0.014), (0.52, 0.68, 0.78), LINE, 1.4)
         S.box(ctx, cam, -1.2, 1.2, 2.45, 2.6, 4.4, 5.0, TRIM, lw=1.2)                           # pala
-        red_cross(ctx, cam, v(0, 2.95, 4.97), v(1, 0, 0), v(0, 1, 0), 0.22, glow=night)
+        if name:
+            S.text3(ctx, cam, name, v(0, 2.52, 4.395), v(1, 0, 0), v(0, -1, 0), 0.11, (0.96, 0.96, 0.94))
+            red_cross(ctx, cam, v(0, 2.95, 4.97), v(1, 0, 0), v(0, 1, 0), 0.22, glow=night)
+        else:
+            red_cross(ctx, cam, v(0, 2.95, 4.97), v(1, 0, 0), v(0, 1, 0), 0.22, glow=night)
         for x0 in (-2.6, 1.3):
             S.poly(ctx, cam, S.wall_rect(("z", 5.0), x0, x0 + 1.3, 1.0, 2.2, -0.01),
                    S.mix((0.62, 0.78, 0.88), (1.0, 0.86, 0.56), lit), LINE, 1.2)
@@ -1563,7 +1577,7 @@ def hill_clinic(ctx, cam, g=0.0, night=0.0):
         fn()
 
 
-def clinic_site(ctx, cam, k=1.0, g=0.0, night=0.0, extra=()):
+def clinic_site(ctx, cam, k=1.0, g=0.0, night=0.0, extra=(), name=None, door_open=0.0, morning=False):
     """O terreno da colina já sem lama nem ervas: relva, caminho, parque com 3 lugares e a clínica."""
     pave = S.mix((0.20, 0.20, 0.24), (0.78, 0.78, 0.76), k)
 
@@ -1575,17 +1589,18 @@ def clinic_site(ctx, cam, k=1.0, g=0.0, night=0.0, extra=()):
         for xx in (-7.4, -5.6, -3.8):
             S.seg(ctx, cam, v(xx, 0.006, 0.4), v(xx, 0.006, 3.2), (0.92, 0.92, 0.90), 2)
     hill_land(ctx, cam, k=k, extra=[(1e9, ground_bits), (cam.depth(v(0, 2, 7)) - 0.01,
-                                                         lambda: hill_clinic(ctx, cam, g, night))] + list(extra),
-              sign=False, weeds_on=False, mud_on=False)
+                                                         lambda: hill_clinic(ctx, cam, g, night, name,
+                                                                             door_open))] + list(extra),
+              sign=False, weeds_on=False, mud_on=False, morning=morning)
 
 
-def new_waiting_room(ctx, cam, minutes=0.0):
+def new_waiting_room(ctx, cam, minutes=0.0, hour=10.0):
     """Sala de espera da clínica nova: branca, chão verde-água, poucas cadeiras novas, planta, relógio grande."""
     wall, floor = (0.95, 0.96, 0.95), (0.70, 0.84, 0.80)
     S.room(ctx, cam, -3.0, 3.0, -2.0, 3.0, 2.8, wall, floor, ceil=(0.98, 0.98, 0.97))
     S.tiles(ctx, cam, -3, 3, -2, 3, step=0.6, a=0.08)
     S.poly(ctx, cam, S.wall_rect(("z", 3.0), -3.0, 3.0, 0.9, 0.98, 0.004), TRIM, LINE, 1.0)
-    clock_face(ctx, cam, v(0.0, 2.05, 2.985), v(0, 0, -1), v(0, 1, 0), 0.34, 10.0 + minutes / 60.0)
+    clock_face(ctx, cam, v(0.0, 2.05, 2.985), v(0, 0, -1), v(0, 1, 0), 0.34, hour + minutes / 60.0)
     red_cross(ctx, cam, v(-1.9, 2.0, 2.985), v(-1, 0, 0), v(0, 1, 0), 0.14)
     S.door(ctx, cam, ("z", 3.0), 1.4, 2.4, h=2.1, col=(0.86, 0.90, 0.92), window=(0.80, 0.88, 0.92))
     S.box(ctx, cam, -2.9, -2.5, 0, 0.40, 2.5, 2.9, (0.90, 0.90, 0.88), lw=1.2)              # vaso + planta
@@ -1661,3 +1676,58 @@ def ui_rrect(ctx, x, y, w, h, r, col, a=1.0):
     ctx.close_path()
     ctx.set_source_rgba(*col, a)
     ctx.fill()
+
+
+
+# ================================================================ cap. 6 · corredor dos Recursos Humanos e sala de reuniões
+def corridor_hr(ctx, cam, door_ang=0.0):
+    """Corredor do último piso (ao longo de +z, x -1.2..1.2); ao fundo, à direita (x = 1.2, z 5.0..6.0), a porta
+    «HUMAN RESOURCES» (abre para dentro com door_ang)."""
+    wall, floor = (0.92, 0.92, 0.90), (0.56, 0.58, 0.62)
+    S.room(ctx, cam, -1.2, 1.2, -2.0, 8.0, 2.8, wall, floor, ceil=(0.97, 0.97, 0.96))
+    S.tiles(ctx, cam, -1.2, 1.2, -2.0, 8.0, step=0.6, a=0.08)
+    for zz in (0.0, 2.5, 5.0, 7.5):                                                   # luzes no teto
+        S.poly(ctx, cam, [v(-0.3, 2.79, zz - 0.4), v(0.3, 2.79, zz - 0.4), v(0.3, 2.79, zz + 0.4),
+                          v(-0.3, 2.79, zz + 0.4)], (1.0, 1.0, 0.96), LINE, 1.0)
+    S.poly(ctx, cam, S.wall_rect(("x", -1.2), -2.0, 8.0, 0.95, 1.0, -0.004), TRIM, LINE, 0.8)
+    S.poly(ctx, cam, S.wall_rect(("x", 1.2), -2.0, 8.0, 0.95, 1.0, 0.004), TRIM, LINE, 0.8)
+    # vão da porta (escuro lá dentro) e a porta a abrir para dentro (dobradiça em z = 6.0)
+    S.poly(ctx, cam, S.wall_rect(("x", 1.2), 5.0, 6.0, 0.0, 2.1, 0.006), (0.30, 0.34, 0.40), LINE, 1.2)
+    hz = 6.0
+    a = door_ang
+    p0, p1 = v(1.2, 0, hz), v(1.2 + 1.0 * math.sin(a), 0, hz - 1.0 * math.cos(a))
+    S.poly(ctx, cam, [p0, p1, p1 + v(0, 2.08, 0), p0 + v(0, 2.08, 0)], (0.70, 0.56, 0.40), LINE, 1.4)
+    S.poly(ctx, cam, S.wall_rect(("x", 1.2), 5.15, 5.85, 2.20, 2.42, 0.008), (0.24, 0.30, 0.40), LINE, 1.0)
+    S.box(ctx, cam, -0.05, 1.20, 2.22, 2.50, 4.92, 4.96, (0.24, 0.30, 0.40), lw=1.2)            # placa saliente
+    S.text3(ctx, cam, "HUMAN RESOURCES", v(0.575, 2.36, 4.915), v(1, 0, 0), v(0, -1, 0), 0.085,
+            (0.96, 0.96, 0.94))
+
+
+MEET_Z0, MEET_Z1 = 0.0, 5.0     # mesa comprida ao longo de z (x -0.7..0.7); janela inteira em z = 6.4
+
+
+def meeting_room(ctx, cam, extra=(), k=1.0):
+    """Sala de reuniões do último piso: mesa comprida, cadeiras de escritório, janela inteira com a cidade."""
+    wall, floor = (0.90, 0.90, 0.88), (0.36, 0.34, 0.36)
+    S.room(ctx, cam, -3.0, 3.0, -2.0, 6.4, 2.9, wall, floor, ceil=(0.96, 0.96, 0.95))
+
+    def view(c):
+        S.vgrad(c, cam.W, cam.H, [(0, (0.56, 0.72, 0.92)), (0.7, (0.82, 0.88, 0.94)), (1, (0.90, 0.92, 0.94))])
+        city_ground(c, cam, -60.0, 1.0)
+        for z, sd, hmin, hmax, dep in ((400, 101, -40, 10, 120), (160, 102, -50, -20, 80)):
+            S.city(c, cam, z, -400, 400, seed=sd, col=(0.62, 0.66, 0.74), hmin=hmin, hmax=hmax, depth=dep, base=-60,
+                   wcol=(0.48, 0.54, 0.64))
+    corners = [v(x, y, 6.4) for x in (-3.0, 3.0) for y in (0.15, 2.85)]
+    if min(cam.depth(p_) for p_ in corners) > 0.1:      # janela atrás da câmara: não desenhar (o recorte rebentava)
+        S.window(ctx, cam, ("z", 6.4), -3.0, 3.0, 0.15, 2.85, view, frame=(0.30, 0.32, 0.36), mullions=(3, 0),
+                 t=0.05, sill=False)
+    S.poly(ctx, cam, S.wall_rect(("x", -3.0), -2.0, 6.4, 0.0, 0.12, 0.004), (0.25, 0.25, 0.28), LINE, 1.0)
+    S.poly(ctx, cam, S.wall_rect(("x", -3.0), 0.5, 2.5, 1.0, 2.1, 0.006), (0.40, 0.32, 0.24), LINE, 1.2)   # quadro
+    S.poly(ctx, cam, S.wall_rect(("x", -3.0), 0.6, 2.4, 1.1, 2.0, 0.010), (0.72, 0.62, 0.48), LINE, 1.0)
+    items = list(extra)
+
+    def table():
+        S.desk(ctx, cam, -0.7, 0.7, MEET_Z0, MEET_Z1, col=(0.34, 0.24, 0.18), legs=(0.06,))
+    items.append((cam.depth(v(0, 0.76, (MEET_Z0 + MEET_Z1) / 2)), table))
+    for _, fn in sorted(items, key=lambda it: -it[0]):
+        fn()
