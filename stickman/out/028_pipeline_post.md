@@ -3,8 +3,8 @@
 Vídeo com som das moedas: `out/028_pipeline_som.mp4` · sem som (para a tua música): `out/028_pipeline.mp4` · capa: `out/028_thumb.jpg`
 Loop perfeito de 15,07 s (o último frame é o primeiro).
 
-## Título (91 caracteres)
-Everyone eats while you work. Nobody notices until you stop. 💰 #shorts #worklife #corporate
+## Título (67 caracteres)
+Sometimes the world just isn't fair. 💔 #shorts #worklife #corporate
 
 ## Descrição
 The employee keeps the pump turning.
