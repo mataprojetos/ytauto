@@ -398,10 +398,70 @@ def cap04_audio(m):
     return mix
 
 
+def applause(n, seed=80):
+    """Aplausos de uma multidão ao longe: muitas palmas curtas de ruído filtrado."""
+    rng = np.random.default_rng(seed)
+    out = np.zeros(n, np.float32)
+    m = int(0.012 * SR)
+    clap = sfx._env(m, 0.0005, 0.008)
+    for _ in range(int(n / SR * 260)):
+        i = int(rng.integers(0, max(1, n - m)))
+        out[i:i + m] += sfx._band(noise(0.012, int(rng.integers(0, 99999))), 800, 5000, 2) * clap * rng.uniform(0.3, 1)
+    return out * 0.35
+
+
+def far_clank(seed=0):
+    """Pancada metálica de obra ao longe (baixa e abafada)."""
+    t = np.arange(int(0.5 * SR)) / SR
+    x = sum(np.sin(2 * np.pi * f * t) * np.exp(-t * d) for f, d in ((523, 9), (1180, 14), (1730, 18)))
+    return sfx._band(x.astype(np.float32), 300, 2500, 2) * 0.4
+
+
+def mail_ping():
+    t = np.arange(int(0.45 * SR)) / SR
+    x = np.sin(2 * np.pi * 880 * t) * np.exp(-t * 9) * (t < 0.2) + np.sin(2 * np.pi * 1320 * (t - 0.12)) * \
+        np.exp(-np.maximum(t - 0.12, 0) * 8) * (t >= 0.12)
+    return (x * np.minimum(1, t / 0.004)).astype(np.float32) * 0.5
+
+
+def soft_click(seed=0):
+    return sfx._band(noise(0.02, seed), 1500, 5000, 2) * sfx._env(int(0.02 * SR), 0.0005, 0.01) * 0.5
+
+
+def cap05_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    E = lambda a, b, f=0.10: env_between(n, a, b, f)
+    out = E(0.0, 13.8) + E(18.9, 31.3, 0.3)
+    mix.add(wind(n, 81) * out, 0.0, gain_db=-38)                                                # colina
+    mix.add(sfx.thud(0.25, 140, seed=82), 2.0, gain_db=-30)                                     # a tabuleta cai
+    steps_from_walk(mix, m.GR_WALK, 10.8, 13.8, -38)
+    steps_from_walk(mix, m.RY_WALK, 10.8, 13.8, -39)
+    mix.add(room_tone(n) * E(13.8, 18.9), 0.0, gain_db=-44)
+    mix.add(clock_tick(n, 13.8, 18.9), 0.0, gain_db=-42)
+    for k, tt in enumerate((20.2, 21.7, 23.9, 25.1, 26.6)):                                    # obra muito longe
+        mix.add(far_clank(k), tt, gain_db=-40)
+    mix.add(paper(0.5, 83), 31.5, gain_db=-34)
+    crowd = E(35.0, 40.9, 0.15)
+    mix.add(crowd_far(n, 84) * crowd, 0.0, gain_db=-38)
+    mix.add(applause(n, 85) * E(m.THROW - 0.2, 40.9, 0.3), 0.0, gain_db=-34)
+    mix.add(room_tone(n) * E(40.9, m.DUR), 0.0, gain_db=-44)
+    mix.add(key_taps(1.6, seed=86), 43.1, gain_db=-40)
+    for k, (_, _, t_ap) in enumerate(m.JOBS):
+        mix.add(soft_click(87 + k), t_ap, gain_db=-40)
+    mix.add(soft_click(95), 55.3, gain_db=-36)
+    mix.add(mail_ping(), 58.6, gain_db=-34)
+    mix.add(soft_click(96), 60.6, gain_db=-40)
+    fade = np.clip((m.DUR - 0.2 - np.arange(n) / SR) / 1.0, 0, 1).astype(np.float32)
+    mix.buf *= fade[:, None]
+    add_voice(mix, 5, m.VO_AT)
+    return mix
+
+
 def cap_audio(n_cap):
     import importlib
     m = importlib.import_module(f"cap{n_cap:02d}")
-    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio, 4: cap04_audio}[n_cap](m)
+    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio, 4: cap04_audio, 5: cap05_audio}[n_cap](m)
     out = mix.buf.copy()
     pk = float(np.abs(out).max())
     if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)
