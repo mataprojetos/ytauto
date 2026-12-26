@@ -161,20 +161,23 @@ def seated_at_table(ctx, cam, name, x, z, yaw, q, outfit, eyes="open", col=(0.12
 
     arms_low = max(float(q["handL"][1]), float(q["handR"][1])) < 0.74     # mãos no colo: o tampo tapa-as
 
+    # ordem: tudo o que fica atrás do tampo (cadeira, pernas, tronco e, com a câmara atrás da cadeira, os braços e o
+    # encosto) desenha-se ANTES da mesa; a mesa tapa depois a parte de baixo do encosto. Só os braços pousados na mesa
+    # (com a câmara à frente da pessoa) vão por cima do tampo.
     def before():
         exec_chair(ctx, cam, x, z, yaw, "base", col, back_h)
         if not back_front:
             exec_chair(ctx, cam, x, z, yaw, "back", col, back_h)
         fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="legs")
         fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="body")
-        if arms_low:
-            fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
-
-    def after():
-        if not arms_low:
+        if arms_low or back_front:
             fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
         if back_front:
             exec_chair(ctx, cam, x, z, yaw, "back", col, back_h)
+
+    def after():
+        if not (arms_low or back_front):
+            fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
     return before, after
 
 
