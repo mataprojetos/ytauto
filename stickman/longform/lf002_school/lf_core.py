@@ -349,7 +349,9 @@ def seated_person(ctx, cam, name, x, z, yaw, outfit, age="adult", chair_col=(0.3
     if pose_fn:
         q = pose_fn(q) or q
     back_c = v(x, seat + 0.25, z) - f * 0.20
-    back_in_front = cam.depth(back_c) < cam.depth(np.asarray(q["pel"]) + v(0, 0.25, 0))
+    # o encosto só tapa a pessoa se a câmara estiver ATRÁS da cadeira (teste pelo plano do encosto; comparar
+    # profundidades falhava com a câmara de lado, quando encosto e bacia ficam à mesma distância)
+    back_in_front = float(np.dot(cam.pos - back_c, f)) < 0
     if chair:
         chair_parts(ctx, cam, x, z, yaw, chair_col, seat, "base")
         if not back_in_front:

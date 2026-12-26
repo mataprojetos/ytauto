@@ -147,7 +147,7 @@ def office_people(ctx, cam, t, mg_head_yaw=0.0):
         f, _ = r3d.basis(PI)
         q = mg(sit(MG_X + f[0] * 0.04, MG_Z + f[2] * 0.04, PI, seat=0.46))
         col = (0.16, 0.14, 0.14)
-        back_front = cam.depth(v(MG_X, 0.71, MG_Z) - f * 0.20) < cam.depth(np.asarray(q["pel"]) + v(0, 0.25, 0))
+        back_front = float(np.dot(cam.pos - (v(MG_X, 0.71, MG_Z) - f * 0.20), f)) < 0     # câmara atrás da cadeira
         chair_parts(ctx, cam, MG_X, MG_Z, PI, col, part="base")
         if not back_front:
             chair_parts(ctx, cam, MG_X, MG_Z, PI, col, part="back")

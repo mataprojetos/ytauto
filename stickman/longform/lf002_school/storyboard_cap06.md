@@ -17,3 +17,14 @@ Revisão crítica feita antes de enviar: o relógio de parede estava AO ESPELHO 
 `clock_face`; refaço também os caps. 3, 4 e 5); céu de manhã (não de fim de tarde) para as 9:45; placa do corredor
 saliente e legível; o Ethan de pé ao lado da mesa ficava atrás da cadeira do diretor; mãos do aperto a não se
 tocarem (cadeiras mais perto); janela atrás da câmara a desenhar uma mancha; plano final com os dois lado a lado.
+
+Segunda revisão (pedido do dono: «conflitos entre personagens e ambiente»), cada frame visto em tamanho real:
+- cadeiras vazias desenhadas pela ordem da lista (as de trás por cima das da frente) -> ordenadas por profundidade;
+- no átrio, o encosto de uma cadeira vazia por cima do peito do Ethan -> cadeiras vazias inteiras na ordem certa;
+- encosto da cadeira por cima da pessoa com a câmara de lado: o teste passa a ser pelo PLANO do encosto (só tapa
+  quando a câmara está atrás da cadeira) — corrigido também em `lf_core.seated_person` (todos os capítulos);
+- o Ethan e o Ryan estavam sentados virados para lados opostos (braços cruzados no aperto de mão) -> de frente um
+  para o outro; a outra mão do Ryan pousada no tampo (não no colo por cima da borda da mesa);
+- a porta dos Recursos Humanos aparecia à frente da parede -> recortada pelo vão; a mão chega ao puxador;
+- cidade da janela refeita (`city_view`): quarteirões com ruas e parques, centenas de prédios com volume, janelas em
+  grelha, andares recuados, equipamentos nos telhados, neblina com a distância e silhueta no horizonte.

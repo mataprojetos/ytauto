@@ -88,19 +88,20 @@ def shot62(t):
         return q
     s, ctx = new_surface()
     L.new_waiting_room(ctx, cam, minutes=45.0, hour=9.0)
-    ordered([(cam.depth(v(-1.6, 0.6, 1.8)), lambda: chair_parts(ctx, cam, -1.6, 1.8, PI, (0.30, 0.56, 0.62))),
+    def empty(x):                                    # cadeira vazia inteira (assento + encosto) de uma vez
+        chair_parts(ctx, cam, x, 1.8, PI, (0.30, 0.56, 0.62), part="base")
+        chair_parts(ctx, cam, x, 1.8, PI, (0.30, 0.56, 0.62), part="back")
+    ordered([(cam.depth(v(-1.6, 0.6, 1.8)), lambda: empty(-1.6)),
              (cam.depth(v(-1.0, 0.6, 1.8)), lambda: seated_person(ctx, cam, "ethan", -1.0, 1.8, PI, ETHAN_SUIT, A,
                                                                  chair_col=(0.30, 0.56, 0.62), pose_fn=pose)),
-             (cam.depth(v(-0.4, 0.6, 1.8)), lambda: chair_parts(ctx, cam, -0.4, 1.8, PI, (0.30, 0.56, 0.62)))])
-    for x in (-1.6, -0.4):
-        chair_parts(ctx, cam, x, 1.8, PI, (0.30, 0.56, 0.62), part="back")
+             (cam.depth(v(-0.4, 0.6, 1.8)), lambda: empty(-0.4))])
     grade(ctx, 0.10, 0.25)
     tag(ctx, "ETHAN", t, 5.6, 7.7)
     return s
 
 
 # ================================================================ 6.3 · corredor: HUMAN RESOURCES (7.7–12.4)
-COR_WALK = Walk([(7.4, 0.0, 0.4), (10.6, 0.15, 4.4), (11.4, 0.15, 4.4)], [(7.4, 0.0), (10.6, 0.25), (11.4, 0.25)],
+COR_WALK = Walk([(7.4, 0.0, 0.6), (10.6, 0.55, 4.75), (11.4, 0.55, 4.75)], [(7.4, 0.0), (10.6, 0.75), (11.4, 0.75)],
                 stride=0.60, t_start=7.4, t_stop=10.6)
 CAM63 = CamTrack([(7.7, v(-0.6, 1.6, -1.8), v(0.6, 1.5, 6.0), 46.0),
                   (12.4, v(-0.5, 1.6, -0.6), v(0.8, 1.6, 6.0), 42.0)])
@@ -111,9 +112,11 @@ def shot63(t):
     q = walk_pose(COR_WALK, t, A, amp=0.08, head=0.05)
     reach = ramp(t, 10.7, 11.1)
     f, r = r3d.basis(q["yaw"])
-    q["handR"] = swing(q, "R", q["handR"], v(1.12, 1.0, 5.15), reach * (1 - ramp(t, 11.8, 12.3)))
+    a = 0.9 * ramp(t, 11.1, 12.0)
+    knob = v(1.2 + 0.88 * math.sin(a), 1.0, 6.0 - 0.88 * math.cos(a))           # a mão acompanha a porta
+    q["handR"] = swing(q, "R", q["handR"], knob, reach * (1 - ramp(t, 11.6, 12.1)))
     s, ctx = new_surface()
-    L.corridor_hr(ctx, cam, door_ang=0.9 * ramp(t, 11.1, 12.0))
+    L.corridor_hr(ctx, cam, door_ang=a)
     shadow_at(ctx, cam, q["pel"][0], q["pel"][2])
     fig(ctx, cam, "ethan", q, ETHAN_SUIT, A)
     grade(ctx, 0.08, 0.30)
@@ -122,15 +125,18 @@ def shot63(t):
 
 
 # ================================================================ a sala de reuniões
-RY_CH = (-0.05, 5.42)              # cadeira do diretor, ao fundo (começa virada para a janela)
-ET_CH = (-0.80, 4.78)            # cadeira do Ethan, na esquina, virada para o Ryan
-ET_YAW = PI / 2 + 0.45
+RY_CH = (0.15, 5.55)              # cadeira do diretor, ao fundo (começa virada para a janela)
+ET_CH = (-0.95, 4.60)            # cadeira do Ethan, na esquina, virada para o Ryan
+ET_YAW = math.atan2(RY_CH[0] - ET_CH[0], RY_CH[1] - ET_CH[1])   # de frente para o Ryan
 SIDE_CHAIRS = [(-1.05, 0.8), (-1.05, 2.0)] + [(1.05, z) for z in (0.8, 2.0, 3.2, 4.45)]
 
 
 def chair_turn(t):
     """Rumo da cadeira do diretor: virada para a janela (0) até 20.9, roda para a sala (PI - 0.35) até 22.1."""
-    return (PI - 0.35) * ramp(t, 20.9, 22.1)
+    return RY_END * ramp(t, 20.9, 22.1)              # roda até ficar de frente para o Ethan
+
+
+RY_END = ET_YAW - PI
 
 
 def ryan_seated(t, yaw):
@@ -151,7 +157,9 @@ def seated_at_table(ctx, cam, name, x, z, yaw, q, outfit, eyes="open", col=(0.12
     entre as pernas/tronco e os braços."""
     f, _ = r3d.basis(yaw)
     back_c = v(x, 0.52 + 0.06 + back_h / 2, z) - f * 0.24
-    back_front = cam.depth(back_c) < cam.depth(np.asarray(q["pel"]) + v(0, 0.25, 0))
+    back_front = float(np.dot(cam.pos - back_c, f)) < 0      # a câmara está atrás da cadeira: o encosto tapa
+
+    arms_low = max(float(q["handL"][1]), float(q["handR"][1])) < 0.74     # mãos no colo: o tampo tapa-as
 
     def before():
         exec_chair(ctx, cam, x, z, yaw, "base", col, back_h)
@@ -159,9 +167,12 @@ def seated_at_table(ctx, cam, name, x, z, yaw, q, outfit, eyes="open", col=(0.12
             exec_chair(ctx, cam, x, z, yaw, "back", col, back_h)
         fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="legs")
         fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="body")
+        if arms_low:
+            fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
 
     def after():
-        fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
+        if not arms_low:
+            fig(ctx, cam, name, q, outfit, A, eyes=eyes, only="arms")
         if back_front:
             exec_chair(ctx, cam, x, z, yaw, "back", col, back_h)
     return before, after
@@ -197,11 +208,11 @@ def room_scene(cam, t, ethan=None, ryan_yaw=0.0, ryan_pose_fn=None, assistant=No
         near = (cx > 0) == (cam.pos[0] > 0.7) or (abs(cam.pos[0]) < 0.7 and False)
         items.append(("post" if near else "pre", cx, cz))
 
-    def draw_side(which):
-        for kind, cx, cz in items:
+    def draw_side(which):                            # da mais longe para a mais perto (senão as de trás tapavam)
+        for kind, cx, cz in sorted(items, key=lambda it: -cam.depth(v(it[1], 0.6, it[2]))):
             if kind == which:
                 yaw = -PI / 2 if cx > 0 else PI / 2
-                S.office_chair(ctx, cam, cx, cz, yaw, col=(0.30, 0.31, 0.35), back_h=0.70)
+                S.office_chair(ctx, cam, cx, cz, yaw, col=(0.34, 0.35, 0.40), back_h=0.62)
 
     def table_block():
         draw_side("pre")
@@ -269,7 +280,7 @@ def shot66(t):
     cam = CAM66(t)
     eq = walk_pose(ET_WALK, 21.2, A)
     eq["head"] = -0.04
-    s, ctx = room_scene(cam, t, ethan=eq, ryan_yaw=PI - 0.35, ethan_eyes="wide")   # incrédulo
+    s, ctx = room_scene(cam, t, ethan=eq, ryan_yaw=RY_END, ethan_eyes="wide")   # incrédulo
     grade(ctx, 0.05, 0.35)
     return s
 
@@ -295,7 +306,7 @@ def shot67(t):
 
 # ================================================================ 6.8 · o contrato (30.4–34.7)
 def contract_pos(t):
-    a, b = v(-0.05, 0.765, 5.05), v(-0.45, 0.765, 4.55)
+    a, b = v(0.05, 0.765, 4.92), v(-0.42, 0.765, 4.72)
     return a + (b - a) * ramp(t, 30.9, 31.9)
 
 
@@ -358,14 +369,14 @@ def shot68(t):
     cam = CAM68(t)
     cd = contract_draw(t)
     cd.cam = cam
-    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=PI - 0.35, ryan_pose_fn=ryan_slide(t), contract=cd,
+    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=RY_END, ryan_pose_fn=ryan_slide(t), contract=cd,
                         ethan_fn=ethan_sign(t))
     grade(ctx, 0.08, 0.30)
     return s
 
 
 # ================================================================ 6.9 · o aperto de mão (34.7–36.6)
-SHAKE = v(-0.40, 1.02, 5.06)      # a meio dos dois ombros (os braços chegam)
+SHAKE = v((RY_CH[0] + ET_CH[0]) / 2, 1.02, (RY_CH[1] + ET_CH[1]) / 2)   # a meio dos dois
 
 
 def shake_fn(t, side):
@@ -373,6 +384,8 @@ def shake_fn(t, side):
         k = ramp(t, 34.75, 35.2)
         bob = v(0, 0.025 * math.sin(2 * PI * 2.2 * (t - 35.2)) * ramp(t, 35.2, 35.4), 0)
         q["handR"] = q["handR"] + (SHAKE + v(0.03 * side, 0, 0) + bob - q["handR"]) * k
+        if side > 0:                                   # o Ryan pousa a outra mão no tampo (não fica no colo
+            q["handL"] = q["handL"] + (v(0.32, 0.79, 4.90) - q["handL"]) * k   # por cima da borda da mesa)
         q["lean"] = 0.10 + 0.35 * k
         return q
     return fn
@@ -386,7 +399,7 @@ def shot69(t):
     cam = CAM69(t)
     cd = contract_draw(34.6)
     cd.cam = cam
-    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=PI - 0.35, ryan_pose_fn=shake_fn(t, 1), contract=cd,
+    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=RY_END, ryan_pose_fn=shake_fn(t, 1), contract=cd,
                         ethan_fn=shake_fn(t, -1))
     grade(ctx, 0.10, 0.30)
     return s
@@ -404,7 +417,7 @@ def shot610(t):
 
     def calm(q):
         return q
-    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=PI - 0.35, contract=cd)
+    s, ctx = room_scene(cam, t, ethan="seated", ryan_yaw=RY_END, contract=cd)
     grade(ctx, 0.12, 0.30)
     if t > 40.7:
         ctx.set_source_rgba(0, 0, 0, ramp(t, 40.7, 41.75))

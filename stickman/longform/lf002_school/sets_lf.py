@@ -13,7 +13,7 @@ import math
 import cairo
 import numpy as np
 
-from lf_core import S, r3d, v, LINE, PI, W, H
+from lf_core import S, r3d, v, LINE, PI, W, H, td
 
 WOOD_FENCE = (0.86, 0.80, 0.68)
 GRASS = (0.46, 0.66, 0.36)
@@ -1696,10 +1696,16 @@ def corridor_hr(ctx, cam, door_ang=0.0):
     hz = 6.0
     a = door_ang
     p0, p1 = v(1.2, 0, hz), v(1.2 + 1.0 * math.sin(a), 0, hz - 1.0 * math.cos(a))
+    # a porta abre para DENTRO da sala: só se vê através do vão (recorte pelo vão; a parede tapa o resto)
+    ctx.save()
+    ctx.new_path()
+    td.poly(ctx, cam, S.wall_rect(("x", 1.2), 5.0, 6.0, 0.0, 2.1, 0.006))
+    ctx.clip()
     S.poly(ctx, cam, [p0, p1, p1 + v(0, 2.08, 0), p0 + v(0, 2.08, 0)], (0.70, 0.56, 0.40), LINE, 1.4)
+    ctx.restore()
     S.poly(ctx, cam, S.wall_rect(("x", 1.2), 5.15, 5.85, 2.20, 2.42, 0.008), (0.24, 0.30, 0.40), LINE, 1.0)
     S.box(ctx, cam, -0.05, 1.20, 2.22, 2.50, 4.92, 4.96, (0.24, 0.30, 0.40), lw=1.2)            # placa saliente
-    S.text3(ctx, cam, "HUMAN RESOURCES", v(0.575, 2.36, 4.915), v(1, 0, 0), v(0, -1, 0), 0.085,
+    S.text3(ctx, cam, "HUMAN RESOURCES", v(0.575, 2.36, 4.915), v(1, 0, 0), v(0, -1, 0), 0.068,
             (0.96, 0.96, 0.94))
 
 
@@ -1712,11 +1718,8 @@ def meeting_room(ctx, cam, extra=(), k=1.0):
     S.room(ctx, cam, -3.0, 3.0, -2.0, 6.4, 2.9, wall, floor, ceil=(0.96, 0.96, 0.95))
 
     def view(c):
-        S.vgrad(c, cam.W, cam.H, [(0, (0.56, 0.72, 0.92)), (0.7, (0.82, 0.88, 0.94)), (1, (0.90, 0.92, 0.94))])
-        city_ground(c, cam, -60.0, 1.0)
-        for z, sd, hmin, hmax, dep in ((400, 101, -40, 10, 120), (160, 102, -50, -20, 80)):
-            S.city(c, cam, z, -400, 400, seed=sd, col=(0.62, 0.66, 0.74), hmin=hmin, hmax=hmax, depth=dep, base=-60,
-                   wcol=(0.48, 0.54, 0.64))
+        S.vgrad(c, cam.W, cam.H, [(0, (0.46, 0.64, 0.90)), (0.55, (0.72, 0.82, 0.94)), (1, (0.84, 0.88, 0.93))])
+        city_view(c, cam, base=-38.0, seed=7)
     corners = [v(x, y, 6.4) for x in (-3.0, 3.0) for y in (0.15, 2.85)]
     if min(cam.depth(p_) for p_ in corners) > 0.1:      # janela atrás da câmara: não desenhar (o recorte rebentava)
         S.window(ctx, cam, ("z", 6.4), -3.0, 3.0, 0.15, 2.85, view, frame=(0.30, 0.32, 0.36), mullions=(3, 0),
@@ -1731,3 +1734,129 @@ def meeting_room(ctx, cam, extra=(), k=1.0):
     items.append((cam.depth(v(0, 0.76, (MEET_Z0 + MEET_Z1) / 2)), table))
     for _, fn in sorted(items, key=lambda it: -it[0]):
         fn()
+
+
+# ================================================================ cidade vista do alto, realista (janelas da sala de reuniões)
+def _haze(col, d, hz=(0.80, 0.84, 0.90), d0=220.0, d1=1400.0):
+    k = min(1.0, max(0.0, (d - d0) / (d1 - d0))) ** 0.8
+    return S.mix(col, hz, 0.85 * k)
+
+
+_CITY_CACHE = {}
+
+
+def _city_blocks(seed):
+    """Quarteirões (40 x 40 m, ruas de 14 m) com 1–4 prédios cada: alturas variadas (muitos baixos, poucas torres),
+    cores de fachada variadas, alguns parques. Gerado uma vez por semente."""
+    if seed in _CITY_CACHE:
+        return _CITY_CACHE[seed]
+    rng = np.random.default_rng(seed)
+    pal = [(0.78, 0.76, 0.72), (0.70, 0.72, 0.76), (0.62, 0.70, 0.80), (0.84, 0.80, 0.70), (0.56, 0.60, 0.66),
+           (0.74, 0.66, 0.58), (0.50, 0.62, 0.74), (0.88, 0.88, 0.86)]
+    blds, parks = [], []
+    step = 54.0
+    for bz in np.arange(70.0, 1100.0, step):
+        for bx in np.arange(-700.0, 700.0, step):
+            if rng.random() < 0.07:
+                parks.append((bx, bz))
+                continue
+            n = int(rng.integers(1, 5))
+            cells = [(0, 0), (1, 0), (0, 1), (1, 1)][:n] if n < 4 else [(0, 0), (1, 0), (0, 1), (1, 1)]
+            for cx, cz in cells:
+                w = 40.0 / (2 if n > 1 else 1) - rng.uniform(1.5, 4.0)
+                d = 40.0 / (2 if n > 2 else 1) - rng.uniform(1.5, 4.0)
+                x0 = bx + cx * 20.0 * (n > 1) + rng.uniform(0, 1.5)
+                z0 = bz + cz * 20.0 * (n > 2) + rng.uniform(0, 1.5)
+                h = float(np.clip(rng.lognormal(3.0, 0.55), 8.0, 150.0))
+                if bz < 260:                                               # perto: mais baixos do que o nosso piso
+                    h = min(h, rng.uniform(10.0, 32.0))
+                elif rng.random() < 0.06:
+                    h = rng.uniform(110.0, 190.0)                          # torres raras, ao longe
+                col = pal[int(rng.integers(len(pal)))]
+                col = tuple(min(1.0, c * rng.uniform(0.92, 1.06)) for c in col)
+                setback = h > 60 and rng.random() < 0.6
+                blds.append((x0, x0 + w, z0, z0 + d, h, col, setback, int(rng.integers(0, 3))))
+    _CITY_CACHE[seed] = (blds, parks)
+    return blds, parks
+
+
+def city_view(ctx, cam, base=-38.0, seed=7):
+    """Cidade densa vista de um último piso: chão com ruas e parques, centenas de prédios com volume (sombreado por
+    face, janelas em grelha nos próximos, andares recuados, equipamentos no telhado), neblina com a distância e
+    silhueta longínqua no horizonte. O céu é desenhado por quem chama."""
+    hz = (0.80, 0.84, 0.90)
+    # silhueta no horizonte (muito longe, já quase da cor da neblina)
+    rng = np.random.default_rng(seed + 1)
+    x = -3000.0
+    while x < 3000.0:
+        w = rng.uniform(20, 70)
+        h = rng.uniform(15, 90)
+        S.poly(ctx, cam, [v(x, base, 2400), v(x + w, base, 2400), v(x + w, base + h, 2400), v(x, base + h, 2400)],
+               S.mix((0.66, 0.70, 0.78), hz, 0.55), None, 0)
+        x += w + rng.uniform(0, 15)
+    # chão: cinza-cidade com ruas mais escuras e parques
+    S.poly(ctx, cam, [v(-3000, base, 20), v(3000, base, 20), v(3000, base, 2500), v(-3000, base, 2500)],
+           _haze((0.52, 0.52, 0.54), 300), None, 0)
+    blds, parks = _city_blocks(seed)
+    for bx, bz in parks:
+        d = cam.depth(v(bx + 20, base, bz + 20))
+        if d > 0:
+            S.poly(ctx, cam, [v(bx, base + 0.1, bz), v(bx + 40, base + 0.1, bz), v(bx + 40, base + 0.1, bz + 40),
+                              v(bx, base + 0.1, bz + 40)], _haze((0.40, 0.56, 0.34), d), None, 0)
+    items = [(cam.depth(v((b[0] + b[1]) / 2, base + b[4] / 2, (b[2] + b[3]) / 2)), b) for b in blds]
+    items = [it for it in items if it[0] > 1.0]
+    items.sort(key=lambda it: -it[0])
+    sun = r3d.norm(v(-0.5, 0.8, -0.35))
+    for d, (x0, x1, z0, z1, h, col, setback, roof) in items:
+        px, py = cam.px(v((x0 + x1) / 2, base + h, (z0 + z1) / 2))
+        if px < -400 or px > cam.W + 400:
+            continue
+        tiers = [(x0, x1, z0, z1, 0.0, h * (0.62 if setback else 1.0))]
+        if setback:
+            ix, iz = (x1 - x0) * 0.18, (z1 - z0) * 0.18
+            tiers.append((x0 + ix, x1 - ix, z0 + iz, z1 - iz, h * 0.62, h))
+        for (a0, a1, c0, c1, y0, y1) in tiers:
+            fcol = _haze(col, d, hz)
+            lw = 0.9 if d < 250 else 0.5
+            S.box(ctx, cam, a0, a1, base + y0, base + y1, c0, c1, fcol, lw=lw, line=S.mix(LINE, hz, min(0.8, d / 900)))
+            if d < 420:                                             # janelas em grelha nas faces viradas para nós
+                glass = _haze(S.mix(col, (0.30, 0.40, 0.52), 0.55), d, hz)
+                fl = 3.4 if d < 200 else 6.8
+                yy = y0 + 1.2
+                cols_n = max(2, int((a1 - a0) / (4.0 if d < 200 else 8.0)))
+                while yy + 1.6 < y1:
+                    if cam.pos[2] < c0:                             # face z0 (para a câmara)
+                        for i in range(cols_n):
+                            u0 = a0 + (a1 - a0) * (i + 0.18) / cols_n
+                            u1 = a0 + (a1 - a0) * (i + 0.82) / cols_n
+                            S.poly(ctx, cam, [v(u0, base + yy, c0 - 0.05), v(u1, base + yy, c0 - 0.05),
+                                              v(u1, base + yy + fl * 0.5, c0 - 0.05), v(u0, base + yy + fl * 0.5, c0 - 0.05)],
+                                   glass, None, 0)
+                    side_x = a0 if cam.pos[0] < a0 else (a1 if cam.pos[0] > a1 else None)
+                    if side_x is not None:                          # face lateral visível
+                        rows_n = max(2, int((c1 - c0) / (4.0 if d < 200 else 8.0)))
+                        sx = side_x - 0.05 if side_x == a0 else side_x + 0.05
+                        for i in range(rows_n):
+                            u0 = c0 + (c1 - c0) * (i + 0.18) / rows_n
+                            u1 = c0 + (c1 - c0) * (i + 0.82) / rows_n
+                            S.poly(ctx, cam, [v(sx, base + yy, u0), v(sx, base + yy, u1),
+                                              v(sx, base + yy + fl * 0.5, u1), v(sx, base + yy + fl * 0.5, u0)],
+                                   S.mul(glass, 0.85), None, 0)
+                    yy += fl
+        if d < 500 and roof:                                        # equipamentos no telhado
+            tx0, tx1, tz0, tz1, _, ty = tiers[-1]
+            cx, cz = (tx0 + tx1) / 2, (tz0 + tz1) / 2
+            s_ = min(tx1 - tx0, tz1 - tz0) * 0.22
+            S.box(ctx, cam, cx - s_, cx + s_, base + ty, base + ty + 2.5, cz - s_, cz + s_,
+                  _haze((0.60, 0.60, 0.62), d), lw=0.6)
+            if roof == 2 and ty > 90:                               # antena com luz
+                S.seg(ctx, cam, v(cx, base + ty + 2.5, cz), v(cx, base + ty + 14, cz), _haze((0.3, 0.3, 0.32), d), 1.2)
+    # neblina rasante sobre a cidade
+    hx, hy = cam.px(v(0, base, 2000))
+    g = cairo.LinearGradient(0, hy - 0.18 * cam.H, 0, hy + 0.10 * cam.H)
+    g.add_color_stop_rgba(0.0, *hz, 0.0)
+    g.add_color_stop_rgba(0.6, *hz, 0.35)
+    g.add_color_stop_rgba(1.0, *hz, 0.0)
+    ctx.rectangle(0, hy - 0.18 * cam.H, cam.W, 0.28 * cam.H)
+    ctx.set_source(g)
+    ctx.fill()
