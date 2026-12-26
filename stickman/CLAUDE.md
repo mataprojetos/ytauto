@@ -606,6 +606,18 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   de pé (a continuidade da queda lateral ajuda); alvo da mão fora do alcance faz o IK esticar e saltar (limitar ao
   comprimento do braço antes de misturar).
 
+- **#028 pipeline (`videos/028_pipeline.py`, 24/12/2026)**: cópia plano a plano (pedido do dono: "cópia com melhoramentos de
+  design apenas") do Short de referência `ref/loop028/ref.mp4` (CEO / MANAGEMENT / EMPLOYEE ligados por um cano de moedas).
+  Um só plano fixo 2D, **loop perfeito de 15,07 s** (452 frames, período medido na referência; tudo é função de `t mod T`,
+  incluindo emissões de moedas, manivela com nº inteiro de voltas e caudas do som). Tudo em coordenadas da gravação de
+  referência ("rec", 1170 px de largura) convertidas por uma só transformação (`S`, `RC`, `SC`) → tempos e posições
+  copiam-se direto. Bonecos 2D próprios no script (`Body`: anca/pescoço/cabeça explícitos por pose, IK com lado fixo =
+  cotovelos/joelhos nunca trocam, braços "de borracha" `stretch` para o CEO e a gerência; CEO com tronco em feijão `bx,by,brx,bry,bang`).
+  Ferramentas: `--sb` (nós | referência no mesmo segundo), `--strip`, `--check`, `--sfx` (som das moedas sintetizado
+  e sincronizado: tique no cano, tilintar na boca, duplo tilintar no monte, "bonk" e "glup" da moeda única, sala curta,
+  mistura em anel). Capa `videos/028_thumb.py` ("KNOW YOUR / WORTH"). Texto em `out/028_pipeline_post.md`: título/descrição
+  adaptados ao tema (trabalho/empresa), não ao formato "A vs B".
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
