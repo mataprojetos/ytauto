@@ -1528,9 +1528,13 @@ def hill_clinic(ctx, cam, g=0.0, night=0.0, name=None, door_open=0.0):
                 for fl in range(floors):
                     _windows(ctx, cam, -3.0, 5.0, fl * 3.2 + 0.8, fl * 3.2 + 2.6, 9.2, 6, lit=lit)
                     _windows(ctx, cam, 9.2, 13.4, fl * 3.2 + 0.8, fl * 3.2 + 2.6, -3.0, 3, lit=lit, face_z=False)
-                red_cross(ctx, cam, v(1.0, h - 1.6, 9.15), v(1, 0, 0), v(0, 1, 0), 0.9, glow=0.4 + 0.6 * night)
-                if name:                                   # o nome no topo da torre (só a partir do cap. 6)
-                    S.text3(ctx, cam, name, v(1.0, h - 3.3, 9.14), v(1, 0, 0), v(0, -1, 0), 1.1, (0.18, 0.30, 0.46))
+                if name:                                   # o nome no topo da torre numa faixa própria (cap. 6+)
+                    S.poly(ctx, cam, S.wall_rect(("z", 9.2), -2.9, 4.9, h - 4.9, h - 2.7, -0.06), (0.16, 0.26, 0.40),
+                           LINE, 1.2)
+                    S.text3(ctx, cam, name, v(1.0, h - 3.8, 9.12), v(1, 0, 0), v(0, -1, 0), 0.95, (0.97, 0.97, 0.95))
+                    red_cross(ctx, cam, v(1.0, h - 1.2, 9.12), v(1, 0, 0), v(0, 1, 0), 0.8, glow=0.4 + 0.6 * night)
+                else:
+                    red_cross(ctx, cam, v(1.0, h - 1.6, 9.15), v(1, 0, 0), v(0, 1, 0), 0.9, glow=0.4 + 0.6 * night)
         items.append((cam.depth(v(1.0, 6, 11.3)), tower))
     ck = ramp_(0.45, 0.55) * (1 - ramp_(0.85, 0.92))
     if ck > 0:

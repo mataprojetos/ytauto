@@ -458,10 +458,47 @@ def cap05_audio(m):
     return mix
 
 
+def chair_creak(dur=1.0, seed=0):
+    """Rodar de cadeira de escritório: chiar grave e abafado, curto."""
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 180 + 60 * np.sin(2 * np.pi * 1.3 * t)
+    x = np.sin(2 * np.pi * np.cumsum(f) / SR) * 0.3 + sfx._band(noise(dur, seed), 200, 900, 2) * 0.6
+    return (x * np.sin(np.pi * t / dur) ** 2).astype(np.float32) * 0.5
+
+
+def pen_scribble(dur=1.0, seed=0):
+    x = sfx._band(noise(dur, seed), 2000, 6000, 2)
+    t = np.arange(len(x)) / SR
+    return (x * (0.4 + 0.6 * np.abs(np.sin(2 * np.pi * 4.5 * t))) * np.sin(np.pi * t / dur)).astype(np.float32) * 0.6
+
+
+def cap06_audio(m):
+    mix = sfx.Mix(m.DUR)
+    n = len(mix.buf)
+    E = lambda a, b, f=0.10: env_between(n, a, b, f)
+    mix.add((traffic_far(n, 101) + wind(n, 102) * 0.3) * E(0.0, 5.6), 0.0, gain_db=-36)     # exterior de manhã
+    steps_from_walk(mix, m.IN_WALK, 0.0, 5.6, -36)
+    mix.add(door_swish(0.9), 3.6, gain_db=-34)                                                # porta automática
+    mix.add(room_tone(n) * E(5.6, m.DUR, 0.05), 0.0, gain_db=-44)
+    mix.add(clock_tick(n, 5.6, 7.7), 0.0, gain_db=-40)
+    steps_from_walk(mix, m.COR_WALK, 7.7, 11.0, -37)
+    mix.add(door_latch(), 11.1, gain_db=-34)
+    steps_from_walk(mix, m.ET_WALK, 16.8, 20.8, -38)
+    mix.add(chair_creak(1.2, 103), 20.9, gain_db=-34)                                         # a cadeira roda
+    mix.add(paper(0.9, 104), 30.9, gain_db=-34)                                               # contrato a deslizar
+    mix.add(pen_scribble(1.0, 105), 32.9, gain_db=-40)                                        # assinatura
+    mix.add(traffic_far(n, 106) * E(36.6, m.DUR, 0.5), 0.0, gain_db=-44)                      # a cidade lá em baixo
+    fade = np.clip((m.DUR - 0.2 - np.arange(n) / SR) / 1.0, 0, 1).astype(np.float32)
+    mix.buf *= fade[:, None]
+    add_voice(mix, 6, m.VO_AT)
+    return mix
+
+
 def cap_audio(n_cap):
     import importlib
     m = importlib.import_module(f"cap{n_cap:02d}")
-    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio, 4: cap04_audio, 5: cap05_audio}[n_cap](m)
+    mix = {0: cap00_audio, 1: cap01_audio, 2: cap02_audio, 3: cap03_audio, 4: cap04_audio, 5: cap05_audio, 6: cap06_audio}[n_cap](m)
     out = mix.buf.copy()
     pk = float(np.abs(out).max())
     if pk > 0.98:                                    # só por segurança (não deve acontecer: a voz anda a ~0,6)
