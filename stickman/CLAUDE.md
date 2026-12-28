@@ -618,6 +618,8 @@ Base visual NOVA, sem nada do néon nem das 4 faixas nem dos títulos de narraç
   mistura em anel). Capa `videos/028_thumb.py` ("KNOW YOUR / WORTH"). Texto em `out/028_pipeline_post.md`: título/descrição
   adaptados ao tema (trabalho/empresa), não ao formato "A vs B".
 
+- **#029 A ponte (EGO vs FEAR vs DISCIPLINE, 26/12/2026): REJEITADO pelo dono** ("não gostei de nada, não vou querer nada disto"). Não publicar nem retomar; ficheiros no ramo `claude/stickman-ponte` só como registo.
+
 ## Produção
 - **Tudo por código** (pycairo/numpy + ffmpeg). **Zero créditos do Higgsfield.**
 - **Sem música no ficheiro final:** o dono junta o som (do autor que ele escolhe) na app do YouTube. O vídeo sai mudo
